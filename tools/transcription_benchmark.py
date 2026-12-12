@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate and score RedLine transcription benchmark corpora.
+"""Validate and score OpenIntercom transcription benchmark corpora.
 
 The harness is intentionally model-agnostic. It can score fixed prediction
 files for deterministic CI tests, or run a local adapter command that prints one

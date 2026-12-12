@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run a RedLine benchmark corpus through WhisperKit/Core ML.
+"""Run a OpenIntercom benchmark corpus through WhisperKit/Core ML.
 
 The default path shells out to `whisperkit-cli transcribe`, which is the least
 intrusive way to compare Core ML/ANE behavior without linking WhisperKit into
