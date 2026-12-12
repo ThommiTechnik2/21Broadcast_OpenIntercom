@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>RedLine Operator Console</title>
+    <script>
+      try {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get("mobile") === "1" || sessionStorage.getItem("intercom-mobile-shell") === "1") {
+          document.documentElement.classList.add("mobile-shell-controls");
+        }
+      } catch (_) {}
+    </script>
+    <link rel="stylesheet" href="client-controls.css" />
+  </head>
+  <body>
+    <main class="phone-shell operator-console">
+      <header class="topbar">
+        <div class="client-heading">
+          <span class="eyebrow">RedLine</span>
+          <h1 id="client-title" hidden>Client</h1>
+          <div class="status-line">
+            <span id="status-tag" class="tag offline">connecting</span>
+          </div>
+        </div>
+        <nav class="top-actions" aria-label="Console actions">
+          <button id="stats-open" type="button">Stats</button>
+          <button id="settings-open" type="button" hidden>Runtime</button>
+          <button id="setup-open" type="button" hidden>Setup</button>
+        </nav>
+      </header>
+
+      <section class="identity-card" aria-label="Assigned client">
+        <span class="identity-label">Assigned Client</span>
+        <strong id="identity-card-value" class="identity-value">User ID -</strong>
+      </section>
+
+      <section id="lockout-strip" class="event-strip warning-strip" hidden>
+        <strong>Limited controls</strong>
+        <span id="lockout-summary" class="muted"></span>
+      </section>
+
+      <section id="alerts-panel" class="event-strip alerts-panel" hidden>
+        <div class="section-title">
+          <h2>Active Alerts</h2>
+          <span id="alerts-summary" class="muted"></span>
+        </div>
+        <div id="alerts" class="alert-list"></div>
+      </section>
+
+      <section id="cue-panel" class="event-strip cue-panel" hidden>
+        <div class="section-title">
+          <h2>IFB / Calls</h2>
+          <span id="cue-summary" class="muted"></span>
+        </div>
+        <div id="cue-list" class="cue-list"></div>
+      </section>
+
+      <section class="channels-panel">
+        <div class="section-title">
+          <h2>Channels</h2>
+          <div class="channel-view-controls">
+            <span id="route-summary" class="muted"></span>
+            <button id="channel-view-toggle" class="compact-toggle" type="button" aria-pressed="false">Assigned</button>
+          </div>
+        </div>
+        <div id="channel-list" class="channel-list"></div>
+      </section>
+
+      <p id="message" class="muted" role="status"></p>
+
+      <div class="bottom-dock">
+        <div id="bottom-special" class="bottom-special" hidden>
+          <div class="section-title dock-title">
+            <h2>Server Buttons</h2>
+            <span id="button-summary" class="muted"></span>
+          </div>
+          <div id="buttons" class="special-buttons"></div>
+        </div>
+        <div class="bottom-controls">
+          <button id="mute" class="control-button mute-button" type="button">Mute</button>
+          <button id="talk" class="control-button talk-button-main" type="button">Talk</button>
+        </div>
+        <div class="dock-status">
+          <span id="operator-state">Ready</span>
+          <span id="connection-label">Hold Talk</span>
+        </div>
+      </div>
+
+      <div id="stats-modal" class="modal" hidden>
+        <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="stats-title">
+          <div class="modal-head">
+            <h2 id="stats-title">Runtime Stats</h2>
+            <button id="stats-close" type="button">Close</button>
+          </div>
+          <section class="stats-grid">
+            <div><span>User</span><strong id="user"></strong></div>
+            <div><span>Name</span><strong id="name-label"></strong></div>
+            <div><span>Listen</span><strong id="listen-label"></strong></div>
+            <div><span>TX</span><strong id="tx-label"></strong></div>
+            <div><span>Playback</span><strong id="playback-label"></strong></div>
+            <div><span>Drops</span><strong id="playback-drops-label"></strong></div>
+            <div><span>Runtime</span><strong id="telemetry-runtime-label"></strong></div>
+            <div><span>Audio</span><strong id="telemetry-audio-label"></strong></div>
+            <div><span>Transport</span><strong id="telemetry-transport-label"></strong></div>
+            <div><span>Codec</span><strong id="codec-label"></strong></div>
+            <div><span>Supported</span><strong id="supported-label"></strong></div>
+            <div><span>Buttons</span><strong id="active-buttons-label"></strong></div>
+            <div><span>Direct Calls</span><strong id="active-calls-label"></strong></div>
+            <div><span>Last Caller</span><strong id="last-caller-label"></strong></div>
+            <div><span>Input Backend</span><strong id="input-backend-label"></strong></div>
+            <div><span>Locked</span><strong id="lockout-label"></strong></div>
+          </section>
+          <p id="ifb"></p>
+        </div>
+      </div>
+
+      <div id="settings-modal" class="modal" hidden>
+        <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+          <div class="modal-head">
+            <h2 id="settings-title">Runtime Controls</h2>
+            <button id="settings-close" type="button">Close</button>
+          </div>
+          <fieldset class="preference-panel">
+            <legend>Channel View</legend>
+            <label class="check"><input id="show-all-channels" type="checkbox" /> Show all server channels</label>
+          </fieldset>
+          <form id="settings-form">
+            <fieldset data-requires-gain>
+              <legend>Audio</legend>
+              <label>Mic Gain <output id="mic-gain-value"></output><input id="mic-gain-input" type="range" min="0" max="2" step="0.05" /></label>
+              <label>Speaker Gain <output id="speaker-gain-value"></output><input id="speaker-gain-input" type="range" min="0" max="2" step="0.05" /></label>
+              <button id="save-gain" type="button">Apply Gain</button>
+            </fieldset>
+
+            <fieldset id="macos-mic-mode-row" hidden>
+              <legend>macOS Input Mode</legend>
+              <p class="muted" id="macos-mic-mode-label"></p>
+              <button id="macos-mic-mode-open" type="button">Open System Microphone Modes</button>
+            </fieldset>
+
+            <details class="advanced-panel" open>
+              <summary>Mode And Codec</summary>
+              <fieldset>
+                <label>Talk Mode<select id="talk-mode-input"><option value="muted">muted</option><option value="ptt">ptt</option><option value="open">open</option></select></label>
+                <label>Codec<select id="codec-input"><option value="pcm16">PCM Low CPU</option><option value="pcm24">PCM Balanced</option><option value="pcm48">PCM High Quality</option><option value="opus">Opus</option></select></label>
+                <label id="opus-profile-field">Opus Profile<select id="opus-profile-input"><option value="speech_16_low">Speech 16 Low</option><option value="speech_24_standard">Speech 24 Standard</option><option value="speech_48_high">Speech 48 High</option><option value="music_48">Music 48</option></select></label>
+                <label class="check"><input id="priority-input" type="checkbox" /> Priority</label>
+                <div class="segmented" id="codecs"></div>
+              </fieldset>
+            </details>
+
+            <details class="advanced-panel">
+              <summary>Routing</summary>
+              <fieldset>
+                <div class="inline-editor">
+                  <label>Channel<input id="route-channel-input" type="number" min="0" max="65535" inputmode="numeric" placeholder="0" /></label>
+                  <div class="inline-actions">
+                    <button id="route-add-listen" type="button">Add Listen</button>
+                    <button id="route-add-tx" type="button">Add TX</button>
+                  </div>
+                </div>
+                <div id="route-editor" class="config-list"></div>
+              </fieldset>
+            </details>
+
+            <details class="advanced-panel">
+              <summary>Talker Gains</summary>
+              <fieldset>
+                <div class="inline-editor two">
+                  <label>Talker ID<input id="talker-id-input" type="number" min="1" max="65535" inputmode="numeric" placeholder="12" /></label>
+                  <label>Gain<input id="talker-gain-input" type="number" min="0" max="2" step="0.05" value="1" /></label>
+                  <button id="talker-add" type="button">Add Gain</button>
+                </div>
+                <div id="talker-gain-editor" class="config-list"></div>
+              </fieldset>
+            </details>
+
+            <details class="advanced-panel">
+              <summary>IFB</summary>
+              <fieldset>
+                <label class="check"><input id="ifb-enabled" type="checkbox" /> Enabled</label>
+                <div class="inline-editor">
+                  <label>Channel<input id="ifb-channel-input" type="number" min="0" max="65535" inputmode="numeric" placeholder="9" /></label>
+                  <div class="inline-actions">
+                    <button id="ifb-add-program" type="button">Add Program</button>
+                    <button id="ifb-add-interrupt" type="button">Add Interrupt</button>
+                  </div>
+                </div>
+                <label>Duck Gain <output id="ifb-duck-gain-value"></output><input id="ifb-duck-gain" type="range" min="0" max="1" step="0.01" value="0.125" /></label>
+                <div id="ifb-editor" class="config-list"></div>
+              </fieldset>
+            </details>
+
+            <button id="save-config" class="save-button" type="button">Apply Runtime Controls</button>
+          </form>
+        </div>
+      </div>
+
+      <div id="channel-settings-modal" class="modal" hidden>
+        <div class="modal-panel compact-modal" role="dialog" aria-modal="true" aria-labelledby="channel-settings-title">
+          <div class="modal-head">
+            <h2 id="channel-settings-title">Channel Settings</h2>
+            <button id="channel-settings-close" type="button">Close</button>
+          </div>
+          <form id="channel-settings-form">
+            <fieldset>
+              <legend id="channel-settings-legend">Channel</legend>
+              <label class="pill-toggle"><input id="channel-listen-toggle" type="checkbox" /> Listen to this channel</label>
+              <label class="pill-toggle"><input id="channel-tx-toggle" type="checkbox" /> Talk on this channel</label>
+              <label>Receive Gain<input id="channel-gain-input" type="number" min="0" max="2" step="0.05" inputmode="decimal" value="1" /></label>
+            </fieldset>
+            <div class="dialog-actions">
+              <button id="channel-settings-remove" type="button">Remove</button>
+              <button id="channel-settings-save" class="save-button" type="button">Apply Channel</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </main>
+    <script src="client-api.js"></script>
+    <script src="client-controls.js"></script>
+  </body>
+</html>

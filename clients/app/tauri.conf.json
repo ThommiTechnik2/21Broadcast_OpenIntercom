@@ -1,0 +1,37 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "RedLine",
+  "version": "2026.5.10",
+  "identifier": "com.intercomsuite.client",
+  "mainBinaryName": "app-native",
+  "build": {
+    "frontendDist": "tauri-assets"
+  },
+  "app": {
+    "windows": [],
+    "withGlobalTauri": true,
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "publisher": "Goud Sport",
+    "category": "Productivity",
+    "shortDescription": "Low-latency intercom operator client",
+    "longDescription": "RedLine is a low-latency operator client for server-routed production and event intercom workflows.",
+    "icon": [
+      "icons/icon.png",
+      "icons/icon.ico",
+      "icons/icon.icns"
+    ],
+    "iOS": {
+      "minimumSystemVersion": "15.0"
+    },
+    "android": {
+      "minSdkVersion": 26,
+      "versionCode": 26050010
+    }
+  }
+}
