@@ -91,7 +91,7 @@ const LIVE_TRANSCRIPTION_DEFAULT_CONCURRENCY: usize = 2;
 const LIVE_TRANSCRIPTION_MAX_CONCURRENCY: usize = 16;
 const LIVE_TRANSCRIPTION_DEFAULT_STALE_JOB_MS: u64 = 20_000;
 const MODEL_CATALOG_JSON: &str = include_str!("../../intercom-models/manifest.json");
-const MODEL_DOWNLOAD_USER_AGENT: &str = "RedLine-model-downloader/1.0";
+const MODEL_DOWNLOAD_USER_AGENT: &str = "GreenLine-model-downloader/1.0";
 const DEFAULT_DEEPFILTERNET_COREML_MODEL_DIR: &str = "deepfilternet-coreml-models";
 const TTS_SOURCE_USER_BASE: UserId = 64_000;
 const TTS_SOURCE_USER_COUNT: UserId = 1_000;
@@ -14563,7 +14563,7 @@ mod tests {
     #[test]
     fn discovery_command_advertises_control_service() {
         let advertisement = DiscoveryAdvertisement {
-            name: "RedLine".to_string(),
+            name: "GreenLine".to_string(),
             control_port: 41001,
             audio_port: 41000,
             admin_port: None,
@@ -14579,7 +14579,7 @@ mod tests {
 
         assert_eq!(command.get_program().to_string_lossy(), "dns-sd");
         assert_eq!(args[0], "-R");
-        assert_eq!(args[1], "RedLine");
+        assert_eq!(args[1], "GreenLine");
         assert_eq!(args[2], DISCOVERY_SERVICE_TYPE);
         assert_eq!(args[3], "local.");
         assert_eq!(args[4], "41001");

@@ -11,7 +11,7 @@ use whisper_rs::{
 };
 
 #[derive(Debug, Parser)]
-#[command(about = "Run RedLine transcription benchmark corpora through whisper-rs")]
+#[command(about = "Run GreenLine transcription benchmark corpora through whisper-rs")]
 struct Args {
     #[arg(long)]
     corpus: PathBuf,

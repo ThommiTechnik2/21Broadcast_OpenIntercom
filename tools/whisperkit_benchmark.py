@@ -3,7 +3,7 @@
 
 The default path shells out to `whisperkit-cli transcribe`, which is the least
 intrusive way to compare Core ML/ANE behavior without linking WhisperKit into
-the RedLine server yet. A command template is also supported for locally built
+the GreenLine server yet. A command template is also supported for locally built
 Argmax CLI checkouts.
 """
 

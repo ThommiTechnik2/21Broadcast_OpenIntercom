@@ -1,5 +1,7 @@
 # Third-Party Notices
 
+[Deutsch](THIRD_PARTY_NOTICES.de.md) | **English**
+
 This repository includes source dependencies declared in the Cargo manifests,
 external model download metadata, and a small curated set of redistributed
 model assets. Dependency license metadata should be reviewed before producing

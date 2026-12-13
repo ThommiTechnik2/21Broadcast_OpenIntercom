@@ -798,7 +798,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     capture = subcommands.add_parser(
         "capture",
-        help="convert a RedLine recording session into a benchmark corpus",
+        help="convert a GreenLine recording session into a benchmark corpus",
     )
     capture.add_argument("session_dir", type=Path)
     capture.add_argument("--transcripts", required=True, type=Path)

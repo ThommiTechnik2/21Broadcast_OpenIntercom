@@ -1,4 +1,6 @@
-# RedLine Field Testing Runbook
+# GreenLine Field Testing Runbook
+
+[Deutsch](field-testing.de.md) | **English**
 
 This runbook keeps field tests repeatable. Do not treat the prototype as
 event-ready until the measurement table at the end has real numbers for the
@@ -88,9 +90,9 @@ Record:
 
 Target guidance:
 
-- Under 80 ms feels natural for RedLine.
+- Under 80 ms feels natural for GreenLine.
 - 80-150 ms is usable for production cues.
-- Over 150 ms needs investigation before referee/talent use.
+- Over 150 ms needs investigation before referee/presenter/reporter use.
 
 Recommended starting defaults before real venue measurements:
 
@@ -176,7 +178,7 @@ Stuck talking route:
 
 IFB/program issues:
 
-- Confirm the talent client has IFB enabled.
+- Confirm the presenter/reporter client has IFB enabled.
 - Confirm program channels are in `ifb.program`.
 - Confirm director interrupt channels are in `ifb.interrupt`.
 - Watch the dashboard IFB badge and output limiter while interrupt audio is active.

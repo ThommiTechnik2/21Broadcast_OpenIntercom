@@ -1,7 +1,9 @@
 # Codec Findings
 
+[Deutsch](codec-findings.de.md) | **English**
+
 This document records the practical codec and audio-hardware findings from the
-prototype work so far. It covers RedLine edge codecs, the server mixer
+prototype work so far. It covers GreenLine edge codecs, the server mixer
 domain, Opus profiles, and the Ai-Thinker ESP32 Audio Kit V2.2 / ES8388 path.
 
 ## Current Architecture
@@ -92,7 +94,7 @@ boosted. Good starting points are:
 
 On macOS, build the server with `--features macos-accelerated` to enable
 the bundled cleanup engines plus whisper.cpp Metal support through `whisper-rs`
-for built-in recording and live transcription. The RedLine Server Tauri app
+for built-in recording and live transcription. The GreenLine Server Tauri app
 uses that feature set when built with `--features native`. DeepFilterNet exposes
 Apple backend preferences and local Core ML package discovery in the
 config/status model. Complete Core ML package directories run through Core ML on
@@ -108,7 +110,7 @@ use 2x the mono bitrate.
 | Profile | Rate | Mono bitrate | Complexity | Bandwidth | Intended use |
 | --- | ---: | ---: | ---: | --- | --- |
 | `speech-16-low` / `speech_16_low` | 16 kHz | 20 kbps | 3 | wideband | low bandwidth speech |
-| `speech-24-standard` / `speech_24_standard` | 24 kHz | 32 kbps | 5 | superwideband | default RedLine speech |
+| `speech-24-standard` / `speech_24_standard` | 24 kHz | 32 kbps | 5 | superwideband | default GreenLine speech |
 | `speech-48-high` / `speech_48_high` | 48 kHz | 56 kbps | 8 | fullband | high quality speech |
 | `music-48` / `music_48` | 48 kHz | 80 kbps | 8 | fullband | program/music-like feeds |
 

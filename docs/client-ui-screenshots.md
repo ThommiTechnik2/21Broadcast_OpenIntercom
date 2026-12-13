@@ -1,5 +1,7 @@
 # Client UI Screenshots
 
+[Deutsch](client-ui-screenshots.de.md) | **English**
+
 These screenshots are generated from the checked-in UI assets with:
 
 ```sh

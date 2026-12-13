@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Run a RedLine benchmark corpus through Moonshine ASR.
+"""Run a GreenLine benchmark corpus through Moonshine ASR.
 
 Moonshine is designed for short live-transcription windows. This adapter can
-score whole files, replay a segment as independent chunks, or run a RedLine-like
-rolling-buffer replay over processed ingest WAVs. RedLine recording WAVs are
+score whole files, replay a segment as independent chunks, or run a GreenLine-like
+rolling-buffer replay over processed ingest WAVs. GreenLine recording WAVs are
 tapped after Opus decode and server cleanup, which is the same PCM point used by
 live transcription in the server.
 """

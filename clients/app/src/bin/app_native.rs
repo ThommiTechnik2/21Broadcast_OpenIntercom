@@ -416,13 +416,13 @@ mod native {
                     match result {
                         Ok(tooltip) => {
                             if let Some(tray) = app.tray_by_id(TRAY_ID) {
-                                let _ = tray.set_tooltip(Some(format!("RedLine - {tooltip}")));
+                                let _ = tray.set_tooltip(Some(format!("GreenLine - {tooltip}")));
                             }
                         }
                         Err(err) => {
                             eprintln!("native tray command failed: {err:?}");
                             if let Some(tray) = app.tray_by_id(TRAY_ID) {
-                                let _ = tray.set_tooltip(Some(format!("RedLine - {err}")));
+                                let _ = tray.set_tooltip(Some(format!("GreenLine - {err}")));
                             }
                         }
                     }
@@ -443,7 +443,7 @@ mod native {
             "settings",
             tauri::WebviewUrl::App("settings.html".into()),
         )
-        .title("RedLine Settings")
+        .title("GreenLine Settings")
         .inner_size(560.0, 760.0)
         .min_inner_size(420.0, 560.0)
         .center()
@@ -647,7 +647,7 @@ mod native {
 
     fn prepare_native_saved_settings(settings: &mut app::AppSettings) {
         settings.app_title = if settings.app_title.trim().is_empty() {
-            "RedLine".to_string()
+            "GreenLine".to_string()
         } else {
             settings.app_title.trim().to_string()
         };

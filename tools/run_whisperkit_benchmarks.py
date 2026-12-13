@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run a RedLine benchmark corpus through WhisperKit/Core ML models."""
+"""Run a GreenLine benchmark corpus through WhisperKit/Core ML models."""
 
 from __future__ import annotations
 

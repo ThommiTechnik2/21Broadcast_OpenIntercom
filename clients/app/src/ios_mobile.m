@@ -295,7 +295,7 @@ static NSString *intercom_host_for_url(NSString *host) {
 
   NSMutableDictionary *result = [@{
     @"id": identifier,
-    @"name": displayName ?: @"RedLine",
+    @"name": displayName ?: @"GreenLine",
     @"server": server,
     @"control": control,
     @"discovered": @YES

@@ -1,5 +1,7 @@
 # Native App
 
+[Deutsch](native-app.de.md) | **English**
+
 The native client is the `app-native` binary in `clients/app`. It uses Tauri 2
 for the OS window, tray/menu integration, settings window, and bundle metadata.
 The audio/control runtime is still the existing Rust desktop runtime.
@@ -134,7 +136,7 @@ ML package inference, and whisper.cpp Metal support for built-in transcription.
 The macOS Server Tauri app enables that feature set through its `native` build
 feature.
 Use `voice_isolation` for laptop microphones and keyboard-heavy
-environments, `voice` for normal RedLine use, `broadcast` for less aggressive
+environments, `voice` for normal GreenLine use, `broadcast` for less aggressive
 gating, and `raw` for external audio interfaces. When `native_voice_processing`
 is enabled, macOS clients use VoiceProcessingIO where possible; selecting a
 specific input device still forces the raw portable backend.
@@ -175,7 +177,7 @@ clients/app/scripts/package-native.sh --bundles app
 ```
 
 The verified `.app` output is written to
-`target/release/bundle/macos/RedLine.app`.
+`target/release/bundle/macos/GreenLine.app`.
 The `.dmg` target reaches Tauri's generated DMG script here but still needs a
 proper local macOS packaging environment pass before we should treat it as
 release-ready. In this workspace, `hdiutil` currently fails with

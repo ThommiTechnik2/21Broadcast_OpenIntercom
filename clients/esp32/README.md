@@ -1,5 +1,7 @@
 # ESP32-A1S Audio Kit Client
 
+[Deutsch](README.de.md) | **English**
+
 This is the first ESP-IDF firmware target for `GOU-59`, aimed at the
 Ai-Thinker ESP32 Audio Kit V2.2 / ESP32-A1S board with the ES8388 codec.
 

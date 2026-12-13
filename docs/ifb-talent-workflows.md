@@ -1,7 +1,9 @@
-# IFB And Talent Workflow Design
+# IFB Workflow Design For Presenters And Reporters
+
+[Deutsch](ifb-talent-workflows.de.md) | **English**
 
 This document is the workflow design output for GOU-69. It turns the current
-RedLine routing primitives into practical event templates for talent,
+GreenLine routing primitives into practical event templates for presenters/reporters,
 referees, director, producer, PA, and program audio.
 
 ## Current Primitives
@@ -36,27 +38,27 @@ across presets and templates.
 | Channel | Name | Purpose |
 | --- | --- | --- |
 | `0` | open | Default open intercom channel for newly enrolled operators. |
-| `1` | Program | Clean program audio feed into talent IFB. Usually from a bridge input. |
+| `1` | Program | Clean program audio feed into presenter/reporter IFB. Usually from a bridge input. |
 | `2` | Production PL | Director, producer, technical crew. |
-| `3` | Referee PL | Referee team regular RedLine talkback. |
-| `4` | Director IFB | Director interrupt to talent/referees. |
-| `5` | Producer Cue | Producer-only cueing to talent or floor. |
+| `3` | Referee PL | Referee team regular GreenLine talkback. |
+| `4` | Director IFB | Director interrupt to presenters/reporters/referees. |
+| `5` | Producer Cue | Producer-only cueing to presenters/reporters or floor. |
 | `6` | PA | Route to PA bridge output. Treat as dangerous and lock down. |
 | `7` | Utility | Spare channel for venue, medic, replay, or floor manager. |
 
-Emergency is intentionally not part of the default channel plan. RedLine
+Emergency is intentionally not part of the default channel plan. GreenLine
 has a native emergency override path that bypasses normal listen membership, so
 emergency should not be modeled as just another operator channel by default.
 
 Channel `1` should be a clean program feed. If the director microphone is mixed
-into program before it enters RedLine, program-minus-director cannot be
-guaranteed inside RedLine. Feed a clean program source whenever possible.
+into program before it enters GreenLine, program-minus-director cannot be
+guaranteed inside GreenLine. Feed a clean program source whenever possible.
 
 ## Role Templates
 
 ### Director
 
-Purpose: controls show communication, interrupts talent, can reach PA only when
+Purpose: controls show communication, interrupts presenters/reporters, can reach PA only when
 explicitly configured.
 
 Recommended config:
@@ -70,7 +72,7 @@ Recommended config:
   - `producer`: momentary transmit to channel `5`
   - `pa`: guarded/latching transmit to channel `6`
   - `reply`: direct reply to last caller once the client UI exposes this cleanly
-- `vol`: program low enough to avoid masking RedLine talkback, for example
+- `vol`: program low enough to avoid masking GreenLine talkback, for example
   `{"1":0.55,"2":1.0,"3":0.8,"5":0.8}`
 - `lockout`: allow local volumes, lock routing, IFB, buttons, codec, and PA
   route controls during a show.
@@ -78,7 +80,7 @@ Recommended config:
 ### Producer
 
 Purpose: manages cueing and production coordination without always interrupting
-talent.
+presenters/reporters.
 
 Recommended config:
 
@@ -88,14 +90,14 @@ Recommended config:
 - `buttons`:
   - `cue`: momentary transmit to channel `5`, `duck=true`
   - `director`: direct transmit to director user, `duck=false`
-  - `alert-talent`: send alert to talent channel or selected talent users
+  - `alert-talent`: send alert to presenter/reporter channel or selected presenter/reporter users
 - `vol`: `{"1":0.5,"2":1.0,"5":0.9}`
 
 Producer cueing should not share the director IFB channel unless both roles
-must have identical interrupt behavior. Keep producer cueing separate so talent
+must have identical interrupt behavior. Keep producer cueing separate so presenters/reporters
 can see and hear whether the interrupt is from director or producer.
 
-### Talent
+### Presenter/Reporter
 
 Purpose: listen to program and receive interruption. Usually listen-only.
 
@@ -111,9 +113,9 @@ Recommended config:
 - `stereo`: optional. Put program left and interrupts right for operators who
   prefer spatial separation: `{"enabled":true,"channel_pan":{"1":-0.6,"4":0.7,"5":0.7}}`
 - `lockout`: allow local volume only. Lock channels, talk mode, buttons, IFB,
-  codec, priority, and local API unless the talent device is supervised.
+  codec, priority, and local API unless the presenter/reporter device is supervised.
 
-Talent listen-only should be a real server config, not a UI convention. Empty
+Presenter/reporter listen-only should be a real server config, not a UI convention. Empty
 `tx` plus `talk_mode=muted` prevents accidental regular transmit, while a
 dedicated server-owned reply button can still bypass mute if intentionally
 configured.
@@ -140,7 +142,7 @@ regular PTT should remain referee-team only so muscle memory is predictable.
 
 ### Program Bridge Input
 
-Purpose: inject clean program audio into RedLine.
+Purpose: inject clean program audio into GreenLine.
 
 Recommended config:
 
@@ -163,7 +165,7 @@ separate `output` routes for PA, production monitor, recorder, or stream feeds.
 
 ### PA Bridge Output
 
-Purpose: route selected RedLine audio to a physical PA, vMix input, virtual
+Purpose: route selected GreenLine audio to a physical PA, vMix input, virtual
 audio cable, or venue mixer.
 
 Recommended config:
@@ -184,14 +186,14 @@ has regular TX to PA or `talk_mode=open` with PA in `tx`.
 
 ### Director Interrupt
 
-Use listener-side IFB for normal director-to-talent interrupt:
+Use listener-side IFB for normal director-to-presenter/reporter interrupt:
 
-- Talent `ifb.program`: `[1]`
-- Talent `ifb.interrupt`: `[4]`
+- Presenter/reporter `ifb.program`: `[1]`
+- Presenter/reporter `ifb.interrupt`: `[4]`
 - Director button `talent`: transmit to channel `4`, `duck=true`
 
 This keeps clients thin: the server detects active interrupt audio and ducks
-only program channels for that listener. It also works for multiple talent
+only program channels for that listener. It also works for multiple presenter/reporter
 devices at once.
 
 Use direct call with `duck=true` only when the director wants to interrupt one
@@ -201,7 +203,7 @@ person without reaching every listener on the director IFB channel.
 
 Give producer cueing its own interrupt channel:
 
-- Talent `ifb.interrupt`: `[4, 5]`
+- Presenter/reporter `ifb.interrupt`: `[4, 5]`
 - Producer button `cue`: transmit to channel `5`
 - Director button `talent`: transmit to channel `4`
 
@@ -214,24 +216,24 @@ The reliable implementation is source hygiene:
 
 - Program bridge sends clean program to channel `1`.
 - Director talks on channel `4`, not into the program bridge input.
-- Talent listens to channel `1` as program and channel `4` as interrupt.
+- Presenter/reporter listens to channel `1` as program and channel `4` as interrupt.
 
 If program audio already contains director talk before it reaches the server,
-RedLine cannot remove it without a later source-separation feature.
+GreenLine cannot remove it without a later source-separation feature.
 
 ### Reply-To-Director
 
 Use direct call history for one-to-one reply:
 
-- Director direct-calls talent with `duck=true`.
-- Talent client records last caller in state.
-- Talent reply button transmits direct to the last caller.
+- Director direct-calls the presenter/reporter with `duck=true`.
+- Presenter/reporter client records last caller in state.
+- Presenter/reporter reply button transmits direct to the last caller.
 
 For hardware clients with limited displays, the reply button should be
 server-owned and exposed as a dedicated button action. The client should show
 the last caller name when it can, but the server should remain authoritative.
 
-### Talent Listen-Only
+### Presenter/Reporter Listen-Only
 
 Use all of these together:
 
@@ -273,7 +275,7 @@ normal listen membership and be visibly distinct.
 ## Recommended Preset
 
 The following preset is a starting point for a small show with director,
-producer, one talent, two referees, one program bridge, and one PA bridge.
+producer, one presenter/reporter, two referees, one program bridge, and one PA bridge.
 Replace user IDs with the deployed aliases.
 
 ```json
@@ -291,7 +293,7 @@ Replace user IDs with the deployed aliases.
       "talk_mode": "ptt",
       "priority_channels": [2, 4],
       "buttons": [
-        {"id":"talent","label":"Talent","mode":"momentary","actions":[{"type":"transmit","channels":[4],"users":[],"duck":true}]},
+        {"id":"talent","label":"Presenter","mode":"momentary","actions":[{"type":"transmit","channels":[4],"users":[],"duck":true}]},
         {"id":"producer","label":"Producer","mode":"momentary","actions":[{"type":"transmit","channels":[5],"users":[],"duck":false}]},
         {"id":"pa","label":"PA","mode":"momentary","actions":[{"type":"transmit","channels":[6],"users":[],"duck":false}]}
       ]
@@ -310,7 +312,7 @@ Replace user IDs with the deployed aliases.
     },
     {
       "user_id": 10,
-      "name": "Talent",
+      "name": "Presenter",
       "listen": [1, 4, 5],
       "tx": [],
       "vol": {"1":1.0,"4":1.0,"5":0.9},
@@ -414,13 +416,13 @@ Already covered or mostly covered:
 Follow-up implementation gaps:
 
 1. Seeded workflow presets/templates. The admin should ship with optional
-   built-in templates for director, producer, talent IFB, referee, program
+   built-in templates for director, producer, presenter/reporter IFB, referee, program
    bridge, and PA bridge instead of requiring operators to recreate this design
    by hand.
 2. Routing validation warnings. The server/admin state should warn when common
-   workflow mistakes are detected, such as PA in regular TX, talent IFB enabled
+   workflow mistakes are detected, such as PA in regular TX, presenter/reporter IFB enabled
    with no program channel, interrupt channels not in listen, program bridge not
-   using open talk mode, or a listen-only talent device left locally editable.
+   using open talk mode, or a listen-only presenter/reporter device left locally editable.
 3. IFB/reply operator affordances. The client UI should make active interrupt
    source, last caller, reply target, and alert acknowledgement obvious on small
    screens and hardware-backed clients.

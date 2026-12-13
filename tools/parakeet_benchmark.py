@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run a RedLine benchmark corpus through NVIDIA NeMo ASR models.
+"""Run a GreenLine benchmark corpus through NVIDIA NeMo ASR models.
 
 This adapter targets Parakeet/Nemotron checkpoints from Hugging Face. It keeps
 NeMo imports lazy because the dependency stack is large and platform-specific.

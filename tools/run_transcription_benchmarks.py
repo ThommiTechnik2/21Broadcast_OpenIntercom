@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run RedLine transcription benchmarks for installed local models."""
+"""Run GreenLine transcription benchmarks for installed local models."""
 
 from __future__ import annotations
 
@@ -140,7 +140,7 @@ def download_file(url: str, destination: Path, *, refresh: bool) -> None:
     if destination.exists() and destination.stat().st_size > 0 and not refresh:
         return
     destination.parent.mkdir(parents=True, exist_ok=True)
-    request = urllib.request.Request(url, headers={"User-Agent": "RedLine-transcription-benchmark/1.0"})
+    request = urllib.request.Request(url, headers={"User-Agent": "GreenLine-transcription-benchmark/1.0"})
     with urllib.request.urlopen(request, timeout=60.0) as response:
         destination.write_bytes(response.read())
 

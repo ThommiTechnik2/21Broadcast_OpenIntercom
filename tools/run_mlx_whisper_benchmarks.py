@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run a RedLine benchmark corpus through a set of MLX Whisper models.
+"""Run a GreenLine benchmark corpus through a set of MLX Whisper models.
 
 This runner is intentionally separate from the whisper.cpp suite because MLX
 needs an Apple Silicon macOS session with Metal access. Run it outside the

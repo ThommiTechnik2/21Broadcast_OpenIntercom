@@ -1,5 +1,7 @@
 # Bridge App
 
+[Deutsch](bridge-app.de.md) | **English**
+
 The bridge app is a cross-platform desktop launcher for production audio
 machines. It manages multiple bridge routes from one UI and starts one `bridge`
 process per route. During development it can run as a local browser UI or as a
@@ -9,8 +11,8 @@ manager.
 Use it when a Windows vMix PC, macOS laptop, or Linux audio box needs several
 in/out routes at once:
 
-- vMix or virtual audio program feed into RedLine.
-- PA output from a RedLine channel into a USB/audio interface.
+- vMix or virtual audio program feed into GreenLine.
+- PA output from a GreenLine channel into a USB/audio interface.
 - Production monitor or recorder feed from selected channels.
 - A carefully isolated duplex bridge where the physical audio interface already
   prevents feedback.
@@ -70,12 +72,12 @@ Each route maps directly to one `bridge` process:
 
 - `id`: stable route identifier inside the bridge app.
 - `name`: client name shown in admin.
-- `user_id`: numeric RedLine alias used by the server.
+- `user_id`: numeric GreenLine alias used by the server.
 - `mode`: `input`, `output`, or `duplex`.
-- `tx_channels`: RedLine channels fed by the input device, selected from the channel dropdown.
-- `listen_channels`: RedLine channels rendered to the output device, selected from the channel dropdown.
+- `tx_channels`: GreenLine channels fed by the input device, selected from the channel dropdown.
+- `listen_channels`: GreenLine channels rendered to the output device, selected from the channel dropdown.
 - `input_device` / `output_device`: selected from local audio device dropdowns.
-- `codec` and `opus_profile`: normal RedLine edge codec settings.
+- `codec` and `opus_profile`: normal GreenLine edge codec settings.
 - `stereo`: enables stereo receive for output/duplex routes when supported.
 - `input_gain` / `output_gain`: local linear gain.
 - `note`: operator note shown in bridge status.
@@ -83,7 +85,7 @@ Each route maps directly to one `bridge` process:
 
 The bridge app rejects routes that listen and transmit on the same channel. That
 guardrail is intentional because a production bridge can easily create feedback
-between PA/program audio and RedLine audio.
+between PA/program audio and GreenLine audio.
 
 ## vMix Windows PC Example
 

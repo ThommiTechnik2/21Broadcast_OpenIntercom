@@ -48,7 +48,7 @@ impl Drop for DiscoveryAdvertisementHandle {
 }
 
 pub fn default_discovery_name() -> String {
-    "RedLine".to_string()
+    "GreenLine".to_string()
 }
 
 pub fn start_discovery_advertisement(

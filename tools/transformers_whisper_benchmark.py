@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run a RedLine benchmark corpus through Hugging Face Transformers Whisper models."""
+"""Run a GreenLine benchmark corpus through Hugging Face Transformers Whisper models."""
 
 from __future__ import annotations
 

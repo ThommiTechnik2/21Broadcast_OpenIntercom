@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run a RedLine benchmark corpus through mlx-whisper.
+"""Run a GreenLine benchmark corpus through mlx-whisper.
 
 This optional adapter is meant for Apple Silicon macOS machines. It imports
 MLX lazily so normal CI and non-Metal environments can still import the rest of

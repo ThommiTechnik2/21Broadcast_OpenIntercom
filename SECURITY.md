@@ -1,5 +1,7 @@
 # Security Policy
 
+[Deutsch](SECURITY.de.md) | **English**
+
 ## Reporting
 
 Please report security issues privately to the project maintainers. Do not open

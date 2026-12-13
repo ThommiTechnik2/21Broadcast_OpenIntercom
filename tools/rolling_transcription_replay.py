@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Shared rolling-buffer replay utilities for RedLine ASR benchmarks."""
+"""Shared rolling-buffer replay utilities for GreenLine ASR benchmarks."""
 
 from __future__ import annotations
 

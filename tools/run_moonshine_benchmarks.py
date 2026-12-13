@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run a RedLine benchmark corpus through Moonshine ASR candidates."""
+"""Run a GreenLine benchmark corpus through Moonshine ASR candidates."""
 
 from __future__ import annotations
 

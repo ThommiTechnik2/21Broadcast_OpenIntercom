@@ -74,7 +74,7 @@ def download_model(destination: Path, model: dict, force: bool, timeout: float) 
     print(f"downloading {model['filename']} ({model.get('size', 'unknown size')})")
     request = urllib.request.Request(
         model["url"],
-        headers={"User-Agent": "RedLine-model-downloader/1.0"},
+        headers={"User-Agent": "GreenLine-model-downloader/1.0"},
     )
 
     with tempfile.NamedTemporaryFile(

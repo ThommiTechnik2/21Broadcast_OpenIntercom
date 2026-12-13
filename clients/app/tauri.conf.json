@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "RedLine",
+  "productName": "GreenLine",
   "version": "2026.12.1",
   "identifier": "com.intercomsuite.client",
   "mainBinaryName": "app-native",
@@ -20,7 +20,7 @@
     "publisher": "Goud Sport",
     "category": "Productivity",
     "shortDescription": "Low-latency intercom operator client",
-    "longDescription": "RedLine is a low-latency operator client for server-routed production and event intercom workflows.",
+    "longDescription": "GreenLine is a low-latency operator client for server-routed production and event intercom workflows.",
     "icon": [
       "icons/icon.png",
       "icons/icon.ico",

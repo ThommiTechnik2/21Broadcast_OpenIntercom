@@ -1,5 +1,7 @@
 # Advanced Routing And UI Rework
 
+[Deutsch](advanced-routing-ui.de.md) | **English**
+
 GOU-60 moves routing beyond channel membership while keeping the server as the
 only authority for mix decisions.
 

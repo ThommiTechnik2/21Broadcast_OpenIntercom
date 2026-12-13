@@ -1,5 +1,7 @@
 # Public Repository Hygiene
 
+[Deutsch](public-repo-hygiene.de.md) | **English**
+
 Use a fresh Git history for the public repository. This working tree previously
 contained local state, generated native build output, and very large build
 caches, so the old `.git` object database must not be pushed.

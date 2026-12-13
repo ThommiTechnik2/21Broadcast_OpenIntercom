@@ -128,21 +128,21 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - name: Install macOS native server build dependencies
         run: brew install abseil cmake meson ninja pkg-config
-      - name: Build RedLine macOS app
+      - name: Build GreenLine macOS app
         working-directory: clients/app
         run: npx --yes @tauri-apps/cli@${{ env.TAURI_CLI_VERSION }} build --features native --bundles app --ci
-      - name: Build RedLine Bridge macOS app
+      - name: Build GreenLine Bridge macOS app
         working-directory: clients/bridge-app
         run: npx --yes @tauri-apps/cli@${{ env.TAURI_CLI_VERSION }} build --features native --bundles app --ci
-      - name: Build RedLine Server macOS app
+      - name: Build GreenLine Server macOS app
         working-directory: server-app
         run: npx --yes @tauri-apps/cli@${{ env.TAURI_CLI_VERSION }} build --features macos-release-native --bundles app --ci
       - name: Archive macOS apps
         run: |
           mkdir -p artifacts
-          ditto -c -k --sequesterRsrc --keepParent "target/release/bundle/macos/RedLine.app" "artifacts/RedLine-macos-${VERSION}.zip"
-          ditto -c -k --sequesterRsrc --keepParent "target/release/bundle/macos/RedLine Bridge.app" "artifacts/RedLine-Bridge-macos-${VERSION}.zip"
-          ditto -c -k --sequesterRsrc --keepParent "target/release/bundle/macos/RedLine Server.app" "artifacts/RedLine-Server-macos-${VERSION}.zip"
+          ditto -c -k --sequesterRsrc --keepParent "target/release/bundle/macos/GreenLine.app" "artifacts/GreenLine-macos-${VERSION}.zip"
+          ditto -c -k --sequesterRsrc --keepParent "target/release/bundle/macos/GreenLine Bridge.app" "artifacts/GreenLine-Bridge-macos-${VERSION}.zip"
+          ditto -c -k --sequesterRsrc --keepParent "target/release/bundle/macos/GreenLine Server.app" "artifacts/GreenLine-Server-macos-${VERSION}.zip"
       - uses: actions/upload-artifact@v4
         with:
           name: macos-apps
@@ -175,10 +175,10 @@ jobs:
             libayatana-appindicator3-dev \
             librsvg2-dev \
             patchelf
-      - name: Build RedLine Linux bundles
+      - name: Build GreenLine Linux bundles
         working-directory: clients/app
         run: npx --yes @tauri-apps/cli@${{ env.TAURI_CLI_VERSION }} build --features native --bundles appimage deb --ci
-      - name: Build RedLine Bridge Linux bundles
+      - name: Build GreenLine Bridge Linux bundles
         working-directory: clients/bridge-app
         run: npx --yes @tauri-apps/cli@${{ env.TAURI_CLI_VERSION }} build --features native --bundles appimage deb --ci
       - name: Collect Linux artifacts
@@ -205,10 +205,10 @@ jobs:
         with:
           node-version: 22
       - uses: dtolnay/rust-toolchain@stable
-      - name: Build RedLine Windows installer
+      - name: Build GreenLine Windows installer
         working-directory: clients/app
         run: npx --yes @tauri-apps/cli@${{ env.TAURI_CLI_VERSION }} build --features native --bundles nsis --ci
-      - name: Build RedLine Bridge Windows installer
+      - name: Build GreenLine Bridge Windows installer
         working-directory: clients/bridge-app
         run: npx --yes @tauri-apps/cli@${{ env.TAURI_CLI_VERSION }} build --features native --bundles nsis --ci
       - name: Collect Windows artifacts
@@ -436,4 +436,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.version.outputs.tag }}
-        run: gh release create "$TAG" release-artifacts/* --repo "$GITHUB_REPOSITORY" --title "RedLine $TAG" --generate-notes
+        run: gh release create "$TAG" release-artifacts/* --repo "$GITHUB_REPOSITORY" --title "GreenLine $TAG" --generate-notes

@@ -1,6 +1,8 @@
 # Transcription Benchmarks
 
-RedLine transcription should be selected from measured behavior on real
+[Deutsch](transcription-benchmarks.de.md) | **English**
+
+GreenLine transcription should be selected from measured behavior on real
 intercom audio, not model reputation alone. The benchmark harness keeps the
 first version simple: validate curated mono WAV corpora, run or import model
 predictions, score WER/CER plus latency, and write repeatable JSON and Markdown
@@ -9,7 +11,7 @@ reports.
 ## Starter Audio
 
 Use public samples only as a bootstrap. They help validate the harness and catch
-obvious model/runtime problems, but they do not replace RedLine captures from
+obvious model/runtime problems, but they do not replace GreenLine captures from
 sports comms, referees, operators, venue noise, mobile clients, and actual
 cleanup pipelines.
 
@@ -58,7 +60,7 @@ mono WAV and carries enough metadata to reproduce the ASR result.
 }
 ```
 
-RedLine recording sessions already produce per-client mono WAV files named
+GreenLine recording sessions already produce per-client mono WAV files named
 `user-<id>.wav` plus `metadata.jsonl`. The `capture` subcommand turns those
 sessions into this corpus format when given ground-truth transcripts and the
 cleanup/segmentation settings used for the test case.
@@ -71,7 +73,7 @@ Validate a corpus:
 python3 tools/transcription_benchmark.py validate path/to/corpus.json
 ```
 
-Convert an existing RedLine recording session into a corpus:
+Convert an existing GreenLine recording session into a corpus:
 
 ```sh
 python3 tools/transcription_benchmark.py capture intercom-recordings/session-123 \
@@ -156,7 +158,7 @@ That command builds `server/src/bin/transcription_benchmark_whisper.rs`, downloa
 a small curated LibriSpeech WAV/transcript smoke corpus from Hugging Face, runs
 each installed Whisper model once with the model loaded for the whole corpus,
 and writes per-model reports plus `summary.md`. Use this only as a clean macOS
-performance smoke test; real recommendations still require RedLine recording
+performance smoke test; real recommendations still require GreenLine recording
 sessions and noisy venue cases.
 
 For Metal-specific checks, rebuild with:
@@ -292,13 +294,13 @@ python3 tools/run_moonshine_benchmarks.py \
 `offline` mode transcribes each benchmark WAV as one segment. `chunked` mode
 splits each WAV into sequential chunks and transcribes each chunk independently,
 then concatenates the chunk transcripts for scoring. This is closer to a live
-feed than whole-file transcription, but it is not yet the same as RedLine's
+feed than whole-file transcription, but it is not yet the same as GreenLine's
 server path because it does not replay Opus decode, VAD hangover, cleanup
 state, context carry, partial/final transcript timing, or server-side
 finalization.
 
-`rolling-buffer` mode is the first RedLine live replay harness. It expects the
-same processed mono WAVs produced by RedLine recording sessions; those WAVs are
+`rolling-buffer` mode is the first GreenLine live replay harness. It expects the
+same processed mono WAVs produced by GreenLine recording sessions; those WAVs are
 tapped after Opus decode and server-side cleanup, which is also where live
 transcription receives PCM. The replay scans 20 ms frames with RMS VAD, applies
 hangover, schedules rolling transcription windows every `--step-ms`, keeps only
@@ -347,7 +349,7 @@ python3 tools/run_moonshine_benchmarks.py \
 ## Evaluation Matrix
 
 Fill this table only from measured local runs. The first acceptance target is a
-populated comparison for RedLine captures and at least one online smoke corpus.
+populated comparison for GreenLine captures and at least one online smoke corpus.
 
 | Model/runtime | Mode | Cleanup | WER | CER | Latency | Throughput | Memory | Notes |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
@@ -362,7 +364,7 @@ populated comparison for RedLine captures and at least one online smoke corpus.
 
 Local run: clean Hugging Face LibriSpeech `test_wavs`, reliable mode, prompt
 `Clean read English speech.`, built with `transcription-whisper` and
-`macos-metal` on macOS. This is a runtime sanity check, not a RedLine
+`macos-metal` on macOS. This is a runtime sanity check, not a GreenLine
 recommendation.
 
 | Model/runtime | Backend | Mode | Cleanup | WER | CER | Avg latency | Real-time factor | Load time | Max RSS | CPU time |
@@ -438,7 +440,7 @@ candidate in this set. `mlx-community/whisper-large-v3-turbo-q4` is the current
 low-memory MLX candidate because it matched turbo accuracy here while using less
 than half the peak RSS. Full large-v3 and large-v3 8-bit improved WER on this
 fixture, but they were materially slower than distil-large, so they need noisy
-RedLine captures to justify the extra latency and memory. In the middle of the
+GreenLine captures to justify the extra latency and memory. In the middle of the
 range, medium 8-bit looks useful: it preserved medium accuracy while cutting
 roughly 539 MB from peak RSS. Small q4 is the best low-resource small-class
 variant in this pass. Base q4 saved very little memory over base 8-bit and lost
@@ -494,7 +496,7 @@ ultimately want for an on-device/server runtime:
 
 Moonshine is worth keeping in the candidate set because offline tiny was both
 fast and accurate on this clean fixture. The naive chunked mode is much worse,
-which is exactly why the benchmark suite needs a RedLine live replay mode before
+which is exactly why the benchmark suite needs a GreenLine live replay mode before
 we choose a streaming default. Short chunks need VAD-aware boundaries, overlap
 handling, context carry, and finalization rules; simply cutting every two
 seconds is not representative enough for production quality.
@@ -504,7 +506,7 @@ behind full-utterance offline transcription on clean LibriSpeech. It emitted 16
 stable partials across 26 rolling hypotheses, with 45.99% average prefix-scored
 partial WER, 3169.4 ms average first-token latency, 558.4 ms finalization
 latency, 266.4 ms average emission lag, and no stale or dropped jobs. That is
-the right benchmark shape for RedLine UX decisions: final accuracy, partial
+the right benchmark shape for GreenLine UX decisions: final accuracy, partial
 quality over time, and scheduler pressure are now visible separately.
 
 ## Focused Rolling-Buffer Sweep
@@ -513,7 +515,7 @@ Local run: clean Hugging Face LibriSpeech `test_wavs`, `rolling-buffer` mode,
 `window_ms=8000`, `step_ms=1000`, `commit_lag_ms=1500`,
 `min_stable_passes=2`, final pass on VAD endpoint/talk release, no cleanup.
 These results validate the replay harness across runtimes; they are still not
-RedLine product defaults until noisy PTT captures are measured.
+GreenLine product defaults until noisy PTT captures are measured.
 
 | Runtime/model | Backend | Final WER | CER | Avg partial WER | First token | Finalize | Emission lag | Stale/drop | Wall time | Peak RSS | CPU time | Notes |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
@@ -535,7 +537,7 @@ RedLine product defaults until noisy PTT captures are measured.
 Rolling-buffer replay fixed the clearest live-transcription problem: Moonshine
 fixed 2 s chunks were 24.68% WER for tiny and 28.57% WER for base, while the
 rolling buffer brought those to 5.19% and 3.90%. That confirms fixed chunks are
-the wrong live strategy for RedLine.
+the wrong live strategy for GreenLine.
 
 The stronger Whisper-family models did not get a final-accuracy benefit from
 rolling on clean read speech; they mostly paid repeated-window cost to produce
@@ -593,4 +595,4 @@ WebRTC/RNNoise/DeepFilterNet where available, and normalization on/off.
 
 The model catalog should not change defaults based on guesses. Add or recommend
 models in the System model manager only after benchmark reports show a clear
-quality, latency, or resource advantage for RedLine use cases.
+quality, latency, or resource advantage for GreenLine use cases.

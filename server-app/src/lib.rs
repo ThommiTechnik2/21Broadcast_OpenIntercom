@@ -28,7 +28,7 @@ impl ServerAppConfig {
             whisper_model_dir: app_data_dir.join("intercom-models"),
             deepfilternet_model_dir: app_data_dir.join("deepfilternet-models"),
             deepfilternet_coreml_model_dir: app_data_dir.join("deepfilternet-coreml-models"),
-            advertise_name: Some("RedLine Server".to_string()),
+            advertise_name: Some("GreenLine Server".to_string()),
         }
     }
 

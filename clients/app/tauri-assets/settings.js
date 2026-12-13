@@ -175,7 +175,7 @@ function collect() {
   const host = selectedServerHost();
   return {
     ...(current || {}),
-    app_title: 'RedLine',
+    app_title: 'GreenLine',
     server_host: host,
     server: audioForHost(host),
     control: controlForHost(host),
@@ -199,7 +199,7 @@ function collect() {
 
 async function load() {
   if (!invoke) {
-    setMessage('This page must be opened inside the RedLine macOS app.', 'error');
+    setMessage('This page must be opened inside the GreenLine macOS app.', 'error');
     return;
   }
   try {
@@ -237,7 +237,7 @@ $('scan-servers').addEventListener('click', async event => {
   try {
     const profiles = await invoke('native_discover_servers');
     setServerProfiles(profiles, { preferFirst: true });
-    setMessage(profiles.length ? 'Scan refreshed servers. Select one or choose Manual.' : 'No RedLine servers found. Manual entry is still available.', profiles.length ? 'running' : '');
+    setMessage(profiles.length ? 'Scan refreshed servers. Select one or choose Manual.' : 'No GreenLine servers found. Manual entry is still available.', profiles.length ? 'running' : '');
   } catch (err) {
     setMessage(String(err), 'error');
     $('server-list-status').textContent = 'Server scan failed.';

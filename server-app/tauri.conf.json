@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "RedLine Server",
+  "productName": "GreenLine Server",
   "version": "2026.12.1",
   "identifier": "com.intercomsuite.server",
   "mainBinaryName": "server-app-native",
@@ -19,8 +19,8 @@
     "targets": "all",
     "publisher": "Goud Sport",
     "category": "DeveloperTool",
-    "shortDescription": "RedLine server",
-    "longDescription": "RedLine Server runs the LAN audio router and admin dashboard for RedLine.",
+    "shortDescription": "GreenLine server",
+    "longDescription": "GreenLine Server runs the LAN audio router and admin dashboard for GreenLine.",
     "icon": [
       "../clients/app/icons/icon.png",
       "../clients/app/icons/icon.ico",
