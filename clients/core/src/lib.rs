@@ -433,6 +433,12 @@ pub struct ClientConfig {
     pub talk_mode: TalkMode,
     pub last_non_muted_talk_mode: TalkMode,
     pub regular_talk_active: bool,
+    /// Per-channel talk keys held right now (mirrors the server).
+    pub keyed_channels: Vec<u16>,
+    /// Per-channel talk keys latched open (mirrors the server).
+    pub latched_channels: Vec<u16>,
+    pub own_channel: Option<u16>,
+    pub channel_order: Vec<u16>,
     pub priority: bool,
     pub priority_channels: Vec<u16>,
     pub processing: ProcessingConfig,
@@ -485,6 +491,15 @@ impl ClientConfig {
             || (self.talk_mode == TalkMode::Ptt && self.regular_talk_active)
         {
             channels.extend(self.tx.iter().copied());
+        }
+        if self.talk_mode != TalkMode::Muted {
+            channels.extend(
+                self.keyed_channels
+                    .iter()
+                    .chain(&self.latched_channels)
+                    .copied()
+                    .filter(|channel| self.tx.contains(channel)),
+            );
         }
         for button in &self.buttons {
             if self.active_buttons.contains(&button.id) {
@@ -1351,6 +1366,10 @@ pub fn apply_control_event(config: &Arc<Mutex<ClientConfig>>, event: ControlEven
             opus_profile,
             talk_mode,
             regular_talk_active,
+            keyed_channels,
+            latched_channels,
+            own_channel,
+            channel_order,
             priority,
             priority_channels,
             processing,
@@ -1393,6 +1412,10 @@ pub fn apply_control_event(config: &Arc<Mutex<ClientConfig>>, event: ControlEven
             }
             config.set_talk_mode(talk_mode);
             config.regular_talk_active = regular_talk_active;
+            config.keyed_channels = keyed_channels;
+            config.latched_channels = latched_channels;
+            config.own_channel = own_channel;
+            config.channel_order = channel_order;
             config.priority = priority;
             config.priority_channels = priority_channels;
             config.processing = processing;
@@ -2219,6 +2242,10 @@ mod tests {
             talk_mode: TalkMode::Ptt,
             last_non_muted_talk_mode: TalkMode::Ptt,
             regular_talk_active: true,
+            keyed_channels: Vec::new(),
+            latched_channels: Vec::new(),
+            own_channel: None,
+            channel_order: Vec::new(),
             priority: false,
             priority_channels: Vec::new(),
             emergency: None,
@@ -2283,6 +2310,10 @@ mod tests {
             talk_mode: TalkMode::Ptt,
             last_non_muted_talk_mode: TalkMode::Ptt,
             regular_talk_active: true,
+            keyed_channels: Vec::new(),
+            latched_channels: Vec::new(),
+            own_channel: None,
+            channel_order: Vec::new(),
             priority: false,
             priority_channels: Vec::new(),
             emergency: None,
@@ -2327,6 +2358,10 @@ mod tests {
             talk_mode: TalkMode::Ptt,
             last_non_muted_talk_mode: TalkMode::Ptt,
             regular_talk_active: false,
+            keyed_channels: Vec::new(),
+            latched_channels: Vec::new(),
+            own_channel: None,
+            channel_order: Vec::new(),
             priority: false,
             priority_channels: Vec::new(),
             processing: ProcessingConfig::default(),
@@ -2362,6 +2397,8 @@ mod tests {
                         name: "Director".to_string(),
                         present: true,
                         transmitting: true,
+                        keyed: true,
+                        own_channel: None,
                     }],
                 }],
             },
@@ -2469,6 +2506,10 @@ mod tests {
             talk_mode: TalkMode::Ptt,
             last_non_muted_talk_mode: TalkMode::Ptt,
             regular_talk_active: false,
+            keyed_channels: Vec::new(),
+            latched_channels: Vec::new(),
+            own_channel: None,
+            channel_order: Vec::new(),
             priority: false,
             priority_channels: Vec::new(),
             processing: ProcessingConfig::default(),

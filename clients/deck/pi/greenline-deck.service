@@ -1,0 +1,13 @@
+[Unit]
+Description=GreenLine Stream Deck+ bridge
+Wants=greenline-pi.service
+After=greenline-pi.service
+
+[Service]
+User=pi
+ExecStart=/opt/greenline/deck
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

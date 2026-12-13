@@ -14,7 +14,7 @@ Stand: Planung. Nichts davon ist schon gebaut, außer es ist anders vermerkt.
 
 | Position | Stationstyp | Audio | Netzwerk | Stand |
 | --- | --- | --- | --- | --- |
-| Arbeitsplätze (Regie, Produktion, Grafik, Replay, …) | Stream Deck+ mit Raspberry Pi 4 | USB-Headset | Ethernet / PoE | geplant |
+| Arbeitsplätze (Regie, Produktion, Grafik, Replay, …) | Stream Deck+ mit Raspberry Pi 4 | USB-Headset | Ethernet / PoE | erste Version ([Deck-Bridge](../clients/deck/README.md#deutsch)) |
 | Kommentatoren | Merging Anubis, 4-Draht | AES67 (Dante im AES67-Modus) | Ethernet | getestet |
 | Drahtlose Kamera, Aufnahmeleitung | ESP32-Beltpack | Analoges Headset über ES8388 | WLAN | Firmware in Inbetriebnahme |
 | Gäste, Backup | Mobile App (iOS/Android) | Telefon-Headset | WLAN / Mobilfunk | vorhanden, siehe [mobile-clients.md](mobile-clients.md#deutsch) |
@@ -49,24 +49,28 @@ gemeinsamen Gehäuse hinter dem Stream Deck.
 
 - Vorhanden: `clients/pi` wählt das USB-Headset über Suchmuster mit
   `--input-device` / `--output-device`. Die lokale API auf Port `41001` bietet
-  `talk`, `buttons/:id`, `calls/:id`, `reply`, `alerts` und `state`.
-- Neu: ein Dienst **Deck-Bridge** nach dem Vorbild von `clients/pi-gpio`:
-  - Taste drücken/loslassen → `POST /buttons/<id>/down` / `up` (oder `talk`,
-    `reply`, `calls`)
-  - `GET /state` abfragen → Beschriftung und Farbe der Tasten (spricht, hört,
-    eingehender Ruf, Alert)
-  - JSON-Zuordnung von Deck-Taste zu Aktion, wie `pi-buttons.json`
-  - Kandidat für die Bibliothek: Rust-Crate `elgato-streamdeck`
-    (Unterstützung für Stream Deck+ prüfen, bevor wir uns festlegen)
-- systemd-Units für Pi-Client und Deck-Bridge, automatischer Start beim
-  Booten.
+  `channels/:id` (Talk-Kachel: `down`/`up`/`toggle`), `talk`, `buttons/:id`,
+  `calls/:id`, `reply`, `alerts` und `state`.
+- **Deck-Bridge** `clients/deck` (erste Version):
+  - Taste drücken/loslassen → `POST /channels/<id>/down` / `up` bzw. `toggle`
+    (Talk auf einen Kanal, wie die Kacheln der App)
+  - `GET /state` alle 250 ms → Beschriftung und Farbe der Tasten (spricht,
+    rastend, Ruf). Reihenfolge aus `channel_order`, eigener Kanal aus
+    `own_channel`, Rufer samt ihrem eigenen Kanal aus `channel_rosters`.
+  - Bibliothek: Rust-Crate `elgato-streamdeck` 0.14 (Stream Deck+ mit
+    Tasten, Drehreglern und Touch-Leiste unterstützt)
+- systemd-Units für Pi-Client und Deck-Bridge, udev-Regel und
+  `install.sh` liegen in `clients/deck/pi/`. Gebaut wird per GitHub Actions
+  (Workflow *Pi build*, Ubuntu 22.04 ARM), nicht auf dem Pi.
+
+Bedienung und Installation: [Deck-Bridge](../clients/deck/README.md#deutsch).
 
 #### Drehregler
 
-Die vier Drehregler des Stream Deck+ eignen sich für die Hörpegel pro Kanal.
-Die lokale API hat heute keinen eigenen Endpunkt für Lautstärke; Pegel lassen
-sich nur über `PUT /config` ändern. Ein kleiner Endpunkt nach dem Muster
-`/listen/:channel/level` würde das sauber lösen.
+Die vier Drehregler stellen die Hörlautstärke pro Kanal ein, Drücken schaltet
+Listen an/aus. Die Bridge schreibt das über `PUT /config` zurück (gesammelt
+alle 150 ms). Ein eigener Endpunkt `/listen/:channel/level` wäre später
+schlanker.
 
 ### 2. Kommentatorplatz: Merging Anubis
 
@@ -135,7 +139,7 @@ Status: planning. Nothing here is built yet unless marked otherwise.
 
 | Position | Station type | Audio | Network | Status |
 | --- | --- | --- | --- | --- |
-| Desk positions (director, producer, graphics, replay, ...) | Stream Deck+ with Raspberry Pi 4 | USB headset | Ethernet / PoE | planned |
+| Desk positions (director, producer, graphics, replay, ...) | Stream Deck+ with Raspberry Pi 4 | USB headset | Ethernet / PoE | first version ([deck bridge](../clients/deck/README.md#english)) |
 | Commentators | Merging Anubis, 4-wire | AES67 (Dante in AES67 mode) | Ethernet | tested |
 | Wireless camera, floor manager | ESP32 beltpack | Analog headset via ES8388 | Wi-Fi | firmware in bring-up |
 | Guests, backup | Mobile app (iOS/Android) | Phone headset | Wi-Fi / cellular | exists, see [mobile-clients.md](mobile-clients.md#english) |
@@ -170,22 +174,27 @@ the Stream Deck in a shared enclosure.
 
 - Existing: `clients/pi` with `--input-device` / `--output-device` pattern
   matching selects the USB headset. The local API on port `41001` exposes
-  `talk`, `buttons/:id`, `calls/:id`, `reply`, `alerts` and `state`.
-- New: a **deck bridge** service, modeled on `clients/pi-gpio`:
-  - key down/up → `POST /buttons/<id>/down` / `up` (or `talk`, `reply`, `calls`)
-  - poll `GET /state` → key labels and colors (talking, listening, incoming
-    call, alert)
-  - JSON mapping from deck key to action, like `pi-buttons.json`
-  - candidate library: Rust crate `elgato-streamdeck` (verify Stream Deck+
-    support before committing)
-- systemd units for pi client and deck bridge, auto-start on boot.
+  `channels/:id` (talk tile: `down`/`up`/`toggle`), `talk`, `buttons/:id`,
+  `calls/:id`, `reply`, `alerts` and `state`.
+- **Deck bridge** `clients/deck` (first version):
+  - key down/up → `POST /channels/<id>/down` / `up` or `toggle` (talk on one
+    channel, like the app's tiles)
+  - polls `GET /state` every 250 ms → key labels and colors (talking,
+    latched, call). Order from `channel_order`, own channel from
+    `own_channel`, callers with their own channel from `channel_rosters`.
+  - library: Rust crate `elgato-streamdeck` 0.14 (Stream Deck+ keys,
+    encoders and touch strip supported)
+- systemd units for the pi client and deck bridge, the udev rule and
+  `install.sh` live in `clients/deck/pi/`. Builds run on GitHub Actions
+  (*Pi build* workflow, Ubuntu 22.04 ARM), not on the Pi.
+
+Operation and installation: [deck bridge](../clients/deck/README.md#english).
 
 #### Encoders
 
-The four Stream Deck+ encoders suit per-channel listen levels. The local API
-has no dedicated volume endpoint today; levels can only change through
-`PUT /config`. A small `/listen/:channel/level` style endpoint would make this
-clean.
+The four encoders set the listen level per channel; pressing toggles listen.
+The bridge writes this back through `PUT /config` (batched every 150 ms). A
+dedicated `/listen/:channel/level` endpoint would be leaner later.
 
 ### 2. Commentator Station: Merging Anubis
 

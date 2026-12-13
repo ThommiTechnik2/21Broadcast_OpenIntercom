@@ -446,6 +446,13 @@ pub enum ControlMessage {
         user_id: UserId,
         active: bool,
     },
+    /// Per-channel talk key, like a key on an intercom panel: `down`/`up`
+    /// talk while held, `toggle` latches or unlatches the channel.
+    ChannelTalk {
+        user_id: UserId,
+        channel: ChannelId,
+        action: ChannelTalkAction,
+    },
     Priority {
         user_id: UserId,
         active: bool,
@@ -493,6 +500,14 @@ pub enum ControlMessage {
         duck: bool,
     },
     Status,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum ChannelTalkAction {
+    Down,
+    Up,
+    Toggle,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -1383,8 +1398,17 @@ pub struct ChannelPresenceMember {
     pub name: String,
     #[serde(default)]
     pub present: bool,
+    /// Actually talking right now (voice above the activity threshold).
     #[serde(default)]
     pub transmitting: bool,
+    /// Has this channel keyed: talk pressed, latched open or a transmit
+    /// button held, whether or not they are speaking at the moment.
+    #[serde(default)]
+    pub keyed: bool,
+    /// The member's own channel, so a called station can light the
+    /// caller's tile and answer there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub own_channel: Option<ChannelId>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -1642,6 +1666,18 @@ pub enum ControlEvent {
         talk_mode: TalkMode,
         #[serde(default)]
         regular_talk_active: bool,
+        /// Channels whose talk key is held right now.
+        #[serde(default)]
+        keyed_channels: Vec<ChannelId>,
+        /// Channels whose talk key is latched open.
+        #[serde(default)]
+        latched_channels: Vec<ChannelId>,
+        /// The station's own channel; always listened, not deselectable.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        own_channel: Option<ChannelId>,
+        /// Tile order set by the admin; unlisted channels follow by ID.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        channel_order: Vec<ChannelId>,
         priority: bool,
         #[serde(default)]
         priority_channels: Vec<ChannelId>,
@@ -1755,6 +1791,15 @@ pub struct SessionStatus {
     pub talk_mode: TalkMode,
     #[serde(default)]
     pub regular_talk_active: bool,
+    /// Channels this station is talking to right now (key held, latched,
+    /// open mic or a transmit button) - for the admin talk matrix.
+    #[serde(default)]
+    pub talking_channels: Vec<ChannelId>,
+    /// Users this station is talking to directly right now.
+    #[serde(default)]
+    pub talking_users: Vec<UserId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub own_channel: Option<ChannelId>,
     pub priority: bool,
     #[serde(default)]
     pub priority_channels: Vec<ChannelId>,
@@ -2866,6 +2911,8 @@ mod tests {
                 name: "Ref".to_string(),
                 present: true,
                 transmitting: true,
+                keyed: true,
+                own_channel: None,
             }],
         };
         let event = ControlEvent::PresenceUpdate {

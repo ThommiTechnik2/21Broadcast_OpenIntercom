@@ -201,6 +201,7 @@ mod native {
                 client_ack_alert,
                 client_button_down,
                 client_button_toggle,
+                client_channel_talk,
                 client_button_up,
                 client_call_down,
                 client_call_toggle,
@@ -1066,6 +1067,19 @@ mod native {
         state
             .api()?
             .button_toggle(id)
+            .await
+            .map_err(|err| err.to_string())
+    }
+
+    #[tauri::command]
+    async fn client_channel_talk(
+        state: tauri::State<'_, NativeAppState>,
+        channel: u16,
+        action: common::ChannelTalkAction,
+    ) -> Result<client_core::OkResponse, String> {
+        state
+            .api()?
+            .channel_talk(channel, action)
             .await
             .map_err(|err| err.to_string())
     }

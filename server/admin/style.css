@@ -81,6 +81,31 @@ tbody tr.clickable:hover{background:#f2f6fb}
 .matrix td{min-width:150px}
 .matrix input[type=number]{width:82px}
 .cell-stack{display:grid;gap:5px}
+.talk-matrix th,.talk-matrix td{padding:6px 8px;text-align:center;border-right:1px solid #e7ecf2}
+.talk-matrix thead th{white-space:normal;min-width:64px;max-width:110px}
+.talk-matrix thead th.live{background:#dc2626;color:#fff}
+.talk-matrix .xp-name{text-align:left;background:#f8fafc;color:#14202e;font-size:13px}
+.talk-matrix tr.offline .xp-name{color:#8a97a6}
+.talk-matrix td.xp{font-weight:800;color:#566576;font-size:12px}
+.talk-matrix td.xp.own{box-shadow:inset 0 0 0 2px #15803d}
+.talk-matrix td.xp.talk{background:#fecaca;color:#991b1b}
+.talk-matrix td.xp.talk.voice{background:#dc2626;color:#fff}
+.talk-matrix .xp-direct{text-align:left;color:#991b1b;font-weight:700}
+.xp-legend{margin:6px 0 0;font-size:12px}
+.xp-sample{display:inline-block;padding:0 5px;border-radius:4px;font-weight:800}
+.xp-sample.talk{background:#dc2626;color:#fff}
+.xp-sample.own{box-shadow:inset 0 0 0 2px #15803d}
+.tile-order-setup{display:grid;gap:8px;margin:12px 0}
+.tile-order-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.tile-order-head button{margin-left:auto}
+.tile-order{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px;counter-reset:tile}
+.tile-order li[data-order-ch]{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:7px;background:#fbfdff;padding:5px 6px;cursor:grab;counter-increment:tile}
+.tile-order li[data-order-ch]::before{content:counter(tile);min-width:18px;font-size:11px;font-weight:800;color:#8a97a6;text-align:right}
+.tile-order li.dragging{opacity:.45}
+.tile-order .drag-handle{color:#8a97a6;letter-spacing:-2px}
+.tile-order .tile-order-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tile-order button{padding:2px 7px;min-height:0}
+.active-talk-list{margin:8px 0 0;padding-left:18px;display:grid;gap:4px}
 .client-card-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:10px}
 .client-card{display:grid;gap:10px;min-width:0;border:1px solid var(--line);border-radius:8px;background:#fff;padding:12px}
 .client-card.clickable{cursor:pointer}

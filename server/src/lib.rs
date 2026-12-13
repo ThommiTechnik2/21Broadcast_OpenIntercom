@@ -26,7 +26,7 @@ use common::{
     default_supported_codecs, pcm16_le_bytes_to_samples, pcm16_samples_to_le_bytes,
     resample_linear, AlertId, AlertRecipientStatus, AlertStatus, AlertTarget, AppleComputeUnits,
     AudioPacket, AudioTarget, BridgeStatus, ButtonCapability, ButtonId, CaptureHealthStatus,
-    ChannelId, ChannelPresenceMember, ChannelPresenceRoster, ClientCapabilities,
+    ChannelId, ChannelPresenceMember, ChannelPresenceRoster, ChannelTalkAction, ClientCapabilities,
     ClientLockoutPolicy, ClientRole, ClientUid, Codec, ControlEvent, ControlMessage,
     ControlResponse, DeepFilterBackend, DirectCallHistoryEntry, DirectCallStatus, EmergencyStatus,
     EmergencyTarget, EnrollmentStatus, Esp32AudioConfig, IfbConfig, IfbStatus, InputMeterStatus,
@@ -417,6 +417,12 @@ struct Session {
     name: String,
     talk_mode: TalkMode,
     regular_talk_active: bool,
+    /// Per-channel talk keys held right now (runtime only).
+    keyed_channels: HashSet<ChannelId>,
+    /// Per-channel talk keys latched open (runtime only).
+    latched_channels: HashSet<ChannelId>,
+    own_channel: Option<ChannelId>,
+    channel_order: Vec<ChannelId>,
     priority: bool,
     priority_channels: HashSet<ChannelId>,
     last_seen: Instant,
@@ -489,6 +495,10 @@ impl Session {
             name: String::new(),
             talk_mode: TalkMode::Ptt,
             regular_talk_active: false,
+            keyed_channels: HashSet::new(),
+            latched_channels: HashSet::new(),
+            own_channel: None,
+            channel_order: Vec::new(),
             priority: false,
             priority_channels: HashSet::new(),
             last_seen: Instant::now(),
@@ -512,6 +522,10 @@ impl Session {
         let mut priority_channels = self.priority_channels.iter().copied().collect::<Vec<_>>();
         priority_channels.sort_unstable();
         let direct_call_history = direct_call_history_entries(&self.direct_call_history);
+        let mut keyed_channels = self.keyed_channels.iter().copied().collect::<Vec<_>>();
+        keyed_channels.sort_unstable();
+        let mut latched_channels = self.latched_channels.iter().copied().collect::<Vec<_>>();
+        latched_channels.sort_unstable();
 
         ControlEvent::ConfigUpdate {
             user_id,
@@ -525,6 +539,10 @@ impl Session {
             opus_profile: self.opus_profile,
             talk_mode: self.talk_mode,
             regular_talk_active: self.regular_talk_active,
+            keyed_channels,
+            latched_channels,
+            own_channel: self.own_channel,
+            channel_order: self.channel_order.clone(),
             priority: self.priority,
             priority_channels,
             buttons: sorted_buttons(&self.buttons),
@@ -541,6 +559,15 @@ impl Session {
             esp32_audio: self.esp32_audio.clone(),
             processing: self.processing.clone(),
         }
+    }
+
+    /// Channels opened by per-channel talk keys (held or latched). Only
+    /// channels in the client's TX list may be keyed.
+    fn channel_talk_keys(&self) -> impl Iterator<Item = ChannelId> + '_ {
+        self.keyed_channels
+            .union(&self.latched_channels)
+            .copied()
+            .filter(|channel| self.tx_channels.contains(channel))
     }
 
     /// True while at least one active button is marked exclusive.
@@ -565,6 +592,9 @@ impl Session {
             || (self.talk_mode == TalkMode::Ptt && self.regular_talk_active);
         if regular_active && !self.exclusive_button_active() {
             tx.extend(self.tx_channels.iter().copied());
+        }
+        if self.talk_mode != TalkMode::Muted && !self.exclusive_button_active() {
+            tx.extend(self.channel_talk_keys());
         }
         for button in self.transmitting_buttons() {
             for action in &button.actions {
@@ -990,6 +1020,8 @@ impl Default for ClientTemplateClientConfig {
 impl ClientTemplateClientConfig {
     fn to_desired(&self, user_id: UserId) -> DesiredClientConfig {
         DesiredClientConfig {
+            own_channel: None,
+            channel_order: Vec::new(),
             user_id,
             client_uid: None,
             role: self.role,
@@ -1022,6 +1054,14 @@ struct DesiredClientConfig {
     role: ClientRole,
     #[serde(default)]
     name: String,
+    /// The station's own channel (its "panel address"). Always kept in
+    /// `listen`, so calls on it are heard; clients cannot deselect it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    own_channel: Option<ChannelId>,
+    /// Operator-facing tile order on the client; channels not listed follow
+    /// in ID order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    channel_order: Vec<ChannelId>,
     #[serde(default)]
     listen: Vec<ChannelId>,
     #[serde(default)]
@@ -1057,6 +1097,8 @@ struct DesiredClientConfig {
 impl DesiredClientConfig {
     fn new(user_id: UserId) -> Self {
         Self {
+            own_channel: None,
+            channel_order: Vec::new(),
             user_id,
             client_uid: None,
             role: ClientRole::Client,
@@ -1974,6 +2016,10 @@ struct ClientConfigPut {
     role: ClientRole,
     #[serde(default)]
     name: String,
+    #[serde(default)]
+    own_channel: Option<ChannelId>,
+    #[serde(default)]
+    channel_order: Vec<ChannelId>,
     listen: Vec<ChannelId>,
     tx: Vec<ChannelId>,
     #[serde(default)]
@@ -2006,6 +2052,9 @@ struct ClientConfigPatch {
     client_uid: Option<ClientUid>,
     role: Option<ClientRole>,
     name: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_present")]
+    own_channel: Option<Option<ChannelId>>,
+    channel_order: Option<Vec<ChannelId>>,
     listen: Option<Vec<ChannelId>>,
     tx: Option<Vec<ChannelId>>,
     vol: Option<HashMap<ChannelId, f32>>,
@@ -3044,6 +3093,8 @@ async fn put_client_handler(
     Json(body): Json<ClientConfigPut>,
 ) -> Result<Json<DesiredClientConfig>, AdminApiError> {
     let desired = DesiredClientConfig {
+        own_channel: body.own_channel,
+        channel_order: body.channel_order,
         user_id,
         client_uid: body
             .client_uid
@@ -3086,6 +3137,12 @@ async fn patch_client_handler(
     }
     if let Some(name) = body.name {
         desired.name = name;
+    }
+    if let Some(own_channel) = body.own_channel {
+        desired.own_channel = own_channel;
+    }
+    if let Some(channel_order) = body.channel_order {
+        desired.channel_order = channel_order;
     }
     if let Some(listen) = body.listen {
         desired.listen = listen;
@@ -3151,6 +3208,19 @@ async fn delete_client_handler(
         admin_state.clone()
     };
     save_admin_state(&state, &admin_snapshot).await?;
+    // Saving a client creates a placeholder session; drop it again when the
+    // client is offline so it leaves the admin list. Connected clients keep
+    // their session and simply re-appear as live.
+    let connected = state.control_clients.read().await.contains_key(&user_id);
+    if !connected {
+        let mut sessions = state.sessions.write().await;
+        if sessions
+            .get(&user_id)
+            .is_some_and(|session| session.addr.is_none())
+        {
+            sessions.remove(&user_id);
+        }
+    }
     Ok(Json(OkResponse { ok: true }))
 }
 
@@ -5037,6 +5107,11 @@ async fn apply_control(state: &ServerState, control: ControlMessage) -> ControlR
         ControlMessage::Talk { user_id, active } => {
             apply_regular_talk_event(state, user_id, active).await
         }
+        ControlMessage::ChannelTalk {
+            user_id,
+            channel,
+            action,
+        } => apply_channel_talk_event(state, user_id, channel, action).await,
         ControlMessage::Priority { user_id, active } => {
             if let Err(message) =
                 ensure_control_allowed(state, user_id, |lockout| lockout.allow_priority, "priority")
@@ -5128,6 +5203,8 @@ async fn desired_baseline_for_user(state: &ServerState, user_id: UserId) -> Desi
     tx.sort_unstable();
 
     DesiredClientConfig {
+        own_channel: None,
+        channel_order: Vec::new(),
         user_id,
         client_uid: (!session.client_uid.is_empty()).then(|| session.client_uid.clone()),
         role: session.role,
@@ -5245,6 +5322,8 @@ async fn apply_desired_client(
         .client_uid
         .map(|uid| normalize_client_uid(&uid, Some(desired.user_id)));
     desired.priority_channels = sorted_unique_channels(desired.priority_channels);
+    ensure_own_channel_listen(&mut desired);
+    desired.listen = sorted_unique_channels(desired.listen);
 
     let admin_snapshot = {
         let mut admin_state = state.admin_state.write().await;
@@ -5453,7 +5532,20 @@ fn apply_desired_to_session_fields(desired: &DesiredClientConfig, session: &mut 
     }
     session.role = desired.role;
     session.listen_channels = desired.listen.iter().copied().collect();
+    session.own_channel = desired.own_channel;
+    session.channel_order = desired.channel_order.clone();
+    if let Some(channel) = desired.own_channel {
+        session.listen_channels.insert(channel);
+    }
     session.tx_channels = desired.tx.iter().copied().collect();
+    // Talk keys only make sense on channels the client may still talk to.
+    let tx_channels = session.tx_channels.clone();
+    session
+        .keyed_channels
+        .retain(|channel| tx_channels.contains(channel));
+    session
+        .latched_channels
+        .retain(|channel| tx_channels.contains(channel));
     session.channel_volumes = desired.vol.clone();
     session.talker_volumes = normalize_talker_volumes(desired.talker_vol.clone(), desired.user_id);
     session.buttons = normalize_button_configs(desired.buttons.clone());
@@ -5506,6 +5598,43 @@ async fn apply_regular_talk_event(
         };
     };
     session.regular_talk_active = active;
+    session.last_seen = Instant::now();
+    drop(sessions);
+    push_config_update(state, user_id).await;
+    ControlResponse::Ack
+}
+
+async fn apply_channel_talk_event(
+    state: &ServerState,
+    user_id: UserId,
+    channel: ChannelId,
+    action: ChannelTalkAction,
+) -> ControlResponse {
+    let mut sessions = state.sessions.write().await;
+    let Some(session) = sessions.get_mut(&user_id) else {
+        return ControlResponse::Error {
+            message: format!("unknown client {user_id}"),
+        };
+    };
+    if !session.tx_channels.contains(&channel) {
+        return ControlResponse::Error {
+            message: format!("channel {channel} is not a talk channel of client {user_id}"),
+        };
+    }
+    match action {
+        ChannelTalkAction::Down => {
+            session.keyed_channels.insert(channel);
+        }
+        ChannelTalkAction::Up => {
+            session.keyed_channels.remove(&channel);
+        }
+        ChannelTalkAction::Toggle => {
+            if !session.latched_channels.remove(&channel) {
+                session.latched_channels.insert(channel);
+            }
+            session.keyed_channels.remove(&channel);
+        }
+    }
     session.last_seen = Instant::now();
     drop(sessions);
     push_config_update(state, user_id).await;
@@ -6580,6 +6709,24 @@ fn normalize_optional_message(message: Option<String>) -> Option<String> {
     message
         .map(|message| message.trim().to_string())
         .filter(|message| !message.is_empty())
+}
+
+/// Distinguishes a missing field (`None`) from an explicit `null` (`Some(None)`).
+fn deserialize_present<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    T::deserialize(deserializer).map(Some)
+}
+
+/// A station always listens to its own channel.
+fn ensure_own_channel_listen(desired: &mut DesiredClientConfig) {
+    if let Some(channel) = desired.own_channel {
+        if !desired.listen.contains(&channel) {
+            desired.listen.push(channel);
+        }
+    }
 }
 
 fn sorted_unique_channels(mut channels: Vec<ChannelId>) -> Vec<ChannelId> {
@@ -8338,6 +8485,27 @@ async fn status_snapshot(state: &ServerState) -> (Vec<SessionStatus>, StatusMetr
                 stereo_status: stereo_status_for_session(session),
                 talk_mode: session.talk_mode,
                 regular_talk_active: session.regular_talk_active,
+                talking_channels: {
+                    let mut channels = session
+                        .effective_tx_channels()
+                        .into_iter()
+                        .collect::<Vec<_>>();
+                    channels.sort_unstable();
+                    channels
+                },
+                talking_users: {
+                    let mut users = session
+                        .active_tx_targets()
+                        .into_iter()
+                        .filter_map(|target| match target {
+                            AudioTarget::Direct(user) => Some(user),
+                            _ => None,
+                        })
+                        .collect::<Vec<_>>();
+                    users.sort_unstable();
+                    users
+                },
+                own_channel: session.own_channel,
                 priority: session.priority,
                 priority_channels,
                 processing: session.processing.clone(),
@@ -8411,14 +8579,16 @@ async fn channel_rosters_for_user(
                     let active = health
                         .get(&member_id)
                         .is_some_and(|status| now <= status.active_until);
+                    let keyed = session
+                        .active_tx_targets()
+                        .contains(&AudioTarget::Channel(channel_id));
                     Some(ChannelPresenceMember {
                         user_id: member_id,
                         name: session.name.clone(),
                         present: session_audio_addr(session, now).is_some(),
-                        transmitting: active
-                            && session
-                                .active_tx_targets()
-                                .contains(&AudioTarget::Channel(channel_id)),
+                        transmitting: active && keyed,
+                        keyed,
+                        own_channel: session.own_channel,
                     })
                 })
                 .collect::<Vec<_>>();
@@ -12162,6 +12332,40 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn channel_roster_marks_keyed_members_without_voice() {
+        let state = ServerState::default();
+        let mut listener = Session::new();
+        listener.addr = Some("127.0.0.1:10001".parse().unwrap());
+        listener.listen_channels = [1].into();
+        // Latched open on channel 1 but silent: keyed, not transmitting.
+        let mut open_silent = Session::new();
+        open_silent.addr = Some("127.0.0.1:10002".parse().unwrap());
+        open_silent.tx_channels = [1].into();
+        open_silent.talk_mode = TalkMode::Open;
+        // PTT not pressed: assigned to channel 1 but not keyed.
+        let mut ptt_idle = Session::new();
+        ptt_idle.addr = Some("127.0.0.1:10003".parse().unwrap());
+        ptt_idle.tx_channels = [1].into();
+        ptt_idle.talk_mode = TalkMode::Ptt;
+        state
+            .sessions
+            .write()
+            .await
+            .extend([(1, listener), (2, open_silent), (3, ptt_idle)]);
+
+        let rosters = channel_rosters_for_user(&state, 1).await;
+        let program = rosters
+            .iter()
+            .find(|roster| roster.channel_id == 1)
+            .unwrap();
+        let member = |id| program.members.iter().find(|m| m.user_id == id).unwrap();
+        assert!(member(2).keyed);
+        assert!(!member(2).transmitting);
+        assert!(!member(3).keyed);
+        assert!(!member(1).keyed);
+    }
+
+    #[tokio::test]
     async fn audio_send_error_clears_stale_endpoint_and_increments_metric() {
         let state = ServerState::default();
         let addr = "127.0.0.1:50000".parse().unwrap();
@@ -12979,6 +13183,8 @@ mod tests {
     async fn button_events_update_effective_tx_routes() {
         let state = ServerState::default();
         let desired = DesiredClientConfig {
+            own_channel: None,
+            channel_order: Vec::new(),
             user_id: 1,
             client_uid: None,
             role: ClientRole::Client,
@@ -13108,6 +13314,47 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn channel_talk_keys_open_single_channels() {
+        let state = ServerState::default();
+        let mut session = Session::new();
+        session.tx_channels = [1, 2, 3].into();
+        session.talk_mode = TalkMode::Ptt;
+        state.sessions.write().await.insert(5, session);
+        async fn tx(state: &ServerState) -> Vec<ChannelId> {
+            let mut tx = state.sessions.read().await[&5]
+                .effective_tx_channels()
+                .into_iter()
+                .collect::<Vec<_>>();
+            tx.sort_unstable();
+            tx
+        }
+        assert!(tx(&state).await.is_empty());
+
+        // Hold channel 1: only channel 1 opens.
+        apply_channel_talk_event(&state, 5, 1, ChannelTalkAction::Down).await;
+        assert_eq!(tx(&state).await, vec![1]);
+        // Latch channel 3 while holding 1.
+        apply_channel_talk_event(&state, 5, 3, ChannelTalkAction::Toggle).await;
+        assert_eq!(tx(&state).await, vec![1, 3]);
+        // Release 1: the latched 3 stays open.
+        apply_channel_talk_event(&state, 5, 1, ChannelTalkAction::Up).await;
+        assert_eq!(tx(&state).await, vec![3]);
+        // Not a talk channel of this client: refused.
+        assert!(matches!(
+            apply_channel_talk_event(&state, 5, 9, ChannelTalkAction::Down).await,
+            ControlResponse::Error { .. }
+        ));
+        // Muted silences keys, unmuting restores the latch.
+        state.sessions.write().await.get_mut(&5).unwrap().talk_mode = TalkMode::Muted;
+        assert!(tx(&state).await.is_empty());
+        state.sessions.write().await.get_mut(&5).unwrap().talk_mode = TalkMode::Ptt;
+        assert_eq!(tx(&state).await, vec![3]);
+        // Unlatch.
+        apply_channel_talk_event(&state, 5, 3, ChannelTalkAction::Toggle).await;
+        assert!(tx(&state).await.is_empty());
+    }
+
+    #[tokio::test]
     async fn exclusive_buttons_suppress_regular_and_other_routes() {
         fn button(
             id: &str,
@@ -13130,6 +13377,8 @@ mod tests {
         }
         let state = ServerState::default();
         let desired = DesiredClientConfig {
+            own_channel: None,
+            channel_order: Vec::new(),
             user_id: 1,
             client_uid: None,
             role: ClientRole::Client,
@@ -13455,6 +13704,8 @@ mod tests {
     async fn button_actions_transmit_alert_and_update_server_owned_config() {
         let state = ServerState::default();
         let desired_1 = DesiredClientConfig {
+            own_channel: None,
+            channel_order: Vec::new(),
             user_id: 1,
             client_uid: None,
             role: ClientRole::Client,
@@ -13506,6 +13757,8 @@ mod tests {
             processing: ProcessingConfig::default(),
         };
         let desired_2 = DesiredClientConfig {
+            own_channel: None,
+            channel_order: Vec::new(),
             user_id: 2,
             client_uid: None,
             role: ClientRole::Client,
@@ -13588,9 +13841,36 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn own_channel_is_always_listened() {
+        let state = ServerState::default();
+        let mut desired = DesiredClientConfig::new(30);
+        desired.listen = vec![1];
+        desired.own_channel = Some(4);
+        assert!(matches!(
+            apply_desired_client(&state, desired).await,
+            ControlResponse::Ack
+        ));
+        assert_eq!(desired_client(&state, 30).await.unwrap().listen, vec![1, 4]);
+        assert!(state.sessions.read().await[&30]
+            .listen_channels
+            .contains(&4));
+
+        // A client deselecting its own channel does not remove it.
+        let mut from_client = desired_client(&state, 30).await.unwrap();
+        from_client.listen = vec![1];
+        assert!(matches!(
+            apply_desired_client(&state, from_client).await,
+            ControlResponse::Ack
+        ));
+        assert_eq!(desired_client(&state, 30).await.unwrap().listen, vec![1, 4]);
+    }
+
+    #[tokio::test]
     async fn lockout_rejects_client_control_but_admin_can_update() {
         let state = ServerState::default();
         let desired = DesiredClientConfig {
+            own_channel: None,
+            channel_order: Vec::new(),
             user_id: 22,
             client_uid: None,
             role: ClientRole::Client,
@@ -13657,6 +13937,8 @@ mod tests {
         }
 
         let desired = DesiredClientConfig {
+            own_channel: None,
+            channel_order: Vec::new(),
             user_id: 55,
             client_uid: None,
             role: ClientRole::Client,
@@ -13698,6 +13980,8 @@ mod tests {
             id: "refs".to_string(),
             name: "Refs".to_string(),
             clients: vec![DesiredClientConfig {
+                own_channel: None,
+                channel_order: Vec::new(),
                 user_id: 10,
                 client_uid: None,
                 role: ClientRole::Client,
@@ -13807,6 +14091,8 @@ mod tests {
             channels: Vec::new(),
             devices: Vec::new(),
             clients: vec![DesiredClientConfig {
+                own_channel: None,
+                channel_order: Vec::new(),
                 user_id: 1,
                 client_uid: None,
                 role: ClientRole::Client,
@@ -13875,6 +14161,9 @@ mod tests {
             stereo_status: StereoStatus::default(),
             talk_mode: TalkMode::Open,
             regular_talk_active: false,
+            talking_channels: Vec::new(),
+            talking_users: Vec::new(),
+            own_channel: None,
             priority: false,
             priority_channels: Vec::new(),
             processing: ProcessingConfig::default(),
@@ -14110,6 +14399,8 @@ mod tests {
             ],
             devices: Vec::new(),
             clients: vec![DesiredClientConfig {
+                own_channel: None,
+                channel_order: Vec::new(),
                 user_id: 7,
                 client_uid: None,
                 role: ClientRole::Client,
@@ -14153,6 +14444,8 @@ mod tests {
                 id: "refs".to_string(),
                 name: "Refs".to_string(),
                 clients: vec![DesiredClientConfig {
+                    own_channel: None,
+                    channel_order: Vec::new(),
                     user_id: 8,
                     client_uid: None,
                     role: ClientRole::Client,

@@ -1,0 +1,2130 @@
+{
+  "channels": [
+    {
+      "id": 0,
+      "name": "Kams Produktion"
+    },
+    {
+      "id": 1,
+      "name": "AL-Funk"
+    },
+    {
+      "id": 2,
+      "name": "Regie"
+    },
+    {
+      "id": 3,
+      "name": "BiMi"
+    },
+    {
+      "id": 4,
+      "name": "Reg Assi"
+    },
+    {
+      "id": 5,
+      "name": "Abläufer"
+    },
+    {
+      "id": 6,
+      "name": "LdS"
+    },
+    {
+      "id": 7,
+      "name": "Ton"
+    },
+    {
+      "id": 8,
+      "name": "Licht"
+    },
+    {
+      "id": 9,
+      "name": "SloMo"
+    },
+    {
+      "id": 10,
+      "name": "Highlight"
+    },
+    {
+      "id": 11,
+      "name": "Grafik"
+    },
+    {
+      "id": 12,
+      "name": "Moderator"
+    },
+    {
+      "id": 13,
+      "name": "Experte"
+    },
+    {
+      "id": 14,
+      "name": "Gast 1"
+    },
+    {
+      "id": 15,
+      "name": "Gast 2"
+    },
+    {
+      "id": 16,
+      "name": "Komm 1"
+    },
+    {
+      "id": 17,
+      "name": "Komm 2"
+    }
+  ],
+  "devices": [
+    {
+      "client_uid": "8319eec8-5db1-47e5-9bbe-ca6d1990480b",
+      "user_id": 1,
+      "status": "enrolled",
+      "name": "Regie",
+      "role": "client",
+      "first_seen_ms": 1797178468784,
+      "last_seen_ms": 1797178665031,
+      "warnings": [],
+      "supported_codecs": [
+        "pcm16",
+        "pcm24",
+        "pcm48",
+        "opus"
+      ],
+      "advertised_buttons": [
+        {
+          "id": "1",
+          "label": "Button 1"
+        },
+        {
+          "id": "2",
+          "label": "Button 2"
+        },
+        {
+          "id": "3",
+          "label": "Button 3"
+        },
+        {
+          "id": "4",
+          "label": "Button 4"
+        },
+        {
+          "id": "5",
+          "label": "Button 5"
+        },
+        {
+          "id": "6",
+          "label": "Button 6"
+        }
+      ],
+      "capabilities": {
+        "advertised": true,
+        "client_kind": "desktop",
+        "supports_processing": true,
+        "supports_native_voice_processing": true,
+        "supports_esp32_audio": false,
+        "supports_stereo": true,
+        "supports_ifb": true,
+        "supports_local_api": true,
+        "supports_device_selection": true,
+        "button_action_types": [
+          "transmit",
+          "alert",
+          "apply_preset",
+          "set_talk_mode",
+          "route_edit"
+        ]
+      }
+    },
+    {
+      "client_uid": "3ccb586d-1019-4294-8157-408efef32390",
+      "user_id": 2,
+      "status": "enrolled",
+      "name": "",
+      "role": "client",
+      "first_seen_ms": 1797178345889,
+      "last_seen_ms": 1797178716239,
+      "warnings": [],
+      "supported_codecs": [
+        "pcm16"
+      ],
+      "advertised_buttons": [],
+      "capabilities": {
+        "advertised": false,
+        "client_kind": "unknown",
+        "supports_processing": false,
+        "supports_native_voice_processing": false,
+        "supports_esp32_audio": false,
+        "supports_stereo": false,
+        "supports_ifb": false,
+        "supports_local_api": false,
+        "supports_device_selection": false,
+        "button_action_types": []
+      }
+    }
+  ],
+  "clients": [
+    {
+      "user_id": 1,
+      "client_uid": "8319eec8-5db1-47e5-9bbe-ca6d1990480b",
+      "role": "client",
+      "name": "Regie",
+      "listen": [
+        1
+      ],
+      "tx": [
+        1
+      ],
+      "vol": {
+        "4": 1.0,
+        "16": 1.0,
+        "11": 1.0,
+        "3": 1.0,
+        "10": 1.0,
+        "6": 1.0,
+        "0": 1.0,
+        "2": 1.0,
+        "7": 1.0,
+        "8": 1.0,
+        "5": 1.0,
+        "14": 1.0,
+        "15": 1.0,
+        "13": 1.0,
+        "9": 1.0,
+        "17": 1.0,
+        "1": 1.0,
+        "12": 1.0
+      },
+      "talker_vol": {},
+      "codec": "pcm48",
+      "opus_profile": "speech_24_standard",
+      "talk_mode": "ptt",
+      "priority": false,
+      "priority_channels": [],
+      "buttons": [
+        {
+          "id": "1",
+          "label": "Kams",
+          "color": "#2f7dd3",
+          "mode": "latching",
+          "exclusive": true,
+          "actions": [
+            {
+              "type": "transmit",
+              "channels": [
+                0
+              ],
+              "users": [],
+              "duck": false
+            },
+            {
+              "type": "route_edit",
+              "users": [],
+              "listen_add": [
+                0
+              ],
+              "listen_remove": [
+                0
+              ],
+              "listen_toggle": [
+                0
+              ],
+              "tx_add": [
+                0
+              ],
+              "tx_remove": [
+                0
+              ],
+              "tx_toggle": [
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "id": "2",
+          "label": "AL",
+          "color": "#2f7dd3",
+          "mode": "momentary",
+          "actions": [
+            {
+              "type": "transmit",
+              "channels": [
+                1
+              ],
+              "users": [
+                1
+              ],
+              "duck": false
+            },
+            {
+              "type": "route_edit",
+              "users": [],
+              "listen_add": [
+                0
+              ],
+              "listen_remove": [
+                0
+              ],
+              "listen_toggle": [
+                0
+              ],
+              "tx_add": [
+                0
+              ],
+              "tx_remove": [
+                0
+              ],
+              "tx_toggle": [
+                0
+              ]
+            }
+          ]
+        }
+      ],
+      "ifb": {
+        "enabled": false,
+        "program": [],
+        "interrupt": [],
+        "duck_gain": 0.13
+      },
+      "lockout": {
+        "allow_channels": true,
+        "allow_volumes": true,
+        "allow_codec": true,
+        "allow_talk_mode": true,
+        "allow_priority": true,
+        "allow_buttons": true,
+        "allow_ifb": true,
+        "allow_device_selection": true,
+        "allow_local_api": true
+      },
+      "stereo": {
+        "enabled": false,
+        "channel_pan": {}
+      },
+      "esp32_audio": {
+        "enabled": false,
+        "adc_input": "difference",
+        "mic_pga_gain_db": 9,
+        "capture_channel": "left",
+        "mic_software_gain_percent": 100,
+        "speaker_software_gain_percent": 100,
+        "notification_gain_percent": 50,
+        "high_pass_enabled": true,
+        "alc_enabled": true,
+        "noise_gate_enabled": true,
+        "sidetone": {
+          "mode": "off",
+          "firmware_gain_percent": 25,
+          "codec_bypass_gain_percent": 25,
+          "mic_bypass_gain_percent": 100
+        }
+      },
+      "processing": {
+        "mode": "auto",
+        "engine": "built_in",
+        "profile": "voice",
+        "high_pass": true,
+        "noise_gate": true,
+        "compressor": true,
+        "presence": true,
+        "vad": true,
+        "transient_suppression": true,
+        "native_voice_processing": true,
+        "fallback_to_builtin": true,
+        "deep_filter_backend": "auto",
+        "apple_compute_units": "all",
+        "worker_queue_frames": 12,
+        "normalization": {
+          "enabled": false,
+          "target_rms": 0.14,
+          "max_boost": 4.0,
+          "max_attenuation": 8.0,
+          "adaptation_ms": 250,
+          "noise_floor_rms": 0.012
+        }
+      }
+    },
+    {
+      "user_id": 2,
+      "client_uid": "3ccb586d-1019-4294-8157-408efef32390",
+      "role": "client",
+      "name": "",
+      "listen": [],
+      "tx": [
+        2
+      ],
+      "vol": {
+        "8": 1.0,
+        "12": 1.0,
+        "1": 1.0,
+        "16": 1.0,
+        "15": 1.0,
+        "2": 1.0,
+        "13": 1.0,
+        "4": 1.0,
+        "11": 1.0,
+        "0": 1.0,
+        "17": 1.0,
+        "7": 1.0,
+        "9": 1.0,
+        "5": 1.0,
+        "10": 1.0,
+        "6": 1.0,
+        "3": 1.0,
+        "14": 1.0
+      },
+      "talker_vol": {},
+      "codec": "opus",
+      "opus_profile": "speech_24_standard",
+      "talk_mode": "ptt",
+      "priority": false,
+      "priority_channels": [],
+      "buttons": [],
+      "ifb": {
+        "enabled": false,
+        "program": [],
+        "interrupt": [],
+        "duck_gain": 0.13
+      },
+      "lockout": {
+        "allow_channels": true,
+        "allow_volumes": true,
+        "allow_codec": true,
+        "allow_talk_mode": true,
+        "allow_priority": true,
+        "allow_buttons": true,
+        "allow_ifb": true,
+        "allow_device_selection": true,
+        "allow_local_api": true
+      },
+      "stereo": {
+        "enabled": false,
+        "channel_pan": {}
+      },
+      "esp32_audio": {
+        "enabled": false,
+        "adc_input": "difference",
+        "mic_pga_gain_db": 9,
+        "capture_channel": "left",
+        "mic_software_gain_percent": 100,
+        "speaker_software_gain_percent": 100,
+        "notification_gain_percent": 50,
+        "high_pass_enabled": true,
+        "alc_enabled": true,
+        "noise_gate_enabled": true,
+        "sidetone": {
+          "mode": "off",
+          "firmware_gain_percent": 25,
+          "codec_bypass_gain_percent": 25,
+          "mic_bypass_gain_percent": 100
+        }
+      },
+      "processing": {
+        "mode": "auto",
+        "engine": "deepfilternet",
+        "profile": "voice",
+        "high_pass": true,
+        "noise_gate": true,
+        "compressor": true,
+        "presence": true,
+        "vad": true,
+        "transient_suppression": true,
+        "native_voice_processing": true,
+        "fallback_to_builtin": true,
+        "deep_filter_backend": "auto",
+        "apple_compute_units": "all",
+        "worker_queue_frames": 12,
+        "pipeline": [
+          {
+            "engine": "deepfilternet",
+            "enabled": true
+          },
+          {
+            "engine": "built_in",
+            "enabled": true
+          }
+        ],
+        "normalization": {
+          "enabled": false,
+          "target_rms": 0.14,
+          "max_boost": 4.0,
+          "max_attenuation": 8.0,
+          "adaptation_ms": 250,
+          "noise_floor_rms": 0.012
+        }
+      }
+    },
+    {
+      "user_id": 3,
+      "role": "client",
+      "name": "AL",
+      "listen": [
+        0,
+        1,
+        5,
+        6,
+        9
+      ],
+      "tx": [
+        0,
+        1,
+        5,
+        6,
+        9
+      ],
+      "vol": {
+        "17": 1.0,
+        "12": 1.0,
+        "8": 1.0,
+        "5": 1.0,
+        "7": 1.0,
+        "0": 1.0,
+        "6": 1.0,
+        "4": 1.0,
+        "3": 1.0,
+        "2": 1.0,
+        "15": 1.0,
+        "11": 1.0,
+        "1": 1.0,
+        "14": 1.0,
+        "16": 1.0,
+        "10": 1.0,
+        "13": 1.0,
+        "9": 1.0
+      },
+      "talker_vol": {},
+      "codec": "pcm24",
+      "opus_profile": "speech_24_standard",
+      "talk_mode": "ptt",
+      "priority": false,
+      "priority_channels": [],
+      "buttons": [],
+      "ifb": {
+        "enabled": false,
+        "program": [],
+        "interrupt": [],
+        "duck_gain": 0.13
+      },
+      "lockout": {
+        "allow_channels": true,
+        "allow_volumes": true,
+        "allow_codec": true,
+        "allow_talk_mode": true,
+        "allow_priority": true,
+        "allow_buttons": true,
+        "allow_ifb": true,
+        "allow_device_selection": true,
+        "allow_local_api": true
+      },
+      "stereo": {
+        "enabled": false,
+        "channel_pan": {}
+      },
+      "esp32_audio": {
+        "enabled": false,
+        "adc_input": "difference",
+        "mic_pga_gain_db": 9,
+        "capture_channel": "left",
+        "mic_software_gain_percent": 100,
+        "speaker_software_gain_percent": 100,
+        "notification_gain_percent": 50,
+        "high_pass_enabled": true,
+        "alc_enabled": true,
+        "noise_gate_enabled": true,
+        "sidetone": {
+          "mode": "off",
+          "firmware_gain_percent": 25,
+          "codec_bypass_gain_percent": 25,
+          "mic_bypass_gain_percent": 100
+        }
+      },
+      "processing": {
+        "mode": "auto",
+        "engine": "built_in",
+        "profile": "voice",
+        "high_pass": true,
+        "noise_gate": true,
+        "compressor": true,
+        "presence": true,
+        "vad": true,
+        "transient_suppression": true,
+        "native_voice_processing": true,
+        "fallback_to_builtin": true,
+        "deep_filter_backend": "auto",
+        "apple_compute_units": "all",
+        "worker_queue_frames": 12,
+        "normalization": {
+          "enabled": false,
+          "target_rms": 0.14,
+          "max_boost": 4.0,
+          "max_attenuation": 8.0,
+          "adaptation_ms": 250,
+          "noise_floor_rms": 0.012
+        }
+      }
+    },
+    {
+      "user_id": 4,
+      "role": "client",
+      "name": "",
+      "listen": [
+        0
+      ],
+      "tx": [
+        0
+      ],
+      "vol": {},
+      "talker_vol": {},
+      "codec": "pcm16",
+      "opus_profile": "speech_24_standard",
+      "talk_mode": "ptt",
+      "priority": false,
+      "priority_channels": [],
+      "buttons": [],
+      "ifb": {
+        "enabled": false,
+        "program": [],
+        "interrupt": [],
+        "duck_gain": 0.125
+      },
+      "lockout": {
+        "allow_channels": true,
+        "allow_volumes": true,
+        "allow_codec": true,
+        "allow_talk_mode": true,
+        "allow_priority": true,
+        "allow_buttons": true,
+        "allow_ifb": true,
+        "allow_device_selection": true,
+        "allow_local_api": true
+      },
+      "stereo": {
+        "enabled": false,
+        "channel_pan": {}
+      },
+      "esp32_audio": {
+        "enabled": false,
+        "adc_input": "difference",
+        "mic_pga_gain_db": 9,
+        "capture_channel": "left",
+        "mic_software_gain_percent": 100,
+        "speaker_software_gain_percent": 100,
+        "notification_gain_percent": 50,
+        "high_pass_enabled": true,
+        "alc_enabled": true,
+        "noise_gate_enabled": true,
+        "sidetone": {
+          "mode": "off",
+          "firmware_gain_percent": 25,
+          "codec_bypass_gain_percent": 25,
+          "mic_bypass_gain_percent": 100
+        }
+      },
+      "processing": {
+        "mode": "auto",
+        "engine": "built_in",
+        "profile": "voice",
+        "high_pass": true,
+        "noise_gate": true,
+        "compressor": true,
+        "presence": true,
+        "vad": true,
+        "transient_suppression": true,
+        "native_voice_processing": true,
+        "fallback_to_builtin": true,
+        "deep_filter_backend": "auto",
+        "apple_compute_units": "all",
+        "worker_queue_frames": 12,
+        "normalization": {
+          "enabled": false,
+          "target_rms": 0.14,
+          "max_boost": 4.0,
+          "max_attenuation": 8.0,
+          "adaptation_ms": 250,
+          "noise_floor_rms": 0.012
+        }
+      }
+    }
+  ],
+  "presets": [
+    {
+      "id": "small-show-ifb",
+      "name": "Small Show IFB",
+      "clients": [
+        {
+          "user_id": 1,
+          "role": "client",
+          "name": "Director",
+          "listen": [
+            1,
+            2,
+            3,
+            5
+          ],
+          "tx": [
+            2
+          ],
+          "vol": {
+            "5": 0.8,
+            "3": 0.8,
+            "2": 1.0,
+            "1": 0.55
+          },
+          "talker_vol": {},
+          "codec": "pcm48",
+          "opus_profile": "speech_24_standard",
+          "talk_mode": "ptt",
+          "priority": false,
+          "priority_channels": [
+            2,
+            4
+          ],
+          "buttons": [
+            {
+              "id": "pa",
+              "label": "PA",
+              "mode": "momentary",
+              "actions": [
+                {
+                  "type": "transmit",
+                  "channels": [
+                    6
+                  ],
+                  "users": [],
+                  "duck": false
+                }
+              ]
+            },
+            {
+              "id": "producer",
+              "label": "Producer",
+              "mode": "momentary",
+              "actions": [
+                {
+                  "type": "transmit",
+                  "channels": [
+                    5
+                  ],
+                  "users": [],
+                  "duck": false
+                }
+              ]
+            },
+            {
+              "id": "talent",
+              "label": "Talent",
+              "mode": "momentary",
+              "actions": [
+                {
+                  "type": "transmit",
+                  "channels": [
+                    4
+                  ],
+                  "users": [],
+                  "duck": true
+                }
+              ]
+            }
+          ],
+          "ifb": {
+            "enabled": false,
+            "program": [],
+            "interrupt": [],
+            "duck_gain": 0.125
+          },
+          "lockout": {
+            "allow_channels": false,
+            "allow_volumes": true,
+            "allow_codec": false,
+            "allow_talk_mode": true,
+            "allow_priority": false,
+            "allow_buttons": false,
+            "allow_ifb": false,
+            "allow_device_selection": true,
+            "allow_local_api": false
+          },
+          "stereo": {
+            "enabled": false,
+            "channel_pan": {}
+          },
+          "esp32_audio": {
+            "enabled": false,
+            "adc_input": "difference",
+            "mic_pga_gain_db": 9,
+            "capture_channel": "left",
+            "mic_software_gain_percent": 100,
+            "speaker_software_gain_percent": 100,
+            "notification_gain_percent": 50,
+            "high_pass_enabled": true,
+            "alc_enabled": true,
+            "noise_gate_enabled": true,
+            "sidetone": {
+              "mode": "off",
+              "firmware_gain_percent": 25,
+              "codec_bypass_gain_percent": 25,
+              "mic_bypass_gain_percent": 100
+            }
+          },
+          "processing": {
+            "mode": "auto",
+            "engine": "built_in",
+            "profile": "voice",
+            "high_pass": true,
+            "noise_gate": true,
+            "compressor": true,
+            "presence": true,
+            "vad": true,
+            "transient_suppression": true,
+            "native_voice_processing": true,
+            "fallback_to_builtin": true,
+            "deep_filter_backend": "auto",
+            "apple_compute_units": "all",
+            "worker_queue_frames": 12,
+            "normalization": {
+              "enabled": false,
+              "target_rms": 0.14,
+              "max_boost": 4.0,
+              "max_attenuation": 8.0,
+              "adaptation_ms": 250,
+              "noise_floor_rms": 0.012
+            }
+          }
+        },
+        {
+          "user_id": 2,
+          "role": "client",
+          "name": "Producer",
+          "listen": [
+            1,
+            2,
+            5
+          ],
+          "tx": [
+            2
+          ],
+          "vol": {
+            "2": 1.0,
+            "5": 0.9,
+            "1": 0.5
+          },
+          "talker_vol": {},
+          "codec": "pcm48",
+          "opus_profile": "speech_24_standard",
+          "talk_mode": "ptt",
+          "priority": false,
+          "priority_channels": [],
+          "buttons": [
+            {
+              "id": "alert-talent",
+              "label": "Alert Talent",
+              "mode": "momentary",
+              "actions": [
+                {
+                  "type": "alert",
+                  "targets": [
+                    {
+                      "kind": "user",
+                      "id": 10
+                    }
+                  ],
+                  "message": "Producer cue"
+                }
+              ]
+            },
+            {
+              "id": "cue",
+              "label": "Cue",
+              "mode": "momentary",
+              "actions": [
+                {
+                  "type": "transmit",
+                  "channels": [
+                    5
+                  ],
+                  "users": [],
+                  "duck": true
+                }
+              ]
+            },
+            {
+              "id": "director",
+              "label": "Director",
+              "mode": "momentary",
+              "actions": [
+                {
+                  "type": "transmit",
+                  "channels": [],
+                  "users": [
+                    1
+                  ],
+                  "duck": false
+                }
+              ]
+            }
+          ],
+          "ifb": {
+            "enabled": false,
+            "program": [],
+            "interrupt": [],
+            "duck_gain": 0.125
+          },
+          "lockout": {
+            "allow_channels": false,
+            "allow_volumes": true,
+            "allow_codec": false,
+            "allow_talk_mode": true,
+            "allow_priority": false,
+            "allow_buttons": false,
+            "allow_ifb": false,
+            "allow_device_selection": true,
+            "allow_local_api": false
+          },
+          "stereo": {
+            "enabled": false,
+            "channel_pan": {}
+          },
+          "esp32_audio": {
+            "enabled": false,
+            "adc_input": "difference",
+            "mic_pga_gain_db": 9,
+            "capture_channel": "left",
+            "mic_software_gain_percent": 100,
+            "speaker_software_gain_percent": 100,
+            "notification_gain_percent": 50,
+            "high_pass_enabled": true,
+            "alc_enabled": true,
+            "noise_gate_enabled": true,
+            "sidetone": {
+              "mode": "off",
+              "firmware_gain_percent": 25,
+              "codec_bypass_gain_percent": 25,
+              "mic_bypass_gain_percent": 100
+            }
+          },
+          "processing": {
+            "mode": "auto",
+            "engine": "built_in",
+            "profile": "voice",
+            "high_pass": true,
+            "noise_gate": true,
+            "compressor": true,
+            "presence": true,
+            "vad": true,
+            "transient_suppression": true,
+            "native_voice_processing": true,
+            "fallback_to_builtin": true,
+            "deep_filter_backend": "auto",
+            "apple_compute_units": "all",
+            "worker_queue_frames": 12,
+            "normalization": {
+              "enabled": false,
+              "target_rms": 0.14,
+              "max_boost": 4.0,
+              "max_attenuation": 8.0,
+              "adaptation_ms": 250,
+              "noise_floor_rms": 0.012
+            }
+          }
+        },
+        {
+          "user_id": 10,
+          "role": "client",
+          "name": "Talent",
+          "listen": [
+            1,
+            4,
+            5
+          ],
+          "tx": [],
+          "vol": {
+            "1": 1.0,
+            "4": 1.0,
+            "5": 0.9
+          },
+          "talker_vol": {},
+          "codec": "pcm48",
+          "opus_profile": "speech_24_standard",
+          "talk_mode": "muted",
+          "priority": false,
+          "priority_channels": [],
+          "buttons": [],
+          "ifb": {
+            "enabled": true,
+            "program": [
+              1
+            ],
+            "interrupt": [
+              4,
+              5
+            ],
+            "duck_gain": 0.125
+          },
+          "lockout": {
+            "allow_channels": false,
+            "allow_volumes": true,
+            "allow_codec": false,
+            "allow_talk_mode": false,
+            "allow_priority": false,
+            "allow_buttons": false,
+            "allow_ifb": false,
+            "allow_device_selection": true,
+            "allow_local_api": false
+          },
+          "stereo": {
+            "enabled": true,
+            "channel_pan": {
+              "4": 0.7,
+              "5": 0.7,
+              "1": -0.6
+            }
+          },
+          "esp32_audio": {
+            "enabled": false,
+            "adc_input": "difference",
+            "mic_pga_gain_db": 9,
+            "capture_channel": "left",
+            "mic_software_gain_percent": 100,
+            "speaker_software_gain_percent": 100,
+            "notification_gain_percent": 50,
+            "high_pass_enabled": true,
+            "alc_enabled": true,
+            "noise_gate_enabled": true,
+            "sidetone": {
+              "mode": "off",
+              "firmware_gain_percent": 25,
+              "codec_bypass_gain_percent": 25,
+              "mic_bypass_gain_percent": 100
+            }
+          },
+          "processing": {
+            "mode": "auto",
+            "engine": "built_in",
+            "profile": "voice",
+            "high_pass": true,
+            "noise_gate": true,
+            "compressor": true,
+            "presence": true,
+            "vad": true,
+            "transient_suppression": true,
+            "native_voice_processing": true,
+            "fallback_to_builtin": true,
+            "deep_filter_backend": "auto",
+            "apple_compute_units": "all",
+            "worker_queue_frames": 12,
+            "normalization": {
+              "enabled": false,
+              "target_rms": 0.14,
+              "max_boost": 4.0,
+              "max_attenuation": 8.0,
+              "adaptation_ms": 250,
+              "noise_floor_rms": 0.012
+            }
+          }
+        },
+        {
+          "user_id": 20,
+          "role": "client",
+          "name": "Ref 1",
+          "listen": [
+            3,
+            4
+          ],
+          "tx": [
+            3
+          ],
+          "vol": {},
+          "talker_vol": {},
+          "codec": "pcm48",
+          "opus_profile": "speech_24_standard",
+          "talk_mode": "ptt",
+          "priority": false,
+          "priority_channels": [],
+          "buttons": [
+            {
+              "id": "alert-director",
+              "label": "Alert Director",
+              "mode": "momentary",
+              "actions": [
+                {
+                  "type": "alert",
+                  "targets": [
+                    {
+                      "kind": "user",
+                      "id": 1
+                    }
+                  ],
+                  "message": "Referee calling"
+                }
+              ]
+            },
+            {
+              "id": "director",
+              "label": "Director",
+              "mode": "momentary",
+              "actions": [
+                {
+                  "type": "transmit",
+                  "channels": [],
+                  "users": [
+                    1
+                  ],
+                  "duck": false
+                }
+              ]
+            },
+            {
+              "id": "pa",
+              "label": "PA",
+              "mode": "momentary",
+              "actions": [
+                {
+                  "type": "transmit",
+                  "channels": [
+                    6
+                  ],
+                  "users": [],
+                  "duck": false
+                }
+              ]
+            }
+          ],
+          "ifb": {
+            "enabled": false,
+            "program": [],
+            "interrupt": [],
+            "duck_gain": 0.125
+          },
+          "lockout": {
+            "allow_channels": false,
+            "allow_volumes": true,
+            "allow_codec": false,
+            "allow_talk_mode": true,
+            "allow_priority": false,
+            "allow_buttons": false,
+            "allow_ifb": false,
+            "allow_device_selection": true,
+            "allow_local_api": false
+          },
+          "stereo": {
+            "enabled": false,
+            "channel_pan": {}
+          },
+          "esp32_audio": {
+            "enabled": false,
+            "adc_input": "difference",
+            "mic_pga_gain_db": 9,
+            "capture_channel": "left",
+            "mic_software_gain_percent": 100,
+            "speaker_software_gain_percent": 100,
+            "notification_gain_percent": 50,
+            "high_pass_enabled": true,
+            "alc_enabled": true,
+            "noise_gate_enabled": true,
+            "sidetone": {
+              "mode": "off",
+              "firmware_gain_percent": 25,
+              "codec_bypass_gain_percent": 25,
+              "mic_bypass_gain_percent": 100
+            }
+          },
+          "processing": {
+            "mode": "auto",
+            "engine": "built_in",
+            "profile": "voice",
+            "high_pass": true,
+            "noise_gate": true,
+            "compressor": true,
+            "presence": true,
+            "vad": true,
+            "transient_suppression": true,
+            "native_voice_processing": true,
+            "fallback_to_builtin": true,
+            "deep_filter_backend": "auto",
+            "apple_compute_units": "all",
+            "worker_queue_frames": 12,
+            "normalization": {
+              "enabled": false,
+              "target_rms": 0.14,
+              "max_boost": 4.0,
+              "max_attenuation": 8.0,
+              "adaptation_ms": 250,
+              "noise_floor_rms": 0.012
+            }
+          }
+        },
+        {
+          "user_id": 21,
+          "role": "client",
+          "name": "Ref 2",
+          "listen": [
+            3,
+            4
+          ],
+          "tx": [
+            3
+          ],
+          "vol": {},
+          "talker_vol": {},
+          "codec": "pcm48",
+          "opus_profile": "speech_24_standard",
+          "talk_mode": "ptt",
+          "priority": false,
+          "priority_channels": [],
+          "buttons": [
+            {
+              "id": "alert-director",
+              "label": "Alert Director",
+              "mode": "momentary",
+              "actions": [
+                {
+                  "type": "alert",
+                  "targets": [
+                    {
+                      "kind": "user",
+                      "id": 1
+                    }
+                  ],
+                  "message": "Referee calling"
+                }
+              ]
+            },
+            {
+              "id": "director",
+              "label": "Director",
+              "mode": "momentary",
+              "actions": [
+                {
+                  "type": "transmit",
+                  "channels": [],
+                  "users": [
+                    1
+                  ],
+                  "duck": false
+                }
+              ]
+            },
+            {
+              "id": "pa",
+              "label": "PA",
+              "mode": "momentary",
+              "actions": [
+                {
+                  "type": "transmit",
+                  "channels": [
+                    6
+                  ],
+                  "users": [],
+                  "duck": false
+                }
+              ]
+            }
+          ],
+          "ifb": {
+            "enabled": false,
+            "program": [],
+            "interrupt": [],
+            "duck_gain": 0.125
+          },
+          "lockout": {
+            "allow_channels": false,
+            "allow_volumes": true,
+            "allow_codec": false,
+            "allow_talk_mode": true,
+            "allow_priority": false,
+            "allow_buttons": false,
+            "allow_ifb": false,
+            "allow_device_selection": true,
+            "allow_local_api": false
+          },
+          "stereo": {
+            "enabled": false,
+            "channel_pan": {}
+          },
+          "esp32_audio": {
+            "enabled": false,
+            "adc_input": "difference",
+            "mic_pga_gain_db": 9,
+            "capture_channel": "left",
+            "mic_software_gain_percent": 100,
+            "speaker_software_gain_percent": 100,
+            "notification_gain_percent": 50,
+            "high_pass_enabled": true,
+            "alc_enabled": true,
+            "noise_gate_enabled": true,
+            "sidetone": {
+              "mode": "off",
+              "firmware_gain_percent": 25,
+              "codec_bypass_gain_percent": 25,
+              "mic_bypass_gain_percent": 100
+            }
+          },
+          "processing": {
+            "mode": "auto",
+            "engine": "built_in",
+            "profile": "voice",
+            "high_pass": true,
+            "noise_gate": true,
+            "compressor": true,
+            "presence": true,
+            "vad": true,
+            "transient_suppression": true,
+            "native_voice_processing": true,
+            "fallback_to_builtin": true,
+            "deep_filter_backend": "auto",
+            "apple_compute_units": "all",
+            "worker_queue_frames": 12,
+            "normalization": {
+              "enabled": false,
+              "target_rms": 0.14,
+              "max_boost": 4.0,
+              "max_attenuation": 8.0,
+              "adaptation_ms": 250,
+              "noise_floor_rms": 0.012
+            }
+          }
+        },
+        {
+          "user_id": 90,
+          "role": "bridge",
+          "name": "Program Bridge",
+          "listen": [],
+          "tx": [
+            1
+          ],
+          "vol": {},
+          "talker_vol": {},
+          "codec": "pcm48",
+          "opus_profile": "speech_24_standard",
+          "talk_mode": "open",
+          "priority": false,
+          "priority_channels": [],
+          "buttons": [],
+          "ifb": {
+            "enabled": false,
+            "program": [],
+            "interrupt": [],
+            "duck_gain": 0.125
+          },
+          "lockout": {
+            "allow_channels": false,
+            "allow_volumes": false,
+            "allow_codec": false,
+            "allow_talk_mode": false,
+            "allow_priority": false,
+            "allow_buttons": false,
+            "allow_ifb": false,
+            "allow_device_selection": false,
+            "allow_local_api": false
+          },
+          "stereo": {
+            "enabled": false,
+            "channel_pan": {}
+          },
+          "esp32_audio": {
+            "enabled": false,
+            "adc_input": "difference",
+            "mic_pga_gain_db": 9,
+            "capture_channel": "left",
+            "mic_software_gain_percent": 100,
+            "speaker_software_gain_percent": 100,
+            "notification_gain_percent": 50,
+            "high_pass_enabled": true,
+            "alc_enabled": true,
+            "noise_gate_enabled": true,
+            "sidetone": {
+              "mode": "off",
+              "firmware_gain_percent": 25,
+              "codec_bypass_gain_percent": 25,
+              "mic_bypass_gain_percent": 100
+            }
+          },
+          "processing": {
+            "mode": "auto",
+            "engine": "built_in",
+            "profile": "voice",
+            "high_pass": true,
+            "noise_gate": true,
+            "compressor": true,
+            "presence": true,
+            "vad": true,
+            "transient_suppression": true,
+            "native_voice_processing": true,
+            "fallback_to_builtin": true,
+            "deep_filter_backend": "auto",
+            "apple_compute_units": "all",
+            "worker_queue_frames": 12,
+            "normalization": {
+              "enabled": false,
+              "target_rms": 0.14,
+              "max_boost": 4.0,
+              "max_attenuation": 8.0,
+              "adaptation_ms": 250,
+              "noise_floor_rms": 0.012
+            }
+          }
+        },
+        {
+          "user_id": 91,
+          "role": "bridge",
+          "name": "PA Bridge",
+          "listen": [
+            6
+          ],
+          "tx": [],
+          "vol": {},
+          "talker_vol": {},
+          "codec": "pcm48",
+          "opus_profile": "speech_24_standard",
+          "talk_mode": "muted",
+          "priority": false,
+          "priority_channels": [],
+          "buttons": [],
+          "ifb": {
+            "enabled": false,
+            "program": [],
+            "interrupt": [],
+            "duck_gain": 0.125
+          },
+          "lockout": {
+            "allow_channels": false,
+            "allow_volumes": false,
+            "allow_codec": false,
+            "allow_talk_mode": false,
+            "allow_priority": false,
+            "allow_buttons": false,
+            "allow_ifb": false,
+            "allow_device_selection": false,
+            "allow_local_api": false
+          },
+          "stereo": {
+            "enabled": false,
+            "channel_pan": {}
+          },
+          "esp32_audio": {
+            "enabled": false,
+            "adc_input": "difference",
+            "mic_pga_gain_db": 9,
+            "capture_channel": "left",
+            "mic_software_gain_percent": 100,
+            "speaker_software_gain_percent": 100,
+            "notification_gain_percent": 50,
+            "high_pass_enabled": true,
+            "alc_enabled": true,
+            "noise_gate_enabled": true,
+            "sidetone": {
+              "mode": "off",
+              "firmware_gain_percent": 25,
+              "codec_bypass_gain_percent": 25,
+              "mic_bypass_gain_percent": 100
+            }
+          },
+          "processing": {
+            "mode": "auto",
+            "engine": "built_in",
+            "profile": "voice",
+            "high_pass": true,
+            "noise_gate": true,
+            "compressor": true,
+            "presence": true,
+            "vad": true,
+            "transient_suppression": true,
+            "native_voice_processing": true,
+            "fallback_to_builtin": true,
+            "deep_filter_backend": "auto",
+            "apple_compute_units": "all",
+            "worker_queue_frames": 12,
+            "normalization": {
+              "enabled": false,
+              "target_rms": 0.14,
+              "max_boost": 4.0,
+              "max_attenuation": 8.0,
+              "adaptation_ms": 250,
+              "noise_floor_rms": 0.012
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "templates": [
+    {
+      "id": "director-show-control",
+      "name": "Director Show Control",
+      "client": {
+        "role": "client",
+        "name": "Director",
+        "listen": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "tx": [
+          2
+        ],
+        "vol": {
+          "3": 0.8,
+          "2": 1.0,
+          "5": 0.8,
+          "1": 0.55
+        },
+        "talker_vol": {},
+        "codec": "pcm48",
+        "opus_profile": "speech_24_standard",
+        "talk_mode": "ptt",
+        "priority": false,
+        "priority_channels": [
+          2,
+          4
+        ],
+        "buttons": [
+          {
+            "id": "pa",
+            "label": "PA",
+            "mode": "momentary",
+            "actions": [
+              {
+                "type": "transmit",
+                "channels": [
+                  6
+                ],
+                "users": [],
+                "duck": false
+              }
+            ]
+          },
+          {
+            "id": "producer",
+            "label": "Producer",
+            "mode": "momentary",
+            "actions": [
+              {
+                "type": "transmit",
+                "channels": [
+                  5
+                ],
+                "users": [],
+                "duck": false
+              }
+            ]
+          },
+          {
+            "id": "talent",
+            "label": "Talent",
+            "mode": "momentary",
+            "actions": [
+              {
+                "type": "transmit",
+                "channels": [
+                  4
+                ],
+                "users": [],
+                "duck": true
+              }
+            ]
+          }
+        ],
+        "ifb": {
+          "enabled": false,
+          "program": [],
+          "interrupt": [],
+          "duck_gain": 0.125
+        },
+        "lockout": {
+          "allow_channels": false,
+          "allow_volumes": true,
+          "allow_codec": false,
+          "allow_talk_mode": true,
+          "allow_priority": false,
+          "allow_buttons": false,
+          "allow_ifb": false,
+          "allow_device_selection": true,
+          "allow_local_api": false
+        },
+        "stereo": {
+          "enabled": false,
+          "channel_pan": {}
+        },
+        "esp32_audio": {
+          "enabled": false,
+          "adc_input": "difference",
+          "mic_pga_gain_db": 9,
+          "capture_channel": "left",
+          "mic_software_gain_percent": 100,
+          "speaker_software_gain_percent": 100,
+          "notification_gain_percent": 50,
+          "high_pass_enabled": true,
+          "alc_enabled": true,
+          "noise_gate_enabled": true,
+          "sidetone": {
+            "mode": "off",
+            "firmware_gain_percent": 25,
+            "codec_bypass_gain_percent": 25,
+            "mic_bypass_gain_percent": 100
+          }
+        },
+        "processing": {
+          "mode": "auto",
+          "engine": "built_in",
+          "profile": "voice",
+          "high_pass": true,
+          "noise_gate": true,
+          "compressor": true,
+          "presence": true,
+          "vad": true,
+          "transient_suppression": true,
+          "native_voice_processing": true,
+          "fallback_to_builtin": true,
+          "deep_filter_backend": "auto",
+          "apple_compute_units": "all",
+          "worker_queue_frames": 12,
+          "normalization": {
+            "enabled": false,
+            "target_rms": 0.14,
+            "max_boost": 4.0,
+            "max_attenuation": 8.0,
+            "adaptation_ms": 250,
+            "noise_floor_rms": 0.012
+          }
+        }
+      }
+    },
+    {
+      "id": "pa-bridge-output",
+      "name": "PA Bridge Output",
+      "client": {
+        "role": "bridge",
+        "name": "PA Bridge",
+        "listen": [
+          6
+        ],
+        "tx": [],
+        "vol": {},
+        "talker_vol": {},
+        "codec": "pcm48",
+        "opus_profile": "speech_24_standard",
+        "talk_mode": "muted",
+        "priority": false,
+        "priority_channels": [],
+        "buttons": [],
+        "ifb": {
+          "enabled": false,
+          "program": [],
+          "interrupt": [],
+          "duck_gain": 0.125
+        },
+        "lockout": {
+          "allow_channels": false,
+          "allow_volumes": false,
+          "allow_codec": false,
+          "allow_talk_mode": false,
+          "allow_priority": false,
+          "allow_buttons": false,
+          "allow_ifb": false,
+          "allow_device_selection": false,
+          "allow_local_api": false
+        },
+        "stereo": {
+          "enabled": false,
+          "channel_pan": {}
+        },
+        "esp32_audio": {
+          "enabled": false,
+          "adc_input": "difference",
+          "mic_pga_gain_db": 9,
+          "capture_channel": "left",
+          "mic_software_gain_percent": 100,
+          "speaker_software_gain_percent": 100,
+          "notification_gain_percent": 50,
+          "high_pass_enabled": true,
+          "alc_enabled": true,
+          "noise_gate_enabled": true,
+          "sidetone": {
+            "mode": "off",
+            "firmware_gain_percent": 25,
+            "codec_bypass_gain_percent": 25,
+            "mic_bypass_gain_percent": 100
+          }
+        },
+        "processing": {
+          "mode": "auto",
+          "engine": "built_in",
+          "profile": "voice",
+          "high_pass": true,
+          "noise_gate": true,
+          "compressor": true,
+          "presence": true,
+          "vad": true,
+          "transient_suppression": true,
+          "native_voice_processing": true,
+          "fallback_to_builtin": true,
+          "deep_filter_backend": "auto",
+          "apple_compute_units": "all",
+          "worker_queue_frames": 12,
+          "normalization": {
+            "enabled": false,
+            "target_rms": 0.14,
+            "max_boost": 4.0,
+            "max_attenuation": 8.0,
+            "adaptation_ms": 250,
+            "noise_floor_rms": 0.012
+          }
+        }
+      }
+    },
+    {
+      "id": "producer-cue",
+      "name": "Producer Cue",
+      "client": {
+        "role": "client",
+        "name": "Producer",
+        "listen": [
+          1,
+          2,
+          5
+        ],
+        "tx": [
+          2
+        ],
+        "vol": {
+          "1": 0.5,
+          "2": 1.0,
+          "5": 0.9
+        },
+        "talker_vol": {},
+        "codec": "pcm48",
+        "opus_profile": "speech_24_standard",
+        "talk_mode": "ptt",
+        "priority": false,
+        "priority_channels": [],
+        "buttons": [
+          {
+            "id": "alert-talent",
+            "label": "Alert Talent",
+            "mode": "momentary",
+            "actions": [
+              {
+                "type": "alert",
+                "targets": [
+                  {
+                    "kind": "user",
+                    "id": 10
+                  }
+                ],
+                "message": "Producer cue"
+              }
+            ]
+          },
+          {
+            "id": "cue",
+            "label": "Cue",
+            "mode": "momentary",
+            "actions": [
+              {
+                "type": "transmit",
+                "channels": [
+                  5
+                ],
+                "users": [],
+                "duck": true
+              }
+            ]
+          },
+          {
+            "id": "director",
+            "label": "Director",
+            "mode": "momentary",
+            "actions": [
+              {
+                "type": "transmit",
+                "channels": [],
+                "users": [
+                  1
+                ],
+                "duck": false
+              }
+            ]
+          }
+        ],
+        "ifb": {
+          "enabled": false,
+          "program": [],
+          "interrupt": [],
+          "duck_gain": 0.125
+        },
+        "lockout": {
+          "allow_channels": false,
+          "allow_volumes": true,
+          "allow_codec": false,
+          "allow_talk_mode": true,
+          "allow_priority": false,
+          "allow_buttons": false,
+          "allow_ifb": false,
+          "allow_device_selection": true,
+          "allow_local_api": false
+        },
+        "stereo": {
+          "enabled": false,
+          "channel_pan": {}
+        },
+        "esp32_audio": {
+          "enabled": false,
+          "adc_input": "difference",
+          "mic_pga_gain_db": 9,
+          "capture_channel": "left",
+          "mic_software_gain_percent": 100,
+          "speaker_software_gain_percent": 100,
+          "notification_gain_percent": 50,
+          "high_pass_enabled": true,
+          "alc_enabled": true,
+          "noise_gate_enabled": true,
+          "sidetone": {
+            "mode": "off",
+            "firmware_gain_percent": 25,
+            "codec_bypass_gain_percent": 25,
+            "mic_bypass_gain_percent": 100
+          }
+        },
+        "processing": {
+          "mode": "auto",
+          "engine": "built_in",
+          "profile": "voice",
+          "high_pass": true,
+          "noise_gate": true,
+          "compressor": true,
+          "presence": true,
+          "vad": true,
+          "transient_suppression": true,
+          "native_voice_processing": true,
+          "fallback_to_builtin": true,
+          "deep_filter_backend": "auto",
+          "apple_compute_units": "all",
+          "worker_queue_frames": 12,
+          "normalization": {
+            "enabled": false,
+            "target_rms": 0.14,
+            "max_boost": 4.0,
+            "max_attenuation": 8.0,
+            "adaptation_ms": 250,
+            "noise_floor_rms": 0.012
+          }
+        }
+      }
+    },
+    {
+      "id": "program-bridge-input",
+      "name": "Program Bridge Input",
+      "client": {
+        "role": "bridge",
+        "name": "Program Bridge",
+        "listen": [],
+        "tx": [
+          1
+        ],
+        "vol": {},
+        "talker_vol": {},
+        "codec": "pcm48",
+        "opus_profile": "speech_24_standard",
+        "talk_mode": "open",
+        "priority": false,
+        "priority_channels": [],
+        "buttons": [],
+        "ifb": {
+          "enabled": false,
+          "program": [],
+          "interrupt": [],
+          "duck_gain": 0.125
+        },
+        "lockout": {
+          "allow_channels": false,
+          "allow_volumes": false,
+          "allow_codec": false,
+          "allow_talk_mode": false,
+          "allow_priority": false,
+          "allow_buttons": false,
+          "allow_ifb": false,
+          "allow_device_selection": false,
+          "allow_local_api": false
+        },
+        "stereo": {
+          "enabled": false,
+          "channel_pan": {}
+        },
+        "esp32_audio": {
+          "enabled": false,
+          "adc_input": "difference",
+          "mic_pga_gain_db": 9,
+          "capture_channel": "left",
+          "mic_software_gain_percent": 100,
+          "speaker_software_gain_percent": 100,
+          "notification_gain_percent": 50,
+          "high_pass_enabled": true,
+          "alc_enabled": true,
+          "noise_gate_enabled": true,
+          "sidetone": {
+            "mode": "off",
+            "firmware_gain_percent": 25,
+            "codec_bypass_gain_percent": 25,
+            "mic_bypass_gain_percent": 100
+          }
+        },
+        "processing": {
+          "mode": "auto",
+          "engine": "built_in",
+          "profile": "voice",
+          "high_pass": true,
+          "noise_gate": true,
+          "compressor": true,
+          "presence": true,
+          "vad": true,
+          "transient_suppression": true,
+          "native_voice_processing": true,
+          "fallback_to_builtin": true,
+          "deep_filter_backend": "auto",
+          "apple_compute_units": "all",
+          "worker_queue_frames": 12,
+          "normalization": {
+            "enabled": false,
+            "target_rms": 0.14,
+            "max_boost": 4.0,
+            "max_attenuation": 8.0,
+            "adaptation_ms": 250,
+            "noise_floor_rms": 0.012
+          }
+        }
+      }
+    },
+    {
+      "id": "referee-field",
+      "name": "Referee Field",
+      "client": {
+        "role": "client",
+        "name": "Ref",
+        "listen": [
+          3,
+          4
+        ],
+        "tx": [
+          3
+        ],
+        "vol": {},
+        "talker_vol": {},
+        "codec": "pcm48",
+        "opus_profile": "speech_24_standard",
+        "talk_mode": "ptt",
+        "priority": false,
+        "priority_channels": [],
+        "buttons": [
+          {
+            "id": "alert-director",
+            "label": "Alert Director",
+            "mode": "momentary",
+            "actions": [
+              {
+                "type": "alert",
+                "targets": [
+                  {
+                    "kind": "user",
+                    "id": 1
+                  }
+                ],
+                "message": "Referee calling"
+              }
+            ]
+          },
+          {
+            "id": "director",
+            "label": "Director",
+            "mode": "momentary",
+            "actions": [
+              {
+                "type": "transmit",
+                "channels": [],
+                "users": [
+                  1
+                ],
+                "duck": false
+              }
+            ]
+          },
+          {
+            "id": "pa",
+            "label": "PA",
+            "mode": "momentary",
+            "actions": [
+              {
+                "type": "transmit",
+                "channels": [
+                  6
+                ],
+                "users": [],
+                "duck": false
+              }
+            ]
+          }
+        ],
+        "ifb": {
+          "enabled": false,
+          "program": [],
+          "interrupt": [],
+          "duck_gain": 0.125
+        },
+        "lockout": {
+          "allow_channels": false,
+          "allow_volumes": true,
+          "allow_codec": false,
+          "allow_talk_mode": true,
+          "allow_priority": false,
+          "allow_buttons": false,
+          "allow_ifb": false,
+          "allow_device_selection": true,
+          "allow_local_api": false
+        },
+        "stereo": {
+          "enabled": false,
+          "channel_pan": {}
+        },
+        "esp32_audio": {
+          "enabled": false,
+          "adc_input": "difference",
+          "mic_pga_gain_db": 9,
+          "capture_channel": "left",
+          "mic_software_gain_percent": 100,
+          "speaker_software_gain_percent": 100,
+          "notification_gain_percent": 50,
+          "high_pass_enabled": true,
+          "alc_enabled": true,
+          "noise_gate_enabled": true,
+          "sidetone": {
+            "mode": "off",
+            "firmware_gain_percent": 25,
+            "codec_bypass_gain_percent": 25,
+            "mic_bypass_gain_percent": 100
+          }
+        },
+        "processing": {
+          "mode": "auto",
+          "engine": "built_in",
+          "profile": "voice",
+          "high_pass": true,
+          "noise_gate": true,
+          "compressor": true,
+          "presence": true,
+          "vad": true,
+          "transient_suppression": true,
+          "native_voice_processing": true,
+          "fallback_to_builtin": true,
+          "deep_filter_backend": "auto",
+          "apple_compute_units": "all",
+          "worker_queue_frames": 12,
+          "normalization": {
+            "enabled": false,
+            "target_rms": 0.14,
+            "max_boost": 4.0,
+            "max_attenuation": 8.0,
+            "adaptation_ms": 250,
+            "noise_floor_rms": 0.012
+          }
+        }
+      }
+    },
+    {
+      "id": "talent-ifb-listen-only",
+      "name": "Talent IFB Listen-Only",
+      "client": {
+        "role": "client",
+        "name": "Talent",
+        "listen": [
+          1,
+          4,
+          5
+        ],
+        "tx": [],
+        "vol": {
+          "1": 1.0,
+          "5": 0.9,
+          "4": 1.0
+        },
+        "talker_vol": {},
+        "codec": "pcm48",
+        "opus_profile": "speech_24_standard",
+        "talk_mode": "muted",
+        "priority": false,
+        "priority_channels": [],
+        "buttons": [],
+        "ifb": {
+          "enabled": true,
+          "program": [
+            1
+          ],
+          "interrupt": [
+            4,
+            5
+          ],
+          "duck_gain": 0.125
+        },
+        "lockout": {
+          "allow_channels": false,
+          "allow_volumes": true,
+          "allow_codec": false,
+          "allow_talk_mode": false,
+          "allow_priority": false,
+          "allow_buttons": false,
+          "allow_ifb": false,
+          "allow_device_selection": true,
+          "allow_local_api": false
+        },
+        "stereo": {
+          "enabled": true,
+          "channel_pan": {
+            "5": 0.7,
+            "4": 0.7,
+            "1": -0.6
+          }
+        },
+        "esp32_audio": {
+          "enabled": false,
+          "adc_input": "difference",
+          "mic_pga_gain_db": 9,
+          "capture_channel": "left",
+          "mic_software_gain_percent": 100,
+          "speaker_software_gain_percent": 100,
+          "notification_gain_percent": 50,
+          "high_pass_enabled": true,
+          "alc_enabled": true,
+          "noise_gate_enabled": true,
+          "sidetone": {
+            "mode": "off",
+            "firmware_gain_percent": 25,
+            "codec_bypass_gain_percent": 25,
+            "mic_bypass_gain_percent": 100
+          }
+        },
+        "processing": {
+          "mode": "auto",
+          "engine": "built_in",
+          "profile": "voice",
+          "high_pass": true,
+          "noise_gate": true,
+          "compressor": true,
+          "presence": true,
+          "vad": true,
+          "transient_suppression": true,
+          "native_voice_processing": true,
+          "fallback_to_builtin": true,
+          "deep_filter_backend": "auto",
+          "apple_compute_units": "all",
+          "worker_queue_frames": 12,
+          "normalization": {
+            "enabled": false,
+            "target_rms": 0.14,
+            "max_boost": 4.0,
+            "max_attenuation": 8.0,
+            "adaptation_ms": 250,
+            "noise_floor_rms": 0.012
+          }
+        }
+      }
+    }
+  ]
+}

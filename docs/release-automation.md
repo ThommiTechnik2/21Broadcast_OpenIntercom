@@ -40,6 +40,14 @@ python3 -m unittest tools/test_release_version.py
   eingerichtet, veröffentlicht der Workflow zusätzlich eine signierte
   Geräte-`.ipa` für provisionierte iPhones und iPads.
 
+### Pi-Build (eigener Workflow)
+
+`.github/workflows/pi.yml` baut bei jedem Push auf `main`, der Clients, `common`
+oder Cargo-Dateien ändert, `pi` und `deck` für den Raspberry Pi (aarch64, Runner
+`ubuntu-22.04-arm`, läuft auf Pi OS Bookworm). Ergebnis ist das Actions-Artefakt
+`greenline-pi-aarch64` (30 Tage), kein Release-Asset. Er lässt sich auch von Hand
+über „Run workflow“ starten. Installation: [clients/deck/README.md](../clients/deck/README.md).
+
 ### iOS-Signierung für GitHub-Releases
 
 Die von GitHub gehosteten macOS-Runner können ohne Apple-Signing-Material keine
@@ -92,6 +100,14 @@ python3 -m unittest tools/test_release_version.py
 - iOS: GreenLine simulator `.app` zip. When Apple signing secrets are
   configured, the workflow also publishes a signed device `.ipa` for
   provisioned iPhone/iPad installs.
+
+### Pi Build (Separate Workflow)
+
+`.github/workflows/pi.yml` builds `pi` and `deck` for the Raspberry Pi (aarch64,
+runner `ubuntu-22.04-arm`, runs on Pi OS Bookworm) on every push to `main` that
+touches clients, `common`, or Cargo files. The result is the Actions artifact
+`greenline-pi-aarch64` (30 days), not a release asset. It can also be started by
+hand via "Run workflow". Installation: [clients/deck/README.md](../clients/deck/README.md).
 
 ### iOS GitHub Release Signing
 

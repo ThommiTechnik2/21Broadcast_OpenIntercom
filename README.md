@@ -27,6 +27,7 @@ Siehe [SECURITY.md](SECURITY.md#deutsch).
 | `clients/app` | Native Desktop-App (Tauri) und App für iOS/Android. |
 | `clients/pi` | Raspberry-Pi-Client mit lokaler API. |
 | `clients/pi-gpio` | GPIO-Tasten für den Pi-Client. |
+| `clients/deck` | Stream-Deck+-Bridge für den Pi-Client (Tasten, Drehregler, Touch-Leiste). |
 | `clients/bridge`, `clients/bridge-app` | Audio-Bridges für Programmton, PA, Recorder, vMix; Starter für mehrere Routen. |
 | `clients/esp32` | ESP-IDF-Firmware für das Ai-Thinker ESP32 Audio Kit (Beltpack). |
 | `tools` | Admin-CLI, Proxy für Netzwerkstörungen, Modell-Downloads, Benchmarks, Repo-Prüfungen. |
@@ -48,10 +49,40 @@ Die Admin-Oberfläche öffnest Du unter `http://127.0.0.1:40002/admin/`.
 
 Für native App, Mobil-Builds, Pi und ESP32 den Anleitungen unten folgen.
 
+### Bedienung auf einen Blick
+
+- **Talk-Kachel halten** = sprechen, **doppeltippen** = rastend,
+  rastende Kachel antippen = schließen.
+- **Listen-Kachel antippen** = mithören an/aus. Der **eigene Kanal** steht
+  vorn und wird immer gehört.
+- **Gelb** = jemand ruft auf diesem Kanal, **blinkend** = er spricht.
+- Ruft Dich jemand, leuchtet **seine Talk-Kachel** gelb: halten = antworten.
+- Im Admin zeigt die **Live Talk Matrix**, wer wohin spricht und wer zuhört.
+
+Ausführlich: [Bedienung](docs/operation.md#deutsch).
+
+### Neu in dieser Version
+
+- Talk direkt auf den Kanal-Kacheln (halten / doppeltippen), ohne separate
+  Talk-Taste.
+- Eigener Kanal pro Sprechstelle, immer gehört. Ein Ruf darauf lässt die
+  Talk-Kachel des Rufers leuchten; halten = antworten (Rückfall:
+  Auto-Reverse per Direktruf).
+- Kachel-Reihenfolge pro Client im Admin festlegbar.
+- Ruf-Anzeige auf allen Sprechstellen, auch ohne Stimme (Taste gedrückt
+  genügt).
+- Live Talk Matrix für EIC/Kommando im Admin.
+- Stream-Deck+-Bridge für den Raspberry Pi, fertige Pi-Pakete per GitHub Actions.
+- Exklusive Buttons.
+- Admin: neue Clients lassen sich sofort speichern; gelöschte Offline-Clients
+  verschwinden aus der Liste.
+
 ### Dokumentation
 
 Einrichtung und Betrieb:
 
+- [Bedienung](docs/operation.md#deutsch)
+- [Stream-Deck+-Bridge (Pi)](clients/deck/README.md#deutsch)
 - [Native App](docs/native-app.md#deutsch)
 - [Mobile Clients](docs/mobile-clients.md#deutsch)
 - [Bridge-App](docs/bridge-app.md#deutsch)
@@ -109,6 +140,7 @@ Status: early development, intended for trusted local networks. See
 | `clients/app` | Native desktop app (Tauri) and iOS/Android app. |
 | `clients/pi` | Raspberry Pi client with local API. |
 | `clients/pi-gpio` | GPIO buttons for the Pi client. |
+| `clients/deck` | Stream Deck+ bridge for the Pi client (keys, encoders, touch strip). |
 | `clients/bridge`, `clients/bridge-app` | Audio bridges for program feed, PA, recorders, vMix; multi-route launcher. |
 | `clients/esp32` | ESP-IDF firmware for the Ai-Thinker ESP32 Audio Kit (beltpack). |
 | `tools` | Admin CLI, network impairment proxy, model downloads, benchmarks, repo checks. |
@@ -131,10 +163,41 @@ Open the admin UI at `http://127.0.0.1:40002/admin/`.
 For the native app, mobile builds, the Pi and the ESP32, follow the guides
 below.
 
+### Operation at a glance
+
+- **Hold a talk tile** to talk, **double-tap** to latch, tap a latched tile
+  to close it.
+- **Tap a listen tile** to listen on/off. The station's **own channel**
+  comes first and is always listened.
+- **Yellow** = someone calls on this channel, **blinking** = they are
+  speaking.
+- When someone calls you, **their talk tile** lights yellow: hold it to reply.
+- In the admin, the **live talk matrix** shows who talks where and who
+  listens.
+
+Details: [Operation](docs/operation.md#english).
+
+### New in this version
+
+- Talk directly on the channel tiles (hold / double-tap), no separate talk
+  key.
+- Own channel per station, always listened. A call on it lights the caller's
+  talk tile; hold it to reply (fallback: auto-reverse via direct call).
+- Tile order per client, set in the admin.
+- Call indication on every station, even without voice (a pressed key is
+  enough).
+- Live talk matrix for the EIC/command position in the admin.
+- Stream Deck+ bridge for the Raspberry Pi, ready-made Pi packages via GitHub Actions.
+- Exclusive buttons.
+- Admin: new clients save right away; deleted offline clients leave the
+  list.
+
 ### Documentation
 
 Setup and operation:
 
+- [Operation](docs/operation.md#english)
+- [Stream Deck+ bridge (Pi)](clients/deck/README.md#english)
 - [Native app](docs/native-app.md#english)
 - [Mobile clients](docs/mobile-clients.md#english)
 - [Bridge app](docs/bridge-app.md#english)

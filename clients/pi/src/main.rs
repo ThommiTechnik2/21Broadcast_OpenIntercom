@@ -27,10 +27,11 @@ use client_core::{
 };
 use common::{
     codec_samples_per_frame, AlertId, AlertStatus, AlertTarget, AudioPacket, ButtonCapability,
-    ButtonId, CaptureHealthStatus, ChannelPresenceRoster, ClientCapabilities, ClientLockoutPolicy,
-    ClientRole, Codec, ControlMessage, ControlResponse, DirectCallHistoryEntry, DirectCallStatus,
-    EmergencyStatus, Esp32AudioConfig, IfbConfig, OpusProfile, ProcessingConfig, StereoConfig,
-    TalkButtonConfig, TalkMode, MIX_SAMPLES_PER_FRAME, MIX_SAMPLE_RATE,
+    ButtonId, CaptureHealthStatus, ChannelPresenceRoster, ChannelTalkAction, ClientCapabilities,
+    ClientLockoutPolicy, ClientRole, Codec, ControlMessage, ControlResponse,
+    DirectCallHistoryEntry, DirectCallStatus, EmergencyStatus, Esp32AudioConfig, IfbConfig,
+    OpusProfile, ProcessingConfig, StereoConfig, TalkButtonConfig, TalkMode, MIX_SAMPLES_PER_FRAME,
+    MIX_SAMPLE_RATE,
 };
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{SampleFormat, StreamConfig};
@@ -300,6 +301,10 @@ async fn main() -> anyhow::Result<()> {
         },
         last_non_muted_talk_mode: TalkMode::Ptt,
         regular_talk_active: false,
+        keyed_channels: Vec::new(),
+        latched_channels: Vec::new(),
+        own_channel: None,
+        channel_order: Vec::new(),
         priority: false,
         priority_channels: Vec::new(),
         processing: ProcessingConfig::default(),
@@ -767,6 +772,10 @@ struct StateResponse {
     opus_profile: OpusProfile,
     talk_mode: TalkMode,
     regular_talk_active: bool,
+    keyed_channels: Vec<u16>,
+    latched_channels: Vec<u16>,
+    own_channel: Option<u16>,
+    channel_order: Vec<u16>,
     priority: bool,
     priority_channels: Vec<u16>,
     processing: ProcessingConfig,
@@ -808,6 +817,10 @@ impl StateResponse {
             opus_profile: config.opus_profile,
             talk_mode: config.talk_mode,
             regular_talk_active: config.regular_talk_active,
+            keyed_channels: config.keyed_channels.clone(),
+            latched_channels: config.latched_channels.clone(),
+            own_channel: config.own_channel,
+            channel_order: config.channel_order.clone(),
             priority: config.priority,
             priority_channels: config.priority_channels.clone(),
             processing: config.processing.clone(),
@@ -935,6 +948,9 @@ fn local_api_router(state: ApiState, auth: LocalHttpAuth) -> Router {
         .route("/buttons/:id/down", post(button_down_handler))
         .route("/buttons/:id/up", post(button_up_handler))
         .route("/buttons/:id/toggle", post(button_toggle_handler))
+        .route("/channels/:id/down", post(channel_down_handler))
+        .route("/channels/:id/up", post(channel_up_handler))
+        .route("/channels/:id/toggle", post(channel_toggle_handler))
         .route("/calls/:id/down", post(call_down_handler))
         .route("/calls/:id/up", post(call_up_handler))
         .route("/calls/:id/toggle", post(call_toggle_handler))
@@ -1106,6 +1122,52 @@ async fn button_toggle_handler(
     Path(id): Path<String>,
 ) -> Result<Json<OkResponse>, ApiError> {
     send_button(&state, id, true).await
+}
+
+async fn channel_down_handler(
+    State(state): State<ApiState>,
+    Path(channel): Path<u16>,
+) -> Result<Json<OkResponse>, ApiError> {
+    send_channel_talk(&state, channel, ChannelTalkAction::Down).await
+}
+
+async fn channel_up_handler(
+    State(state): State<ApiState>,
+    Path(channel): Path<u16>,
+) -> Result<Json<OkResponse>, ApiError> {
+    send_channel_talk(&state, channel, ChannelTalkAction::Up).await
+}
+
+async fn channel_toggle_handler(
+    State(state): State<ApiState>,
+    Path(channel): Path<u16>,
+) -> Result<Json<OkResponse>, ApiError> {
+    send_channel_talk(&state, channel, ChannelTalkAction::Toggle).await
+}
+
+/// Per-channel talk key (hold / latch), e.g. one Stream Deck key per channel.
+async fn send_channel_talk(
+    state: &ApiState,
+    channel: u16,
+    action: ChannelTalkAction,
+) -> Result<Json<OkResponse>, ApiError> {
+    let snapshot = state.config.lock().unwrap().clone();
+    ensure_local_api_allowed(&snapshot)?;
+    if !snapshot.tx.contains(&channel) {
+        return Err(ApiError::BadRequest(format!(
+            "channel {channel} is not one of your talk channels"
+        )));
+    }
+    forward_control_message(
+        &state.control_tx,
+        ControlMessage::ChannelTalk {
+            user_id: snapshot.user_id,
+            channel,
+            action,
+        },
+    )
+    .await?;
+    Ok(Json(OkResponse { ok: true }))
 }
 
 async fn send_button(
@@ -1757,6 +1819,10 @@ mod tests {
             talk_mode: TalkMode::Ptt,
             last_non_muted_talk_mode: TalkMode::Ptt,
             regular_talk_active: true,
+            keyed_channels: Vec::new(),
+            latched_channels: Vec::new(),
+            own_channel: None,
+            channel_order: Vec::new(),
             priority: false,
             priority_channels: Vec::new(),
             processing: ProcessingConfig::default(),
@@ -1991,7 +2057,7 @@ mod tests {
         assert!(!LOCAL_UI_JS.contains("clientApi?.name || 'client'} controls"));
         assert!(LOCAL_UI_HTML.contains("dock-status"));
         assert!(LOCAL_UI_JS.contains("Server connected"));
-        assert!(LOCAL_UI_JS.contains("'Hold Talk'"));
+        assert!(LOCAL_UI_JS.contains("Hold a talk tile"));
         assert!(LOCAL_UI_CSS.contains(".tag.connected"));
         assert!(!LOCAL_UI_JS.contains("fetch("));
         assert!(LOCAL_UI_API_JS.contains("fetch("));

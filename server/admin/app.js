@@ -300,7 +300,7 @@ function defaultEsp32Audio() {
 }
 function defaultClient(userId) {
   return {
-    user_id: userId || nextUserId(), client_uid: null, role: 'client', name: '', listen: [], tx: [], vol: {}, talker_vol: {},
+    user_id: userId || nextUserId(), client_uid: null, role: 'client', name: '', own_channel: null, listen: [], tx: [], vol: {}, talker_vol: {},
     codec: 'pcm16', opus_profile: 'speech_24_standard', talk_mode: 'ptt', priority: false,
     priority_channels: [], buttons: [], ifb: { enabled: false, program: [], interrupt: [], duck_gain: 0.125 },
     lockout: defaultLockout(), stereo: { enabled: false, channel_pan: {} }, processing: defaultProcessing(),
@@ -531,6 +531,7 @@ function renderDashboardPage() {
       <section class="card metric"><span class="muted">Recording</span><strong>${rec.active ? 'On' : 'Off'}</strong><span>${rec.active ? esc(rec.session_id || '') : 'inactive'}</span></section>
     </div>
     ${state.emergency?.active ? `<section class="card">${badge('Emergency active', 'danger')} Source ${esc(clientLabel(state.emergency.source))}; recipients ${csv(state.emergency.recipients)}</section>` : ''}
+    <section class="card"><div class="card-head"><h2>Live Talk Matrix</h2><a href="/admin/routing/">Routing</a></div>${liveTalkMatrixHtml()}</section>
     <div class="grid two">
       <section class="card"><div class="card-head"><h2>Clients</h2><a href="/admin/clients/">Open Clients</a></div>${clientTable(['User','Role','Status','Codec','Talk Mode','Talk','Input','Output'], userRowsForDashboard())}</section>
       <section class="card"><div class="card-head"><h2>Warnings</h2><a href="/admin/system/">System</a></div>${renderWarnings()}</section>
@@ -623,6 +624,7 @@ async function deleteDevice(uid) {
 function renderRoutingPage() {
   root().innerHTML = `
     <div class="grid">
+      <section class="card"><div class="card-head"><h2>Live Talk Matrix</h2><span class="muted">who talks where, who hears it</span></div>${liveTalkMatrixHtml()}</section>
       <section class="card">${channelManagerHtml()}</section>
       <section class="card"><div class="card-head"><h2>Mix Matrix</h2><span class="muted">listen, regular TX, priority, gain</span></div>${mixMatrixHtml()}</section>
       <section class="card"><div class="card-head"><h2>Per-Talker Gains</h2><span class="muted">listener rows, talker columns</span></div>${talkerMatrixHtml()}</section>
@@ -656,6 +658,62 @@ function bindChannelManager() {
     await refresh();
   });
 }
+// --- Live talk matrix (EIC overview) ---------------------------------------
+// Rows = stations, columns = channels. Each crosspoint shows whether the
+// station listens (L) / may talk (T) and lights up while it talks there.
+function channelShortName(id) {
+  const ch = (state.channels || []).find((item) => item.id === Number(id));
+  return ch?.name || `Ch ${id}`;
+}
+function channelListeners(ch, exceptUser) {
+  return (state.sessions || []).filter((s) => s.addr && s.user_id !== exceptUser && (s.listen || []).includes(ch));
+}
+function liveTalkMatrixHtml() {
+  const users = mergedUsers();
+  if (!users.length) return '<p class="muted">No clients yet.</p>';
+  const channels = allChannelIds();
+  const talkingOn = new Set();
+  for (const s of state.sessions || []) for (const ch of s.talking_channels || []) talkingOn.add(ch);
+  const head = channels.map((ch) => `<th class="${talkingOn.has(ch) ? 'live' : ''}" title="${esc(channelLabel(ch))}">${esc(channelShortName(ch))}</th>`).join('');
+  const rows = users.map((id) => {
+    const s = session(id) || {};
+    const cfg = shownClient(id);
+    const online = !!s.addr;
+    const listen = new Set(s.listen || cfg.listen || []);
+    const tx = new Set(s.tx || cfg.tx || []);
+    const talking = new Set(s.talking_channels || []);
+    const voice = !!s.input?.active;
+    const own = s.own_channel ?? cfg.own_channel ?? null;
+    const cells = channels.map((ch) => {
+      const cls = ['xp'];
+      if (talking.has(ch)) cls.push('talk', voice ? 'voice' : '');
+      if (own === ch) cls.push('own');
+      const marks = `${tx.has(ch) ? 'T' : ''}${listen.has(ch) ? 'L' : ''}`;
+      const tip = `${clientLabel(id)} / ${channelLabel(ch)}${own === ch ? ' (own channel)' : ''}: ${talking.has(ch) ? 'TALKING' : (marks ? `${tx.has(ch) ? 'may talk' : ''}${marks.length === 2 ? ', ' : ''}${listen.has(ch) ? 'listens' : ''}` : 'not routed')}`;
+      return `<td class="${cls.join(' ')}" title="${esc(tip)}">${talking.has(ch) ? '▶' : esc(marks)}</td>`;
+    }).join('');
+    const direct = (s.talking_users || []).map((u) => clientLabel(u)).join(', ');
+    return `<tr class="${online ? '' : 'offline'}"><th class="xp-name">${online ? '●' : '○'} ${esc(clientLabel(id))}</th>${cells}<td class="xp-direct">${direct ? `▶ ${esc(direct)}` : ''}</td></tr>`;
+  }).join('');
+  return `<div class="table-wrap talk-matrix"><table><thead><tr><th>Station</th>${head}<th>Direct</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="muted xp-legend">T = may talk · L = listens · <span class="xp-sample talk">▶</span> talking now · <span class="xp-sample own">own</span> own channel</p>
+    ${activeTalkListHtml()}`;
+}
+// Who is talking to whom right now, and who actually hears it.
+function activeTalkListHtml() {
+  const items = [];
+  for (const s of state.sessions || []) {
+    for (const ch of s.talking_channels || []) {
+      const heard = channelListeners(ch, s.user_id);
+      items.push(`<li><strong>${esc(clientLabel(s.user_id))}</strong> → ${esc(channelShortName(ch))} ${heard.length ? `<span class="muted">heard by ${esc(heard.map((h) => clientLabel(h.user_id)).join(', '))}</span>` : badge('nobody listening', 'warn')}</li>`);
+    }
+    for (const u of s.talking_users || []) {
+      items.push(`<li><strong>${esc(clientLabel(s.user_id))}</strong> → ${esc(clientLabel(u))} <span class="muted">direct</span></li>`);
+    }
+  }
+  return items.length ? `<ul class="active-talk-list">${items.join('')}</ul>` : '<p class="muted">Nobody is talking.</p>';
+}
+
 function mixMatrixHtml() {
   const channels = allChannelIds();
   const users = mergedUsers();
@@ -731,7 +789,7 @@ function renderCallsPage() {
           <label>Source<input id="emergency-source" type="number" min="1" placeholder="1"></label>
           <label>Target<select id="emergency-target-type"><option value="all">All</option><option value="users">Users</option><option value="channels">Channels</option></select></label>
           <label>Target IDs<input id="emergency-target-ids" type="text" placeholder="2,3"></label>
-          <label>Duck Gain<input id="emergency-duck-gain" type="number" min="0" max="1" step="0.01" value="0.125"></label>
+          <label>Duck Gain<input id="emergency-duck-gain" type="number" min="0" max="1" step="any" value="0.125"></label>
           <label class="check"><input id="emergency-mute" type="checkbox"> Mute normal audio</label>
           <div class="actions wide"><button id="emergency-start" type="button" class="primary">Start Emergency</button><button id="emergency-stop" type="button">Stop Emergency</button></div>
         </form>
@@ -1132,6 +1190,7 @@ function clientDetailHtml(userId) {
         <label>User ID<input id="user-id" type="number" min="1" max="65535" value="${cfg.user_id}" required title="Unique numeric client ID."></label>
         <label>Stable Device UID<span class="readonly-value" title="${esc(deviceUid || 'No linked device UID')}">${esc(deviceUid || 'No linked device UID')}</span><input id="client-uid" type="hidden" value="${esc(deviceUid || '')}"></label>
         <label>Display Name<input id="client-name" type="text" value="${esc(cfg.name)}" placeholder="Optional" autocomplete="off"></label>
+        <label title="The station's own channel (its address). It is always listened and cannot be deselected on the client.">Own Channel<select id="own-channel"><option value="">None</option>${allChannelIds([cfg]).map((ch) => `<option value="${ch}" ${cfg.own_channel === ch ? 'selected' : ''}>${esc(channelLabel(ch))}</option>`).join('')}</select></label>
         <label>Role<select id="client-role"><option value="client">Client</option><option value="bridge">Bridge</option></select></label>
         ${capability.fallback ? `<label>Client Type<select id="client-type-default"><option value="desktop">Desktop</option><option value="mobile">Mobile</option><option value="pi">Pi</option><option value="esp32">ESP32</option><option value="bridge">Bridge</option></select></label>` : `<label>Client Type<span class="readonly-value">${esc(caps.client_kind || 'unknown')}</span></label>`}
         <label>Codec<select id="codec">${codecOptionsHtml(live, cfg, supportedCodecs)}</select></label>
@@ -1142,6 +1201,7 @@ function clientDetailHtml(userId) {
       </fieldset>
       <fieldset class="wide"><legend>Routing & Buttons</legend>
         ${editorRoutingHtml(cfg, { includeIfb: false })}
+        <div class="tile-order-setup"><div class="tile-order-head"><strong>Tile Order on the Client</strong><span class="muted">drag or use the arrows · applies to Talk and Listen tiles</span><button id="tile-order-reset" type="button">Reset to ID order</button></div><ol id="tile-order" class="tile-order"></ol></div>
         ${buttonSetupHtml(cfg, advertisedButtons, actionTypes)}
       </fieldset>
       <fieldset class="wide audio-pipeline-section"><legend>Audio Pipeline</legend>
@@ -1175,7 +1235,7 @@ function clientDetailHtml(userId) {
           ${(caps.supports_processing || caps.supports_native_voice_processing) ? `<fieldset><legend>Client-Local Processing</legend><label class="check"><input id="processing-native" type="checkbox"> Use native OS voice processing when available</label></fieldset>` : ''}
           ${caps.supports_esp32_audio ? `<fieldset class="wide"><legend>ESP32 Audio Hardware</legend>${esp32AudioEditorHtml()}</fieldset>` : ''}
           ${caps.supports_stereo ? `<fieldset class="wide"><legend>Stereo Receive</legend><label class="check"><input id="stereo-enabled" type="checkbox"> Stereo receive</label><div id="stereo-pan-wrap">${panEditorHtml(cfg)}</div></fieldset>` : ''}
-          ${caps.supports_ifb ? `<fieldset class="wide"><legend>IFB</legend><label class="check"><input id="ifb-enabled" type="checkbox"> IFB enabled</label><label>Duck Gain<input id="ifb-duck-gain" type="number" min="0" max="1" step="0.01" value="${cfg.ifb?.duck_gain ?? 0.125}"></label><div class="table-wrap">${ifbRoutingHtml(cfg)}</div></fieldset>` : ''}
+          ${caps.supports_ifb ? `<fieldset class="wide"><legend>IFB</legend><label class="check"><input id="ifb-enabled" type="checkbox"> IFB enabled</label><label>Duck Gain<input id="ifb-duck-gain" type="number" min="0" max="1" step="any" value="${cfg.ifb?.duck_gain ?? 0.125}"></label><div class="table-wrap">${ifbRoutingHtml(cfg)}</div></fieldset>` : ''}
           <fieldset class="wide"><legend>Client Lockout</legend>${lockoutHtml(cfg.lockout, caps)}</fieldset>
         </div>
       </details>
@@ -1312,7 +1372,7 @@ function editorRoutingHtml(cfg, { includeIfb = true } = {}) {
   const ifbHead = includeIfb ? '<th>IFB Program</th><th>IFB Interrupt</th>' : '';
   return `<div class="table-wrap"><table><thead><tr><th>Channel</th><th>Listen</th><th>Regular TX</th><th>Priority</th><th>Gain</th>${ifbHead}</tr></thead><tbody>${allChannelIds([cfg]).map((ch) => `<tr>
     <td>${esc(channelLabel(ch))}</td>
-    <td><input data-editor-listen="${ch}" type="checkbox" ${listen.has(ch) ? 'checked' : ''}></td>
+    <td><input data-editor-listen="${ch}" type="checkbox" ${listen.has(ch) || cfg.own_channel === ch ? 'checked' : ''} ${cfg.own_channel === ch ? 'disabled title="Own channel: always listened"' : ''}></td>
     <td><input data-editor-tx="${ch}" type="checkbox" ${tx.has(ch) ? 'checked' : ''}></td>
     <td><input data-editor-priority="${ch}" type="checkbox" ${priority.has(ch) ? 'checked' : ''}></td>
     <td><input data-editor-vol="${ch}" type="number" min="0" max="4" step="0.05" value="${cfg.vol?.[ch] ?? 1}"></td>
@@ -1476,6 +1536,12 @@ function bindClientEditor(cfg) {
   });
   bindButtonRows();
   bindPanControls();
+  $('own-channel').onchange = () => { updateOwnChannelListen(); renderTileOrder(); };
+  tileOrderTouched = false;
+  tileOrderBase = [...(cfg.channel_order || [])];
+  renderTileOrder();
+  editorRoot().querySelectorAll('[data-editor-listen],[data-editor-tx]').forEach((el) => el.addEventListener('change', renderTileOrder));
+  $('tile-order-reset').onclick = () => { tileOrderBase = []; tileOrderTouched = true; clientEditorDirty = true; renderTileOrder(true); };
   $('client-form').onsubmit = saveClientEditor;
   editorRoot().querySelectorAll('input,select,textarea').forEach((el) => {
     el.addEventListener('input', () => { clientEditorDirty = true; });
@@ -1485,6 +1551,60 @@ function bindClientEditor(cfg) {
     const id = Number($('user-id').value);
     if (id) { await api(`/clients/${id}`, { method: 'DELETE' }); selectedUser = null; clientEditorDirty = false; await refresh(); }
   };
+}
+// --- Tile order -------------------------------------------------------------
+let tileOrderTouched = false;
+let tileOrderBase = [];
+function tileOrderChannels() {
+  const ids = new Set();
+  editorRoot().querySelectorAll('[data-editor-listen],[data-editor-tx]').forEach((el) => {
+    if (el.checked) ids.add(Number(el.dataset.editorListen ?? el.dataset.editorTx));
+  });
+  if ($('own-channel') && $('own-channel').value !== '') ids.add(Number($('own-channel').value));
+  return sortedChannels([...ids]);
+}
+function currentTileOrder() {
+  return [...editorRoot().querySelectorAll('#tile-order [data-order-ch]')].map((el) => Number(el.dataset.orderCh));
+}
+function renderTileOrder(reset = false) {
+  const list = $('tile-order');
+  if (!list) return;
+  const shown = reset ? [] : currentTileOrder();
+  const base = shown.length ? shown : tileOrderBase;
+  const ids = tileOrderChannels();
+  const position = new Map(base.map((id, index) => [id, index]));
+  ids.sort((a, b) => (position.has(a) ? position.get(a) : 1e6) - (position.has(b) ? position.get(b) : 1e6) || a - b);
+  list.innerHTML = ids.length ? ids.map((ch) => `<li draggable="true" data-order-ch="${ch}"><span class="drag-handle" aria-hidden="true">⋮⋮</span><span class="tile-order-name">${esc(channelLabel(ch))}</span><button type="button" data-order-up title="Move up">↑</button><button type="button" data-order-down title="Move down">↓</button></li>`).join('') : '<li class="muted">Tick Listen or Regular TX above to get tiles.</li>';
+  const touched = () => { tileOrderTouched = true; clientEditorDirty = true; };
+  list.querySelectorAll('[data-order-up]').forEach((button) => button.onclick = () => {
+    const li = button.closest('li');
+    if (li.previousElementSibling) { li.parentNode.insertBefore(li, li.previousElementSibling); touched(); }
+  });
+  list.querySelectorAll('[data-order-down]').forEach((button) => button.onclick = () => {
+    const li = button.closest('li');
+    if (li.nextElementSibling) { li.parentNode.insertBefore(li.nextElementSibling, li); touched(); }
+  });
+  let dragged = null;
+  list.querySelectorAll('li[data-order-ch]').forEach((li) => {
+    li.ondragstart = (e) => { dragged = li; li.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; };
+    li.ondragend = () => { li.classList.remove('dragging'); dragged = null; };
+    li.ondragover = (e) => {
+      e.preventDefault();
+      if (!dragged || dragged === li) return;
+      const rect = li.getBoundingClientRect();
+      const after = e.clientY > rect.top + rect.height / 2;
+      li.parentNode.insertBefore(dragged, after ? li.nextSibling : li);
+      touched();
+    };
+  });
+}
+function updateOwnChannelListen() {
+  const own = $('own-channel').value;
+  editorRoot().querySelectorAll('[data-editor-listen]').forEach((el) => {
+    const isOwn = el.dataset.editorListen === own;
+    if (el.disabled && !isOwn) { el.disabled = false; el.removeAttribute('title'); }
+    if (isOwn) { el.checked = true; el.disabled = true; el.title = 'Own channel: always listened'; }
+  });
 }
 function updateOpusProfileVisibility() { $('opus-profile-field').classList.toggle('hide', $('codec').value !== 'opus'); }
 function updateStereoPanVisibility() { if ($('stereo-pan-wrap') && $('stereo-enabled')) $('stereo-pan-wrap').classList.toggle('hide', !$('stereo-enabled').checked); }
@@ -1690,6 +1810,8 @@ async function saveClientEditor(e) {
     client_uid: $('client-uid').value.trim() || null,
     role: $('client-role').value,
     name: $('client-name').value.trim(),
+    own_channel: $('own-channel').value === '' ? null : Number($('own-channel').value),
+    channel_order: tileOrderTouched ? currentTileOrder() : (existing.channel_order || []),
     listen: checkedNumbers('[data-editor-listen]', 'editorListen'),
     tx: checkedNumbers('[data-editor-tx]', 'editorTx'),
     vol: numberMap('[data-editor-vol]', 'editorVol', false),

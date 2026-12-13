@@ -81,7 +81,11 @@ function baseClientState(overrides = {}) {
     client_uid: 'docs-client',
     name: 'Director',
     listen: [1, 2, 4],
-    tx: [4],
+    tx: [2, 4],
+    own_channel: 4,
+    channel_order: [4, 2, 1],
+    keyed_channels: [],
+    latched_channels: [],
     vol: { 1: 0.7, 2: 1.0, 4: 1.0 },
     talker_vol: { 20: 0.8 },
     codec: 'pcm48',
@@ -113,7 +117,8 @@ function baseClientState(overrides = {}) {
         name: 'Director IFB',
         members: [
           { user_id: 10, name: 'Director', present: true, transmitting: false },
-          { user_id: 11, name: 'Producer', present: true, transmitting: false }
+          { user_id: 11, name: 'Producer', present: true, transmitting: false },
+          { user_id: 20, name: 'Referee A', present: true, transmitting: true, keyed: true, own_channel: 2 }
         ]
       }
     ],
@@ -229,8 +234,9 @@ const controlStates = {
   desktop: baseClientState({
     user_id: 11,
     name: 'Producer',
-    regular_talk_active: true,
-    active_buttons: ['2'],
+    regular_talk_active: false,
+    latched_channels: [4],
+    active_buttons: [],
     active_direct_calls: [],
     active_alerts: [],
     last_direct_caller: null

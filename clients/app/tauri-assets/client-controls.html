@@ -57,14 +57,29 @@
         <div id="cue-list" class="cue-list"></div>
       </section>
 
-      <section class="channels-panel">
-        <div class="section-title">
-          <h2>Channels</h2>
-          <div class="channel-view-controls">
-            <span id="route-summary" class="muted"></span>
-            <button id="channel-view-toggle" class="compact-toggle" type="button" aria-pressed="false">Assigned</button>
+      <section id="route-panel" class="route-panel" aria-label="Talk and listen selection">
+        <div class="route-group talk-group">
+          <div class="section-title">
+            <h2>Talk to</h2>
+            <span id="talk-target-summary" class="muted"></span>
           </div>
+          <div id="talk-tiles" class="route-tiles"></div>
         </div>
+        <div class="route-group listen-group">
+          <div class="section-title">
+            <h2>Listen</h2>
+            <div class="channel-view-controls">
+              <span id="route-summary" class="muted" hidden></span>
+              <button id="channel-view-toggle" class="compact-toggle" type="button" aria-pressed="false">Assigned</button>
+            </div>
+          </div>
+          <div id="listen-tiles" class="route-tiles"></div>
+        </div>
+      </section>
+
+      <!-- Former channel list; the tiles above replace it. Kept hidden so the
+           long-press channel settings and roster code stay available. -->
+      <section class="channels-panel" hidden>
         <div id="channel-list" class="channel-list"></div>
       </section>
 
@@ -72,10 +87,6 @@
 
       <div class="bottom-dock">
         <div id="bottom-special" class="bottom-special" hidden>
-          <div class="section-title dock-title">
-            <h2>Server Buttons</h2>
-            <span id="button-summary" class="muted"></span>
-          </div>
           <div id="buttons" class="special-buttons"></div>
         </div>
         <div class="bottom-controls">

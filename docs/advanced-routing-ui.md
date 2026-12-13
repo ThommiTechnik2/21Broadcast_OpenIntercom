@@ -45,11 +45,14 @@ zurück, auch wenn `talker_vol` seine eigene Benutzer-ID enthält.
 Die Admin-Oberfläche teilt die erweiterten Bedienelemente jetzt in klarere
 Bereiche auf:
 
-- Dashboard: online/offline, Pegel, Warnungen, Zustand der Warteschlangen,
-  Limiter, Tasten.
-- Client-Editor (Modal): Soll-Konfiguration eines Clients mit strukturierten
-  Bedienelementen für Codec, Sprechmodus, Priorität, Routing, Tasten, IFB und
-  Sprecher-Verstärkungen.
+- Dashboard: Live Talk Matrix (wer spricht wohin, wer hört zu), online/offline,
+  Pegel, Warnungen, Zustand der Warteschlangen, Limiter, Tasten.
+- Client-Editor: Soll-Konfiguration eines Clients mit strukturierten
+  Bedienelementen für Codec, Sprechmodus, Priorität, Routing, eigenen Kanal,
+  Kachel-Reihenfolge, Tasten, IFB und Sprecher-Verstärkungen.
+- Live Talk Matrix (Dashboard und Routing-Seite): Sprechstellen als Zeilen,
+  Kanäle als Spalten; zeigt Hören/Sprechen-Rechte, aktives Sprechen,
+  Direktrufe und Kanäle ohne Zuhörer.
 - Mix-Matrix: Clients als Zeilen, Kanäle als Spalten, für Hören, reguläres
   Sprechen/TX und Hörer-Verstärkung pro Kanal. Von dieser Karte aus öffnet
   sich auch die Kanalverwaltung.
@@ -70,11 +73,15 @@ das maßgebliche `config_update` zurückschickt.
 Die Client-Oberfläche soll sich an den Aufgaben im Einsatz orientieren:
 
 - Status und Diagnose
-- Stumm/Sprechen/Umschalten
-- dedizierte Tasten
-- Routing- und Mix-Bedienung
+- Talk-Kacheln pro Kanal (halten = sprechen, doppeltippen = rastend)
+- Listen-Kacheln pro Kanal mit Ruf-Anzeige; eigener Kanal immer gehört
+- Ruf auf dem eigenen Kanal: Talk-Kachel des Rufers leuchtet, halten =
+  antworten
+- dedizierte Tasten, Stummschaltung
 - lokale Mikrofon-/Lautsprecher-Verstärkung
 - IFB-Zustand
+
+Die Bedienung im Detail beschreibt [Bedienung](operation.md#deutsch).
 
 Aktuelle Screenshots der Client-Oberfläche werden in
 [Screenshots der Client-Oberfläche](client-ui-screenshots.md#deutsch) gepflegt.
@@ -220,9 +227,14 @@ Mix-minus still wins: a listener never receives their own mic back, even if
 
 The admin UI now separates the advanced controls into clearer areas:
 
-- Dashboard: online/offline, meters, warnings, queue health, limiter, buttons.
-- Client editor modal: desired config for one client with structured controls
-  for codec, talk mode, priority, routing, buttons, IFB, and talker gains.
+- Dashboard: live talk matrix (who talks where, who listens), online/offline,
+  meters, warnings, queue health, limiter, buttons.
+- Client editor: desired config for one client with structured controls for
+  codec, talk mode, priority, routing, own channel, tile order, buttons, IFB,
+  and talker gains.
+- Live talk matrix (dashboard and routing page): station rows by channel
+  columns; shows listen/talk rights, active talk, direct calls, and channels
+  nobody listens to.
 - Mix matrix: client rows by channel columns for listen, regular talk/tx, and
   per-channel listener gain. The card also opens channel management.
 - Per-talker gains: listener rows by talker columns.
@@ -240,11 +252,14 @@ after the server returns the authoritative `config_update`.
 The client UI should stay organized around field tasks:
 
 - status and diagnostics
-- mute/talk/toggle
-- dedicated buttons
-- route and mix controls
+- talk tiles per channel (hold to talk, double-tap to latch)
+- listen tiles per channel with call indication; own channel always listened
+- call on the own channel: the caller's talk tile lights up, hold to reply
+- dedicated buttons, mute
 - local mic/speaker gain
 - IFB state
+
+See [Operation](operation.md#english) for the full operating guide.
 
 Current client UI screenshots are maintained in
 [Client UI Screenshots](client-ui-screenshots.md#english).

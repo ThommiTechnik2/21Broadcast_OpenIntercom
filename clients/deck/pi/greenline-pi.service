@@ -1,0 +1,14 @@
+[Unit]
+Description=GreenLine Pi intercom client
+Wants=network-online.target
+After=network-online.target sound.target
+
+[Service]
+User=pi
+EnvironmentFile=/etc/greenline/greenline.env
+ExecStart=/opt/greenline/pi --server-host ${GREENLINE_SERVER} --input-device ${GREENLINE_INPUT} --output-device ${GREENLINE_OUTPUT}
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

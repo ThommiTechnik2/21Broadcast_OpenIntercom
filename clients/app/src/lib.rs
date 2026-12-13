@@ -933,6 +933,7 @@ mod mobile {
                 client_ack_alert,
                 client_button_down,
                 client_button_toggle,
+                client_channel_talk,
                 client_button_up,
                 client_call_down,
                 client_call_toggle,
@@ -1372,6 +1373,17 @@ mod mobile {
     ) -> std::result::Result<client_core::OkResponse, String> {
         mobile_runtime_api(&state)?
             .queue_button(id, true)
+            .map_err(|err| err.to_string())
+    }
+
+    #[tauri::command]
+    async fn client_channel_talk(
+        state: tauri::State<'_, MobileAppState>,
+        channel: u16,
+        action: common::ChannelTalkAction,
+    ) -> std::result::Result<client_core::OkResponse, String> {
+        mobile_runtime_api(&state)?
+            .queue_channel_talk(channel, action)
             .map_err(|err| err.to_string())
     }
 
@@ -2931,7 +2943,7 @@ mod tests {
         assert!(!controls_js.contains(">regular tx<"));
         assert!(!controls_js.contains(">talking<"));
         assert!(!controls_js.contains("clientApi?.name || 'client'} controls"));
-        assert!(controls_js.contains("'Hold Talk'"));
+        assert!(controls_js.contains("Hold a talk tile"));
         assert!(!controls_js.contains("fetch("));
         assert!(!controls_api.contains("fetch("));
         assert!(controls_css.contains(".phone-shell"));

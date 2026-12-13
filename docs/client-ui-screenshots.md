@@ -26,8 +26,9 @@ erweiterten Endpunkte nicht aktiviert sind.
 ### Tauri-Bedienkonsole
 
 Paketierte Tauri-Clients nutzen die gemeinsame Bedienkonsole über Tauri-IPC.
-Die Hauptansicht hält aktive Alerts, Direktruf-Antwort, Server-Tasten,
-Stummschaltung und Sprechtasten im Bedienweg.
+Die Hauptansicht zeigt aktive Alerts, IFB/Rufe, die Talk- und Listen-Kacheln,
+Server-Tasten und Stummschaltung. Bedienung siehe
+[Bedienung](operation.md#deutsch).
 
 ![Tauri-Bedienkonsole](assets/client-ui/tauri-operator-console.png)
 
@@ -45,6 +46,11 @@ erweiterten Bereichen.
 Die lokale HTTP-Oberfläche des Desktop-Clients liefert dieselbe Bedienkonsole
 über die lokale API aus. Der Transportweg unterscheidet sich von der
 paketierten Tauri-App, das Bedienlayout bleibt aber gleich.
+
+Im Beispiel: „Director IFB“ ist rastend offen (rot, „latched“) und zugleich
+der eigene Kanal (weißer Innenrahmen bei Listen). Referee A ruft auf diesem
+Kanal, deshalb leuchtet seine Talk-Kachel „Production PL“ gelb. Auf „Program“
+spricht gerade die Program-Bridge.
 
 ![Desktop-Bedienkonsole](assets/client-ui/desktop-operator-console.png)
 
@@ -88,8 +94,8 @@ ports hidden unless advanced endpoints are enabled.
 ### Tauri Operator Console
 
 Packaged Tauri clients use the shared operator console through Tauri IPC. The
-main surface keeps active alerts, direct-call reply, server buttons, mute, and
-talk controls in the operator path.
+main surface shows active alerts, IFB/calls, the talk and listen tiles, server
+buttons, and mute. See [Operation](operation.md#english).
 
 ![Tauri operator console](assets/client-ui/tauri-operator-console.png)
 
@@ -107,6 +113,11 @@ sections.
 The desktop local HTTP UI serves the same operator console over the local API.
 The transport is different from packaged Tauri, but the operator layout remains
 the same.
+
+In the example, "Director IFB" is latched open (red, "latched") and is also the
+own channel (white inner frame under Listen). Referee A calls on it, so their
+talk tile "Production PL" lights yellow. The program bridge is speaking on
+"Program".
 
 ![Desktop operator console](assets/client-ui/desktop-operator-console.png)
 

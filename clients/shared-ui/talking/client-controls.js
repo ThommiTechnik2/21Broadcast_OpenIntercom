@@ -284,7 +284,7 @@ function rebuildDerivedState() {
         memberNameById.set(userId, name);
       }
       if (member.present) presentCount += 1;
-      if (member.transmitting) activeMembers.push(`${userId}:${name}`);
+      if (member.transmitting || member.keyed) activeMembers.push(`${userId}:${name}:${member.keyed ? 1 : 0}:${member.transmitting ? 1 : 0}`);
       if (expanded.has(channelId)) {
         expandedMembers.push(`${userId}:${name}:${member.present ? 1 : 0}:${member.transmitting ? 1 : 0}`);
       }
@@ -423,19 +423,59 @@ function transmitActions(button) {
   return (button.actions || []).filter(action => action.type === 'transmit');
 }
 
+// Mirrors the server: while an exclusive button is active, only exclusive
+// buttons transmit; the regular route and other buttons are suppressed.
+function transmittingButtons() {
+  const active = new Set(state?.active_buttons || []);
+  const buttons = (state?.buttons || []).filter(button => active.has(button.id));
+  const exclusive = buttons.filter(button => button.exclusive);
+  return exclusive.length ? exclusive : buttons;
+}
+
+function exclusiveButtonActive() {
+  return transmittingButtons().some(button => button.exclusive);
+}
+
 function activeTalkChannels() {
   const channels = new Set();
-  if (regularTalkActive()) {
+  if (regularTalkActive() && !exclusiveButtonActive()) {
     for (const ch of state.tx || []) channels.add(ch);
   }
-  const active = new Set(state?.active_buttons || []);
-  for (const button of state?.buttons || []) {
-    if (!active.has(button.id)) continue;
+  if (state?.talk_mode !== 'muted' && !exclusiveButtonActive()) {
+    const keys = [...(state?.keyed_channels || []), ...(state?.latched_channels || []), ...heldChannels];
+    for (const ch of keys) {
+      if ((state.tx || []).includes(ch)) channels.add(ch);
+    }
+  }
+  for (const button of transmittingButtons()) {
     for (const action of transmitActions(button)) {
       for (const ch of action.channels || []) channels.add(ch);
     }
   }
   return channels;
+}
+
+function activeTalkUsers() {
+  const users = new Set();
+  for (const button of transmittingButtons()) {
+    for (const action of transmitActions(button)) {
+      for (const user of action.users || []) users.add(user);
+    }
+  }
+  for (const user of replyTargets) users.add(user);
+  return [...users].sort((a, b) => a - b);
+}
+
+function channelNames(ids) {
+  return sortedChannels(ids).map(channelName);
+}
+
+function talkTargetText(channels, users = []) {
+  const names = [
+    ...channelNames(channels),
+    ...users.map(user => `${displayNameForUser(user)} (direct)`)
+  ];
+  return names.join(', ');
 }
 
 function allRouteChannels() {
@@ -500,7 +540,10 @@ function directCallSummary() {
 function buttonActionSummary(button) {
   return (button.actions || [])
     .map(action => {
-      if (action.type === 'transmit') return `TX ch ${csv(action.channels)} users ${csv(action.users)}`;
+      if (action.type === 'transmit') {
+        const target = talkTargetText(action.channels || [], action.users || []);
+        return `${button.exclusive ? 'only ' : ''}→ ${target || 'nobody'}`;
+      }
       if (action.type === 'alert') return `alert ${(action.targets || []).length}`;
       return action.type;
     })
@@ -710,6 +753,7 @@ function render() {
   renderStatus();
   renderIfChanged('alerts', alertsRenderKey(), renderAlerts);
   renderIfChanged('cue', cueRenderKey(), renderCuePanel);
+  renderIfChanged('routes', routeRenderKey(), renderRoutePanel);
   renderIfChanged('channels', channelRenderKey(), renderChannels);
   if (!dirty && settingsModalVisible()) fillForms();
   renderIfChanged('codecs', codecsRenderKey(), renderCodecs);
@@ -737,9 +781,11 @@ function renderStatus() {
     'connection-label',
     state.talk_mode === 'muted'
       ? 'Talk controls muted'
-      : activeChannels.length
-        ? `Talking on ${csv(activeChannels)}`
-        : 'Hold Talk'
+      : activeChannels.length || activeTalkUsers().length
+        ? `Talking to ${talkTargetText(activeChannels, activeTalkUsers())}`
+        : state.talk_mode === 'open'
+          ? 'Open mic on all talk channels'
+          : 'Hold a talk tile · double-tap to latch'
   );
   setText('user', state.user_id);
   setText('name-label', state.name || '-');
@@ -836,6 +882,311 @@ function renderChannels() {
   }
 }
 
+// Channels stay on the tile grid once seen, so deselecting a channel does not
+// make its tile vanish from the "assigned" view.
+const rememberedRouteChannels = new Set();
+
+function routeTileChannels() {
+  for (const id of displayedChannels()) rememberedRouteChannels.add(id);
+  const own = ownChannel();
+  if (own !== null) rememberedRouteChannels.add(own);
+  const ids = orderedChannels([...rememberedRouteChannels]);
+  // Without an admin tile order, the station's own channel leads.
+  if (own === null || (state?.channel_order || []).length) return ids;
+  return [own, ...ids.filter(id => id !== own)];
+}
+
+// --- Reply (auto-reverse) ------------------------------------------------------
+// Someone calls on my own channel: holding that tile talks straight back to
+// them as a direct call, even without a talk key for their channel. The
+// callers are captured on press, so letting go of their key mid-answer does
+// not cut the reply.
+const replyTargets = new Set();
+
+// Callers on my own channel, split into those whose own channel I have a
+// talk tile for (lit there) and the rest (lit on my own tile).
+function callRouting() {
+  const own = ownChannel();
+  const byTile = new Map();
+  const unmapped = [];
+  if (own === null) return { byTile, unmapped };
+  const tx = new Set((state?.tx || []).map(Number));
+  for (const member of incomingTalkers(own)) {
+    const theirs = member.own_channel === null || member.own_channel === undefined ? null : Number(member.own_channel);
+    if (theirs !== null && theirs !== own && tx.has(theirs)) {
+      if (!byTile.has(theirs)) byTile.set(theirs, []);
+      byTile.get(theirs).push(member);
+    } else {
+      unmapped.push(member);
+    }
+  }
+  return { byTile, unmapped };
+}
+
+function ownChannelTile(id, incoming, subline) {
+  const tile = document.createElement('button');
+  tile.type = 'button';
+  tile.className = 'route-tile listen-tile';
+  tile.innerHTML = `<span class="route-tile-name">${escapeHtml(channelName(id))}</span><span class="route-tile-sub">${escapeHtml(subline)}</span>`;
+  tile.classList.toggle('live', replyTargets.size > 0);
+  let targets = [];
+  bindPressHold(tile, () => {
+    if (state?.talk_mode === 'muted') return;
+    targets = callRouting().unmapped.map(member => Number(member.user_id));
+    if (!targets.length) return;
+    for (const user of targets) {
+      replyTargets.add(user);
+      queueClientAction(`/calls/${user}/down`);
+    }
+    tile.classList.add('live');
+    renderStatus();
+  }, () => {
+    for (const user of targets) {
+      replyTargets.delete(user);
+      queueClientAction(`/calls/${user}/up`);
+    }
+    targets = [];
+    tile.classList.remove('live');
+    render();
+  });
+  return tile;
+}
+
+// Strictly ordered POSTs, shared with the channel talk keys, so an "up" can
+// never overtake its "down".
+function queueClientAction(path) {
+  actionInFlight += 1;
+  channelActionChain = channelActionChain
+    .then(() => api(path, { method: 'POST' }))
+    .catch(err => message(String(err), 'error'))
+    .finally(() => {
+      actionInFlight = Math.max(0, actionInFlight - 1);
+      refreshSoon();
+    });
+}
+
+// Tile order set per client in the admin; channels not listed follow by ID.
+function orderedChannels(ids) {
+  const order = (state?.channel_order || []).map(Number);
+  const position = new Map(order.map((id, index) => [id, index]));
+  return sortedChannels(ids).sort((a, b) =>
+    (position.has(a) ? position.get(a) : 1e6) - (position.has(b) ? position.get(b) : 1e6));
+}
+
+// The station's own channel ("panel address"): always listened, set in admin.
+function ownChannel() {
+  const value = state?.own_channel;
+  return value === null || value === undefined ? null : Number(value);
+}
+
+function routeRenderKey() {
+  return [
+    channelRenderKey(),
+    listKey([...activeTalkChannels()].sort((a, b) => a - b)),
+    listKey(state.latched_channels),
+    String(ownChannel()),
+    listKey([...replyTargets]),
+    listKey(state.channel_order),
+    state.talk_mode || '',
+    lockoutKey(state.lockout)
+  ].join('#');
+}
+
+// Others who keyed this channel (talk pressed, latched or a transmit button),
+// whether or not they are speaking right now. `transmitting` = voice active.
+function incomingTalkers(id) {
+  const self = Number(state?.user_id);
+  return (rosterForChannel(id)?.members || [])
+    .filter(member => (member.keyed || member.transmitting) && Number(member.user_id) !== self);
+}
+
+function renderRoutePanel() {
+  const talkBox = $('talk-tiles');
+  const listenBox = $('listen-tiles');
+  if (!talkBox || !listenBox) return;
+  talkBox.innerHTML = '';
+  listenBox.innerHTML = '';
+  const ids = routeTileChannels();
+  const talking = activeTalkChannels();
+  const canEdit = allowed('allow_channels');
+  // Talk tiles are talk keys, one per channel this client may talk to.
+  const talkIds = orderedChannels(state.tx || []);
+  const muted = state.talk_mode === 'muted';
+  if (!talkIds.length) {
+    talkBox.innerHTML = '<span class="muted">No talk channels assigned.</span>';
+  }
+  const calls = callRouting();
+  for (const id of talkIds) {
+    const latched = latchedChannel(id);
+    const tile = talkKeyTile(id, !muted && locks().allow_local_api !== false);
+    const callers = calls.byTile.get(id) || [];
+    if (callers.length) {
+      // Riedel-style: the caller's key lights up; holding it answers.
+      tile.classList.add('calling');
+      tile.classList.toggle('speaking', callers.some(member => member.transmitting));
+      tile.insertAdjacentHTML('beforeend', `<span class="route-tile-sub">▶ ${escapeHtml(callers.map(talkerName).join(', '))}</span>`);
+    }
+    tile.classList.toggle('live', talking.has(id));
+    tile.classList.toggle('latched', latched);
+    tile.setAttribute('aria-pressed', latched ? 'true' : 'false');
+    tile.title = muted
+      ? 'Muted'
+      : latched ? 'Latched open - tap to close' : 'Hold to talk, double-tap to latch';
+    talkBox.appendChild(tile);
+  }
+  for (const id of ids) {
+    const own = id === ownChannel();
+    const selected = own || (state.listen || []).includes(id);
+    // Show incoming talk on every channel, listened to or not: a call on a
+    // channel you are not monitoring is exactly the one you must not miss.
+    // Calls on the own channel show on the caller's talk tile when there is
+    // one; only the rest stay on the own tile.
+    const incoming = own ? calls.unmapped : incomingTalkers(id);
+    const present = (rosterForChannel(id)?.members || []).filter(member => member.present).length;
+    const subline = incoming.length
+      ? `▶ ${incoming.map(talkerName).join(', ')}${own ? ' · hold to reply' : ''}`
+      : own ? 'own channel' : `${present} present`;
+    const tile = own
+      ? ownChannelTile(id, incoming, subline)
+      : routeTile(id, 'listen', canEdit, subline);
+    tile.classList.toggle('selected', selected);
+    tile.classList.toggle('own', own);
+    tile.classList.toggle('incoming', incoming.length > 0);
+    tile.classList.toggle('speaking', incoming.some(member => member.transmitting));
+    tile.setAttribute('aria-pressed', selected ? 'true' : 'false');
+    tile.title = own
+      ? (incoming.length ? 'Hold to reply to the caller' : 'Own channel - always listened')
+      : incoming.length && !selected
+        ? 'Someone is talking here - tap to listen'
+        : selected ? 'Tap to stop listening' : 'Tap to listen';
+    listenBox.appendChild(tile);
+  }
+  const summary = $('talk-target-summary');
+  if (summary) {
+    summary.textContent = talking.size ? 'LIVE' : '';
+    summary.className = talking.size ? 'tag live-tag' : 'muted';
+  }
+}
+
+function talkerName(member) {
+  return displayNameForUser(member.user_id, member.name);
+}
+
+// --- Per-channel talk keys -------------------------------------------------
+// Hold = talk on this channel only, double-tap = latch, tap while latched =
+// unlatch. Actions are sent strictly in order so a fast "up" can never
+// overtake its "down" and leave a channel stuck open.
+const heldChannels = new Set();
+const lastChannelTap = new Map();
+let channelActionChain = Promise.resolve();
+
+function latchedChannel(id) {
+  return (state?.latched_channels || []).includes(id);
+}
+
+function sendChannelAction(id, action) {
+  queueClientAction(`/channels/${id}/${action}`);
+}
+
+function setLatchedLocally(id, latched) {
+  const list = new Set(state.latched_channels || []);
+  latched ? list.add(id) : list.delete(id);
+  state.latched_channels = [...list].sort((a, b) => a - b);
+}
+
+function talkKeyTile(id, enabled) {
+  const tile = document.createElement('button');
+  tile.type = 'button';
+  tile.className = 'route-tile tx-tile';
+  tile.disabled = !enabled;
+  tile.innerHTML = `<span class="route-tile-name">${escapeHtml(channelName(id))}</span>${latchedChannel(id) ? '<span class="route-tile-sub">latched</span>' : ''}`;
+  let pressStartedAt = 0;
+  let unlatching = false;
+  bindPressHold(tile, () => {
+    if (latchedChannel(id)) {
+      unlatching = true;
+      lastChannelTap.delete(id);
+      setLatchedLocally(id, false);
+      sendChannelAction(id, 'toggle');
+      render();
+      return;
+    }
+    unlatching = false;
+    pressStartedAt = monotonicNow();
+    heldChannels.add(id);
+    tile.classList.add('live');
+    sendChannelAction(id, 'down');
+    renderTalkControls();
+    renderStatus();
+  }, () => {
+    if (unlatching) {
+      unlatching = false;
+      return;
+    }
+    heldChannels.delete(id);
+    // Optimistic: the key is up now, even if the last poll still says keyed.
+    if (state?.keyed_channels) state.keyed_channels = state.keyed_channels.filter(ch => ch !== id);
+    sendChannelAction(id, 'up');
+    const now = monotonicNow();
+    if (now - pressStartedAt > TALK_SHORT_TAP_MS) {
+      lastChannelTap.delete(id);
+    } else if (now - (lastChannelTap.get(id) || 0) < TALK_DOUBLE_TAP_MS) {
+      lastChannelTap.delete(id);
+      setLatchedLocally(id, true);
+      sendChannelAction(id, 'toggle');
+    } else {
+      lastChannelTap.set(id, now);
+    }
+    // The red was set by hand on press; a short press may never have been
+    // seen by a poll, so render() would keep this tile as is. Clear it here.
+    tile.classList.toggle('live', activeTalkChannels().has(id));
+    render();
+  });
+  return tile;
+}
+
+function routeTile(id, kind, enabled, subline = '') {
+  const tile = document.createElement('button');
+  tile.type = 'button';
+  tile.className = `route-tile ${kind}-tile`;
+  tile.disabled = !enabled;
+  tile.innerHTML = `<span class="route-tile-name">${escapeHtml(channelName(id))}</span>${subline ? `<span class="route-tile-sub">${escapeHtml(subline)}</span>` : ''}`;
+  tile.onclick = () => {
+    if (suppressNextChannelClick) {
+      suppressNextChannelClick = false;
+      return;
+    }
+    toggleRoute(kind, id);
+  };
+  bindChannelSettingsGesture(tile, id);
+  return tile;
+}
+
+function toggleRoute(kind, id) {
+  if (!state || !allowed('allow_channels')) return;
+  if (kind === 'listen' && id === ownChannel()) return;
+  cloneDraftFromState();
+  const list = draft[kind];
+  list.includes(id) ? removeNumberFrom(list, id) : addChannelTo(list, id);
+  state[kind] = [...list];
+  render();
+  saveRouteSelection();
+}
+
+async function saveRouteSelection() {
+  actionInFlight += 1;
+  try {
+    await api('/config', { method: 'PUT', body: JSON.stringify(configBody()) });
+    dirty = false;
+    message('');
+  } catch (err) {
+    message(String(err), 'error');
+  } finally {
+    actionInFlight = Math.max(0, actionInFlight - 1);
+    refreshSoon();
+  }
+}
+
 function bindChannelSettingsGesture(row, id) {
   let timer = null;
   const clear = () => {
@@ -863,6 +1214,7 @@ function bindChannelSettingsGesture(row, id) {
 
 function openChannelSettings(id) {
   selectedChannelId = Number(id);
+  if (!dirty) cloneDraftFromState();
   ensureDraft();
   renderChannelSettings();
   openModal('channel-settings-modal');
@@ -1166,21 +1518,25 @@ function renderIfbEditor() {
 
 function configBody() {
   const d = ensureDraft();
+  // The runtime form only holds current values while its dialog is open
+  // (it is never shown in the mobile shell). Otherwise use the live state,
+  // so quick route changes cannot reset talk mode, codec, priority or IFB.
+  const useForm = settingsModalVisible();
   return {
     listen: sortedChannels(d.listen),
     tx: sortedChannels(d.tx),
     vol: d.vol,
     talker_vol: d.talker_vol,
-    codec: $('codec-input')?.value || state.codec,
-    opus_profile: $('opus-profile-input')?.value || normalizeOpusProfile(state.opus_profile),
-    talk_mode: $('talk-mode-input')?.value || state.talk_mode,
-    priority: !!$('priority-input')?.checked,
+    codec: (useForm && $('codec-input')?.value) || state.codec,
+    opus_profile: (useForm && $('opus-profile-input')?.value) || normalizeOpusProfile(state.opus_profile),
+    talk_mode: (useForm && $('talk-mode-input')?.value) || state.talk_mode,
+    priority: useForm ? !!$('priority-input')?.checked : !!state.priority,
     priority_channels: state.priority_channels || [],
     ifb: {
-      enabled: !!$('ifb-enabled')?.checked,
+      enabled: useForm ? !!$('ifb-enabled')?.checked : !!d.ifb.enabled,
       program: sortedChannels(d.ifb.program),
       interrupt: sortedChannels(d.ifb.interrupt),
-      duck_gain: Number($('ifb-duck-gain')?.value ?? d.ifb.duck_gain)
+      duck_gain: useForm ? Number($('ifb-duck-gain')?.value ?? d.ifb.duck_gain) : d.ifb.duck_gain
     }
   };
 }
@@ -1304,9 +1660,23 @@ function renderTalkControls() {
     $('mute').classList.toggle('active', muted);
   }
   if ($('talk')) {
-    $('talk').hidden = muted;
-    $('talk').textContent = state.talk_mode === 'open' ? 'Open Mic' : 'Talk';
-    $('talk').classList.toggle('active', regularTalkDown || regularTalkActive());
+    const talk = $('talk');
+    const open = state.talk_mode === 'open';
+    const live = regularTalkDown || regularTalkActive();
+    const suppressed = live && exclusiveButtonActive();
+    const target = talkTargetText(state.tx || []);
+    const label = suppressed ? 'Open mic (held off)' : 'Open mic · LIVE';
+    const markup = `<span class="talk-label">${escapeHtml(label)}</span><span class="talk-target">${target ? `→ ${escapeHtml(target)} · tap to close` : 'tap to close'}</span>`;
+    if (talk.dataset.markup !== markup) {
+      talk.innerHTML = markup;
+      talk.dataset.markup = markup;
+    }
+    // Talking happens on the channel tiles. The big button only appears while
+    // the legacy talk mode "open" keeps every talk channel live, to close it.
+    talk.hidden = muted || !open;
+    talk.title = 'Tap to close the open mic';
+    talk.classList.toggle('active', live && !suppressed);
+    talk.classList.toggle('latched', open);
   }
   setControl('mute', allowed('allow_talk_mode'), 'Talk mode locked by admin');
   setControl('talk', locks().allow_local_api !== false, 'Local controls locked by admin');
@@ -1474,18 +1844,47 @@ function bindEvents() {
   }
 }
 
+// Talk button: hold = push-to-talk, double-tap = latch (talk mode "open"),
+// tap while latched = unlatch (back to push-to-talk).
+const TALK_SHORT_TAP_MS = 250;
+const TALK_DOUBLE_TAP_MS = 400;
+let talkPressStartedAt = 0;
+let lastShortTalkTapAt = 0;
+
+function setTalkMode(mode) {
+  if (!state || !allowed('allow_talk_mode')) return;
+  state.talk_mode = mode;
+  render();
+  sendAction('/talk-mode', { method: 'POST', body: JSON.stringify({ mode }) });
+}
+
 function regularTalkPress() {
+  if (state?.talk_mode === 'open') {
+    lastShortTalkTapAt = 0;
+    setTalkMode('ptt');
+    return;
+  }
   if (regularTalkDown || state?.talk_mode !== 'ptt') return;
   regularTalkDown = true;
-  $('talk')?.classList.add('active');
+  talkPressStartedAt = monotonicNow();
+  renderTalkControls();
   sendAction('/talk/down', { method: 'POST' }, false);
 }
 
 function regularTalkRelease() {
   if (!regularTalkDown) return;
   regularTalkDown = false;
-  $('talk')?.classList.remove('active');
+  renderTalkControls();
   sendAction('/talk/up', { method: 'POST' });
+  const now = monotonicNow();
+  if (now - talkPressStartedAt > TALK_SHORT_TAP_MS) {
+    lastShortTalkTapAt = 0;
+  } else if (now - lastShortTalkTapAt < TALK_DOUBLE_TAP_MS) {
+    lastShortTalkTapAt = 0;
+    setTalkMode('open');
+  } else {
+    lastShortTalkTapAt = now;
+  }
 }
 
 bindEvents();

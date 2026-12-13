@@ -32,10 +32,11 @@ use client_core::{
 };
 use common::{
     codec_samples_per_frame, AlertId, AudioPacket, ButtonCapability, ButtonId,
-    CaptureChannelHealth, CaptureHealthStatus, ClientCapabilities, ClientLockoutPolicy, ClientRole,
-    Codec, ControlMessage, ControlResponse, DesktopCaptureHealthStatus, DirectCallStatus,
-    Esp32AudioConfig, IfbConfig, OpusProfile, ProcessingConfig, ProcessingMode, ProcessingProfile,
-    StereoConfig, TalkButtonMode, TalkMode, MIX_SAMPLES_PER_FRAME, MIX_SAMPLE_RATE,
+    CaptureChannelHealth, CaptureHealthStatus, ChannelTalkAction, ClientCapabilities,
+    ClientLockoutPolicy, ClientRole, Codec, ControlMessage, ControlResponse,
+    DesktopCaptureHealthStatus, DirectCallStatus, Esp32AudioConfig, IfbConfig, OpusProfile,
+    ProcessingConfig, ProcessingMode, ProcessingProfile, StereoConfig, TalkButtonMode, TalkMode,
+    MIX_SAMPLES_PER_FRAME, MIX_SAMPLE_RATE,
 };
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{SampleFormat, StreamConfig};
@@ -503,6 +504,10 @@ pub async fn run_until_shutdown_with_local_api(
         talk_mode: TalkMode::Ptt,
         last_non_muted_talk_mode: TalkMode::Ptt,
         regular_talk_active: false,
+        keyed_channels: Vec::new(),
+        latched_channels: Vec::new(),
+        own_channel: None,
+        channel_order: Vec::new(),
         priority: false,
         priority_channels: Vec::new(),
         processing: ProcessingConfig::default(),
@@ -1197,6 +1202,49 @@ impl LocalClientApi {
         })
     }
 
+    /// Per-channel talk key (non-blocking, used by the mobile shell).
+    pub fn queue_channel_talk(
+        &self,
+        channel: u16,
+        action: ChannelTalkAction,
+    ) -> Result<OkResponse, ApiError> {
+        let user_id = {
+            let mut snapshot = self.config.lock().unwrap();
+            ensure_local_api_allowed(&snapshot)?;
+            apply_channel_talk_locally(&mut snapshot, channel, action)?;
+            snapshot.user_id
+        };
+        self.try_queue_control_message(ControlMessage::ChannelTalk {
+            user_id,
+            channel,
+            action,
+        })
+    }
+
+    /// Per-channel talk key, waiting for the server's answer.
+    pub async fn channel_talk(
+        &self,
+        channel: u16,
+        action: ChannelTalkAction,
+    ) -> Result<OkResponse, ApiError> {
+        let user_id = {
+            let mut snapshot = self.config.lock().unwrap();
+            ensure_local_api_allowed(&snapshot)?;
+            apply_channel_talk_locally(&mut snapshot, channel, action)?;
+            snapshot.user_id
+        };
+        forward_control_message(
+            &self.control_tx,
+            ControlMessage::ChannelTalk {
+                user_id,
+                channel,
+                action,
+            },
+        )
+        .await?;
+        Ok(OkResponse { ok: true })
+    }
+
     pub fn queue_direct_call(
         &self,
         target_user_id: u16,
@@ -1592,6 +1640,9 @@ fn local_ui_router(state: ApiState, auth: LocalHttpAuth) -> Router {
         .route("/buttons/:id/down", post(button_down_handler))
         .route("/buttons/:id/up", post(button_up_handler))
         .route("/buttons/:id/toggle", post(button_toggle_handler))
+        .route("/channels/:id/down", post(channel_down_handler))
+        .route("/channels/:id/up", post(channel_up_handler))
+        .route("/channels/:id/toggle", post(channel_toggle_handler))
         .route("/calls/:id/down", post(call_down_handler))
         .route("/calls/:id/up", post(call_up_handler))
         .route("/calls/:id/toggle", post(call_toggle_handler))
@@ -1768,6 +1819,67 @@ async fn send_button(
     )
     .await?;
     Ok(OkResponse { ok: true })
+}
+
+/// Mirror a talk key locally right away, so audio starts without waiting for
+/// the server's config echo. The server remains the source of truth.
+fn apply_channel_talk_locally(
+    config: &mut ClientConfig,
+    channel: u16,
+    action: ChannelTalkAction,
+) -> Result<(), ApiError> {
+    if !config.tx.contains(&channel) {
+        return Err(ApiError::BadRequest(format!(
+            "channel {channel} is not one of your talk channels"
+        )));
+    }
+    let set = |list: &mut Vec<u16>, on: bool| {
+        list.retain(|id| *id != channel);
+        if on {
+            list.push(channel);
+            list.sort_unstable();
+        }
+    };
+    match action {
+        ChannelTalkAction::Down => set(&mut config.keyed_channels, true),
+        ChannelTalkAction::Up => set(&mut config.keyed_channels, false),
+        ChannelTalkAction::Toggle => {
+            let latched = config.latched_channels.contains(&channel);
+            set(&mut config.latched_channels, !latched);
+            set(&mut config.keyed_channels, false);
+        }
+    }
+    Ok(())
+}
+
+async fn channel_down_handler(
+    State(state): State<ApiState>,
+    Path(id): Path<u16>,
+) -> Result<Json<OkResponse>, ApiError> {
+    state
+        .channel_talk(id, ChannelTalkAction::Down)
+        .await
+        .map(Json)
+}
+
+async fn channel_up_handler(
+    State(state): State<ApiState>,
+    Path(id): Path<u16>,
+) -> Result<Json<OkResponse>, ApiError> {
+    state
+        .channel_talk(id, ChannelTalkAction::Up)
+        .await
+        .map(Json)
+}
+
+async fn channel_toggle_handler(
+    State(state): State<ApiState>,
+    Path(id): Path<u16>,
+) -> Result<Json<OkResponse>, ApiError> {
+    state
+        .channel_talk(id, ChannelTalkAction::Toggle)
+        .await
+        .map(Json)
 }
 
 async fn call_down_handler(
@@ -3766,6 +3878,10 @@ mod tests {
             talk_mode: TalkMode::Ptt,
             last_non_muted_talk_mode: TalkMode::Ptt,
             regular_talk_active: true,
+            keyed_channels: Vec::new(),
+            latched_channels: Vec::new(),
+            own_channel: None,
+            channel_order: Vec::new(),
             priority: false,
             priority_channels: Vec::new(),
             processing: ProcessingConfig::default(),
@@ -4496,7 +4612,7 @@ mod tests {
         assert!(!LOCAL_UI_JS.contains("clientApi?.name || 'client'} controls"));
         assert!(LOCAL_UI_HTML.contains("dock-status"));
         assert!(LOCAL_UI_JS.contains("Server connected"));
-        assert!(LOCAL_UI_JS.contains("'Hold Talk'"));
+        assert!(LOCAL_UI_JS.contains("Hold a talk tile"));
         assert!(LOCAL_UI_CSS.contains(".tag.connected"));
         assert!(LOCAL_UI_HTML.contains("route-editor"));
         assert!(LOCAL_UI_HTML.contains("talker-gain-editor"));
@@ -4575,6 +4691,10 @@ mod tests {
                 opus_profile: OpusProfile::default(),
                 talk_mode: TalkMode::Muted,
                 regular_talk_active: false,
+                keyed_channels: Vec::new(),
+                latched_channels: Vec::new(),
+                own_channel: None,
+                channel_order: Vec::new(),
                 priority: true,
                 priority_channels: Vec::new(),
                 processing: ProcessingConfig::default(),

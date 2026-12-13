@@ -30,6 +30,12 @@
   --talk-bg: #dcfce7;
   --listen: #075985;
   --listen-bg: #e0f2fe;
+  --talk-select: #15803d;
+  --listen-select: #0369a1;
+  --live: #dc2626;
+  --live-dark: #991b1b;
+  --call: #facc15;
+  --call-bg: #fef9c3;
 }
 
 html {
@@ -541,9 +547,220 @@ h2 {
   color: var(--talk);
 }
 
-.talk-button-main.active {
-  background: #bbf7d0;
-  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.22);
+.talk-button-main {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 2px;
+  padding-block: 6px;
+}
+
+.talk-label {
+  font-size: 20px;
+  line-height: 1.05;
+}
+
+.talk-target {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.talk-button-main.latched {
+  border-width: 3px;
+}
+
+/* Talking = red tally, like an on-air light. */
+.talk-button-main.active,
+.talk-button-main.active:hover {
+  background: var(--live);
+  border-color: var(--live-dark);
+  color: #ffffff;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.28);
+}
+
+/* Talk / listen selection tiles. */
+.channels-panel[hidden] {
+  display: none;
+}
+
+.route-panel {
+  flex: 1 1 auto;
+  display: grid;
+  align-content: start;
+  gap: var(--shell-gap);
+  min-height: 0;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: var(--panel-pad);
+}
+
+.route-group .section-title {
+  margin-bottom: 6px;
+}
+
+.route-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  column-gap: 8px;
+  row-gap: 14px;
+}
+
+.route-group + .route-group {
+  margin-top: 12px;
+}
+
+.route-tile {
+  display: grid;
+  align-content: center;
+  gap: 1px;
+  min-height: 64px;
+  padding: 6px 8px;
+  border: 2px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink);
+  text-align: center;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+}
+
+.route-tile-name {
+  font-size: 14px;
+  font-weight: 900;
+  line-height: 1.15;
+  overflow-wrap: break-word;
+}
+
+.route-tile-sub {
+  overflow: hidden;
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.85;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tx-tile.selected,
+.tx-tile.selected:hover {
+  background: var(--talk-select);
+  border-color: var(--talk-select);
+  color: #ffffff;
+}
+
+.tx-tile {
+  touch-action: none;
+}
+
+.tx-tile.latched {
+  border-width: 3px;
+}
+
+/* `display: grid` above would otherwise override the hidden attribute. */
+.talk-button-main[hidden] {
+  display: none;
+}
+
+/* Only Mute left in the dock while talking happens on the tiles. */
+.bottom-controls:has(#talk[hidden]) {
+  grid-template-columns: 1fr;
+}
+
+.tx-tile.live,
+.tx-tile.live:hover {
+  background: var(--live);
+  border-color: var(--live-dark);
+  color: #ffffff;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.28);
+}
+
+.listen-tile.selected,
+.listen-tile.selected:hover {
+  background: var(--listen-select);
+  border-color: var(--listen-select);
+  color: #ffffff;
+}
+
+/* The station's own channel: always listened, cannot be deselected. */
+.listen-tile.own {
+  cursor: default;
+  outline: 3px solid rgba(255, 255, 255, 0.75);
+  outline-offset: -7px;
+}
+
+/* A call on my own channel lights the caller's talk tile; holding it answers. */
+.tx-tile.calling:not(.live) {
+  background: var(--call-bg);
+  border-color: var(--call);
+  box-shadow: 0 0 0 4px rgba(250, 204, 21, 0.7);
+}
+
+.tx-tile.calling.speaking:not(.live) {
+  animation: incoming-blink 0.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tx-tile.calling.speaking:not(.live) {
+    animation: none;
+  }
+}
+
+/* Replying on the own channel tile: live red like a talk key. */
+.route-tile.listen-tile.own.live,
+.route-tile.listen-tile.own.live:hover {
+  background: var(--live);
+  border-color: var(--live-dark);
+  color: #ffffff;
+  animation: none;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.28);
+}
+
+/* Someone keyed this channel: steady yellow, whether listened to or not.
+   While they are actually speaking the tile blinks. */
+.listen-tile.incoming {
+  border-color: var(--call);
+  box-shadow: 0 0 0 4px rgba(250, 204, 21, 0.7);
+}
+
+.listen-tile.incoming.speaking {
+  animation: incoming-blink 0.8s ease-in-out infinite;
+}
+
+.listen-tile.incoming:not(.selected) {
+  background: var(--call-bg);
+  color: var(--ink);
+}
+
+@keyframes incoming-blink {
+  50% {
+    box-shadow: 0 0 0 4px rgba(250, 204, 21, 0.1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .listen-tile.incoming.speaking {
+    animation: none;
+  }
+}
+
+@media (min-width: 760px) {
+  .route-tiles {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  }
+}
+
+.tag.live-tag {
+  background: var(--live);
+  border-color: var(--live-dark);
+  color: #ffffff;
 }
 
 #message {

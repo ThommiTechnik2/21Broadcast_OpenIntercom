@@ -1,0 +1,4 @@
+# Elgato Stream Deck (USB vendor 0fd9): let the logged-in user and the
+# plugdev group open it without root, for the GreenLine deck bridge.
+SUBSYSTEM=="usb", ATTRS{idVendor}=="0fd9", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="0fd9", MODE="0660", GROUP="plugdev", TAG+="uaccess"
