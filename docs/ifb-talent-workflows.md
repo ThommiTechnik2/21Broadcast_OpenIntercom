@@ -223,6 +223,27 @@ mehrere Moderatoren-/Reporter-Geräte gleichzeitig.
 Direktruf mit `duck=true` nur verwenden, wenn die Regie eine einzelne Person
 unterbrechen will, ohne alle Hörer des Regie-IFB-Kanals zu erreichen.
 
+#### Exklusive Taste: Dauer-TX zu Kameras/AL, Taste zum Moderator
+
+Typischer Fall für die Regie: Kameras und Aufnahmeleitung sollen sie
+dauerhaft hören, der Moderator nur auf Tastendruck, und dann *ohne* dass die
+Kameras mithören.
+
+- Reguläres `tx` der Regie: Kanal für Kameras/AL, `talk_mode`: `open`
+- Regie-Taste `moderator`: Senden auf den Moderatoren-/Reporter-IFB-Kanal,
+  `exclusive: true`
+
+Solange eine exklusive Taste gedrückt ist, schweigen der reguläre Weg und alle
+nicht exklusiven Tasten. Mehrere gleichzeitig gedrückte exklusive Tasten
+werden zusammengezählt. Direktrufe und die Antworttaste bleiben unberührt.
+Beim Loslassen ist der Dauer-TX sofort wieder offen. In der Admin-Oberfläche
+ist das die Checkbox „Exclusive“ im Tasten-Editor.
+
+```json
+{"id":"moderator","label":"Moderator","mode":"momentary","exclusive":true,
+ "actions":[{"type":"transmit","channels":[4],"users":[],"duck":true}]}
+```
+
 #### Ansagen nur von der Produktion
 
 Den Produktionsansagen einen eigenen Interrupt-Kanal geben:
@@ -655,6 +676,27 @@ devices at once.
 
 Use direct call with `duck=true` only when the director wants to interrupt one
 person without reaching every listener on the director IFB channel.
+
+#### Exclusive Button: Open TX To Cameras/Floor, Button To Presenter
+
+Typical director setup: cameras and floor manager hear the director
+permanently, the presenter only on a button press, and then *without* the
+cameras listening in.
+
+- Director regular `tx`: cameras/floor channel, `talk_mode`: `open`
+- Director button `moderator`: transmit to the presenter/reporter IFB
+  channel, `exclusive: true`
+
+While an exclusive button is held, the regular route and all non-exclusive
+buttons stop transmitting. Several exclusive buttons held at once combine.
+Direct calls and the reply button are not affected. On release, the open TX
+route is back immediately. In the admin UI this is the "Exclusive" checkbox
+in the button editor.
+
+```json
+{"id":"moderator","label":"Moderator","mode":"momentary","exclusive":true,
+ "actions":[{"type":"transmit","channels":[4],"users":[],"duck":true}]}
+```
 
 #### Producer-Only Cueing
 

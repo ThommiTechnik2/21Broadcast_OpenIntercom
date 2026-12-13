@@ -1474,6 +1474,10 @@ pub struct TalkButtonConfig {
     pub color: Option<String>,
     #[serde(default)]
     pub mode: TalkButtonMode,
+    /// While an exclusive button is active, the regular talk route and all
+    /// non-exclusive buttons stop transmitting. Direct calls are not affected.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub exclusive: bool,
     pub actions: Vec<TalkButtonAction>,
 }
 
@@ -2652,6 +2656,7 @@ mod tests {
             label: "PA".to_string(),
             color: Some("#123abc".to_string()),
             mode: TalkButtonMode::Latching,
+            exclusive: false,
             actions: vec![
                 TalkButtonAction::Transmit {
                     channels: vec![9],

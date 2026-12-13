@@ -428,6 +428,7 @@ async fn admin_api_preconfigures_client_before_connect() {
                 label: "Director".to_string(),
                 color: None,
                 mode: common::TalkButtonMode::Momentary,
+                exclusive: false,
                 actions: vec![common::TalkButtonAction::Transmit {
                     channels: vec![8],
                     users: Vec::new(),
@@ -479,6 +480,7 @@ async fn admin_api_preconfigures_client_before_connect() {
                 label: "Director".to_string(),
                 color: None,
                 mode: common::TalkButtonMode::Momentary,
+                exclusive: false,
                 actions: vec![common::TalkButtonAction::Transmit {
                     channels: vec![8],
                     users: Vec::new(),

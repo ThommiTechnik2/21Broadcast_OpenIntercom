@@ -543,19 +543,33 @@ impl Session {
         }
     }
 
+    /// True while at least one active button is marked exclusive.
+    fn exclusive_button_active(&self) -> bool {
+        self.buttons
+            .iter()
+            .any(|button| button.exclusive && self.active_buttons.contains(&button.id))
+    }
+
+    /// Active buttons that may transmit right now. While an exclusive button is
+    /// active, only exclusive buttons transmit.
+    fn transmitting_buttons(&self) -> impl Iterator<Item = &TalkButtonConfig> {
+        let exclusive_only = self.exclusive_button_active();
+        self.buttons.iter().filter(move |button| {
+            self.active_buttons.contains(&button.id) && (!exclusive_only || button.exclusive)
+        })
+    }
+
     fn effective_tx_channels(&self) -> HashSet<ChannelId> {
         let mut tx = HashSet::new();
-        if self.talk_mode == TalkMode::Open
-            || (self.talk_mode == TalkMode::Ptt && self.regular_talk_active)
-        {
+        let regular_active = self.talk_mode == TalkMode::Open
+            || (self.talk_mode == TalkMode::Ptt && self.regular_talk_active);
+        if regular_active && !self.exclusive_button_active() {
             tx.extend(self.tx_channels.iter().copied());
         }
-        for button in &self.buttons {
-            if self.active_buttons.contains(&button.id) {
-                for action in &button.actions {
-                    if let TalkButtonAction::Transmit { channels, .. } = action {
-                        tx.extend(channels.iter().copied());
-                    }
+        for button in self.transmitting_buttons() {
+            for action in &button.actions {
+                if let TalkButtonAction::Transmit { channels, .. } = action {
+                    tx.extend(channels.iter().copied());
                 }
             }
         }
@@ -574,10 +588,7 @@ impl Session {
                 .copied()
                 .map(AudioTarget::Direct),
         );
-        for button in &self.buttons {
-            if !self.active_buttons.contains(&button.id) {
-                continue;
-            }
+        for button in self.transmitting_buttons() {
             for action in &button.actions {
                 if let TalkButtonAction::Transmit { users, .. } = action {
                     targets.extend(users.iter().copied().map(AudioTarget::Direct));
@@ -801,10 +812,7 @@ fn active_direct_call_statuses_for_user(
                 });
             }
         }
-        for button in &session.buttons {
-            if !session.active_buttons.contains(&button.id) {
-                continue;
-            }
+        for button in session.transmitting_buttons() {
             for action in &button.actions {
                 if let TalkButtonAction::Transmit { users, duck, .. } = action {
                     for &target in users {
@@ -1242,6 +1250,7 @@ fn producer_template_client() -> ClientTemplateClientConfig {
                 label: "Alert Talent".to_string(),
                 color: None,
                 mode: TalkButtonMode::Momentary,
+                exclusive: false,
                 actions: vec![TalkButtonAction::Alert {
                     targets: vec![AlertTarget::User(USER_TALENT)],
                     message: Some("Producer cue".to_string()),
@@ -1307,6 +1316,7 @@ fn referee_template_client() -> ClientTemplateClientConfig {
                 label: "Alert Director".to_string(),
                 color: None,
                 mode: TalkButtonMode::Momentary,
+                exclusive: false,
                 actions: vec![TalkButtonAction::Alert {
                     targets: vec![AlertTarget::User(USER_DIRECTOR)],
                     message: Some("Referee calling".to_string()),
@@ -1356,6 +1366,7 @@ fn transmit_button(
         label: label.to_string(),
         color: None,
         mode: TalkButtonMode::Momentary,
+        exclusive: false,
         actions: vec![TalkButtonAction::Transmit {
             channels,
             users,
@@ -9549,10 +9560,7 @@ async fn build_mixes(state: &ServerState) -> Vec<MixOutput> {
                 direct_duck_by_listener.insert(target_user_id);
             }
         }
-        for button in &session.buttons {
-            if !session.active_buttons.contains(&button.id) {
-                continue;
-            }
+        for button in session.transmitting_buttons() {
             for action in &button.actions {
                 let TalkButtonAction::Transmit { users, duck, .. } = action else {
                     continue;
@@ -12990,6 +12998,7 @@ mod tests {
                     label: "Director".to_string(),
                     color: None,
                     mode: TalkButtonMode::Momentary,
+                    exclusive: false,
                     actions: vec![TalkButtonAction::Transmit {
                         channels: vec![2, 3],
                         users: Vec::new(),
@@ -13001,6 +13010,7 @@ mod tests {
                     label: "PA".to_string(),
                     color: None,
                     mode: TalkButtonMode::Latching,
+                    exclusive: false,
                     actions: vec![TalkButtonAction::Transmit {
                         channels: vec![3, 4],
                         users: Vec::new(),
@@ -13077,6 +13087,7 @@ mod tests {
                 label: " ".to_string(),
                 color: Some(" #f0a ".to_string()),
                 mode: TalkButtonMode::Momentary,
+                exclusive: false,
                 actions: Vec::new(),
             },
             TalkButtonConfig {
@@ -13084,6 +13095,7 @@ mod tests {
                 label: "Two".to_string(),
                 color: Some("url(javascript:bad)".to_string()),
                 mode: TalkButtonMode::Momentary,
+                exclusive: false,
                 actions: Vec::new(),
             },
         ]);
@@ -13096,6 +13108,105 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn exclusive_buttons_suppress_regular_and_other_routes() {
+        fn button(
+            id: &str,
+            exclusive: bool,
+            channels: Vec<ChannelId>,
+            users: Vec<UserId>,
+        ) -> TalkButtonConfig {
+            TalkButtonConfig {
+                id: id.to_string(),
+                label: id.to_string(),
+                color: None,
+                mode: TalkButtonMode::Momentary,
+                exclusive,
+                actions: vec![TalkButtonAction::Transmit {
+                    channels,
+                    users,
+                    duck: false,
+                }],
+            }
+        }
+        let state = ServerState::default();
+        let desired = DesiredClientConfig {
+            user_id: 1,
+            client_uid: None,
+            role: ClientRole::Client,
+            name: String::new(),
+            listen: vec![8],
+            tx: vec![8],
+            vol: HashMap::new(),
+            talker_vol: HashMap::new(),
+            codec: Codec::Pcm16,
+            opus_profile: OpusProfile::default(),
+            talk_mode: TalkMode::Open,
+            priority: false,
+            priority_channels: Vec::new(),
+            buttons: vec![
+                button("camera2", false, vec![9], vec![30]),
+                button("moderator", true, vec![4], Vec::new()),
+                button("reporter", true, vec![5], vec![20]),
+            ],
+            ifb: IfbConfig::default(),
+            lockout: ClientLockoutPolicy::default(),
+            stereo: StereoConfig::default(),
+            esp32_audio: Esp32AudioConfig::default(),
+            processing: ProcessingConfig::default(),
+        };
+        assert!(matches!(
+            apply_desired_client(&state, desired).await,
+            ControlResponse::Ack
+        ));
+
+        async fn press(state: &ServerState, id: &str, active: bool) {
+            assert!(matches!(
+                apply_button_event(state, 1, id.to_string(), active).await,
+                ControlResponse::Ack
+            ));
+        }
+        async fn tx(state: &ServerState) -> Vec<ChannelId> {
+            let sessions = state.sessions.read().await;
+            sorted_channels(&sessions.get(&1).unwrap().effective_tx_channels())
+        }
+        async fn direct(state: &ServerState, user: UserId) -> bool {
+            let sessions = state.sessions.read().await;
+            sessions
+                .get(&1)
+                .unwrap()
+                .active_tx_targets()
+                .contains(&AudioTarget::Direct(user))
+        }
+
+        // Open regular route to cameras/floor manager.
+        assert_eq!(tx(&state).await, vec![8]);
+
+        // A normal button adds to the regular route.
+        press(&state, "camera2", true).await;
+        assert_eq!(tx(&state).await, vec![8, 9]);
+        assert!(direct(&state, 30).await);
+
+        // An exclusive button silences the regular route and normal buttons.
+        press(&state, "moderator", true).await;
+        assert_eq!(tx(&state).await, vec![4]);
+        assert!(!direct(&state, 30).await);
+
+        // Several exclusive buttons combine.
+        press(&state, "reporter", true).await;
+        assert_eq!(tx(&state).await, vec![4, 5]);
+        assert!(direct(&state, 20).await);
+
+        // Releasing all exclusive buttons restores the previous routes.
+        press(&state, "reporter", false).await;
+        press(&state, "moderator", false).await;
+        assert_eq!(tx(&state).await, vec![8, 9]);
+        assert!(direct(&state, 30).await);
+
+        press(&state, "camera2", false).await;
+        assert_eq!(tx(&state).await, vec![8]);
+    }
+
+    #[tokio::test]
     async fn clear_active_buttons_removes_stuck_routes() {
         let state = ServerState::default();
         let mut session = Session::new();
@@ -13104,6 +13215,7 @@ mod tests {
             label: "PA".to_string(),
             color: None,
             mode: TalkButtonMode::Latching,
+            exclusive: false,
             actions: vec![TalkButtonAction::Transmit {
                 channels: vec![9],
                 users: Vec::new(),
@@ -13361,6 +13473,7 @@ mod tests {
                 label: "Director".to_string(),
                 color: None,
                 mode: TalkButtonMode::Momentary,
+                exclusive: false,
                 actions: vec![
                     TalkButtonAction::Transmit {
                         channels: vec![5],
@@ -13644,6 +13757,7 @@ mod tests {
                         label: "Director".to_string(),
                         color: None,
                         mode: TalkButtonMode::Momentary,
+                        exclusive: false,
                         actions: vec![TalkButtonAction::Transmit {
                             channels: vec![9],
                             users: Vec::new(),
@@ -13711,6 +13825,7 @@ mod tests {
                     label: "Director".to_string(),
                     color: None,
                     mode: TalkButtonMode::Momentary,
+                    exclusive: false,
                     actions: vec![TalkButtonAction::Transmit {
                         channels: vec![2],
                         users: Vec::new(),
@@ -14013,6 +14128,7 @@ mod tests {
                     label: "Director".to_string(),
                     color: None,
                     mode: TalkButtonMode::Momentary,
+                    exclusive: false,
                     actions: vec![TalkButtonAction::Transmit {
                         channels: vec![5],
                         users: Vec::new(),

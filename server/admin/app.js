@@ -1365,6 +1365,7 @@ function buttonRowHtml(button = { id: '', label: '', color: '#2f7dd3', mode: 'mo
     <label>Label<input data-button-label value="${esc(button.label || button.id)}" placeholder="Director"></label>
     <label>Color<input data-button-color type="color" value="${buttonColor(button.color)}"></label>
     <label>Mode<select data-button-mode><option value="momentary">Momentary</option><option value="latching">Latching</option></select></label>
+    <label class="check" title="While held, the regular talk route and all non-exclusive buttons stop transmitting."><input data-button-exclusive type="checkbox" ${button.exclusive ? 'checked' : ''}> Exclusive</label>
     <button data-remove-button type="button" class="danger">Remove</button>
     ${show('transmit') ? `<label>TX Channels<input data-button-tx-channels value="${csv(tx.channels)}" placeholder="1,4"></label><label>TX Users<input data-button-tx-users value="${csv(tx.users)}" placeholder="2,3"></label><label class="check"><input data-button-tx-duck type="checkbox" ${tx.duck ? 'checked' : ''}> Duck direct targets</label>` : ''}
     ${show('alert') ? `<label>Alert Type<select data-button-alert-kind><option value="">None</option><option value="user">User</option><option value="channel">Channel</option></select></label><label>Alert ID<input data-button-alert-id type="number" min="0" value="${alertTarget.id ?? ''}"></label><label>Alert Message<input data-button-alert-message value="${esc(alert.message || '')}"></label>` : ''}
@@ -1609,7 +1610,7 @@ function readButtons() {
       if (Object.entries(route).some(([key, value]) => key !== 'users' && value.length)) actions.push({ type: 'route_edit', ...route });
     }
     const color = buttonColor(row.querySelector('[data-button-color]').value);
-    return { id, label: row.querySelector('[data-button-label]').value.trim() || id, color, mode: row.querySelector('[data-button-mode]').value, actions };
+    return { id, label: row.querySelector('[data-button-label]').value.trim() || id, color, mode: row.querySelector('[data-button-mode]').value, exclusive: !!row.querySelector('[data-button-exclusive]')?.checked, actions };
   }).filter((button) => button.id);
 }
 function lockoutBody() {
@@ -1718,6 +1719,15 @@ function showError(err) { window.alert(err.message || String(err)); }
 
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && selectedUser) closeClientEditor(); });
 refresh().catch(showError);
+// Pause auto-refresh while the operator types into a page form (e.g. the channel form),
+// otherwise the 1 s re-render wipes the input.
+function pageFormBusy() {
+  const active = document.activeElement;
+  if (active && root().contains(active) && active.matches('input[type=text], input[type=number], textarea')) return true;
+  const channelId = document.getElementById('channel-id');
+  const channelName = document.getElementById('channel-name');
+  return Boolean((channelId && channelId.value) || (channelName && channelName.value));
+}
 refreshTimer = window.setInterval(() => {
-  if (!modalRoot().innerHTML && !clientEditorDirty && !(page === 'clients' && selectedUser)) refresh().catch(console.warn);
+  if (!modalRoot().innerHTML && !clientEditorDirty && !(page === 'clients' && selectedUser) && !pageFormBusy()) refresh().catch(console.warn);
 }, 1000);

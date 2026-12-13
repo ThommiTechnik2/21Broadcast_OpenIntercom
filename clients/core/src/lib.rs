@@ -2229,6 +2229,7 @@ mod tests {
                 label: "Director".to_string(),
                 color: None,
                 mode: common::TalkButtonMode::Momentary,
+                exclusive: false,
                 actions: vec![TalkButtonAction::Transmit {
                     channels: vec![2, 3],
                     users: vec![4],
