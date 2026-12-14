@@ -1,5 +1,7 @@
 # OpenIntercom (GreenLine)
 
+<p><img src="clients/app/branding/greenline-wordmark.svg" alt="GreenLine by 21Broadcast" width="320"></p>
+
 [Deutsch](#deutsch) | [English](#english)
 
 ## Deutsch

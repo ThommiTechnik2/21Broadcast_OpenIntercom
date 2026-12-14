@@ -45,7 +45,7 @@ header {
 
 .brand-logo {
   display: block;
-  width: min(190px, 52vw);
+  width: min(150px, 42vw);
   height: auto;
   margin-bottom: 6px;
 }

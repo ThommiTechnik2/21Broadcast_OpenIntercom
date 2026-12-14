@@ -96,7 +96,7 @@ button:active:not(:disabled) {
 
 .brand-logo {
   display: block;
-  width: min(150px, 46vw);
+  width: min(120px, 36vw);
   height: auto;
 }
 
