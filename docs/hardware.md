@@ -9,6 +9,7 @@ Preise und Verfügbarkeit ändern sich oft; vor der Bestellung prüfen.
 
 Welcher Stationstyp an welche Produktionsposition kommt, steht in
 [hardware-stations.md](hardware-stations.md#deutsch).
+Bauplan fürs ESP32-Beltpack: [beltpack-build.md](beltpack-build.md#deutsch).
 
 ### Empfohlener erster Weg
 
@@ -202,6 +203,7 @@ change often; verify before ordering.
 
 Which station type goes to which production position is described in
 [hardware-stations.md](hardware-stations.md#english).
+Build plan for the ESP32 beltpack: [beltpack-build.md](beltpack-build.md#english).
 
 ### Recommended First Path
 

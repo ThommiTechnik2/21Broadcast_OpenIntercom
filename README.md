@@ -94,6 +94,7 @@ Hardware:
 
 - [Stationstypen pro Produktionsposition](docs/hardware-stations.md#deutsch)
 - [Hardware-Plan und Prototyp-Stückliste](docs/hardware.md#deutsch)
+- [Beltpack-Bau (ESP32): Stückliste, LEMO-Belegung, offene Punkte](docs/beltpack-build.md#deutsch)
 
 Design und Erkenntnisse:
 
@@ -209,6 +210,7 @@ Hardware:
 
 - [Station types per production position](docs/hardware-stations.md#english)
 - [Hardware plan and prototype BOM](docs/hardware.md#english)
+- [Beltpack build (ESP32): parts, LEMO pinout, open points](docs/beltpack-build.md#english)
 
 Design and findings:
 
