@@ -1,0 +1,26 @@
+# MediaMTX-Konfiguration für die PGM-Vorschau (Remote-Kommentar, Schritt 1).
+# Nicht aufgeführte Einstellungen nehmen MediaMTX-Standardwerte.
+#
+# Eingang:  OBS per WHIP  -> http://<host>:8889/pgm/whip
+#           oder SRT      -> srt://<host>:8890?streamid=publish:pgm
+# Ausgang:  Browser per WHEP -> http://<host>:8889/pgm/whep
+
+logLevel: info
+
+# Nicht benötigte Protokolle aus (weniger offene Ports).
+rtsp: false
+rtmp: false
+hls: false
+moq: false
+
+# WebRTC (WHIP rein, WHEP raus). UDP-Medienport 8189.
+webrtc: true
+webrtcAddress: :8889
+webrtcLocalUDPAddress: :8189
+webrtcAllowOrigins: ["*"]
+
+srt: true
+srtAddress: :8890
+
+paths:
+  pgm:

@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GreenLine – PGM-Vorschau</title>
+<style>
+  :root { color-scheme: dark; font-family: system-ui, sans-serif; }
+  body { margin: 0; background: #111; color: #ddd; display: flex; flex-direction: column; height: 100vh; }
+  header { display: flex; gap: .5rem; align-items: center; padding: .5rem; background: #1b1b1b; flex-wrap: wrap; }
+  header input { flex: 1; min-width: 18rem; background: #222; color: #eee; border: 1px solid #333; padding: .35rem .5rem; border-radius: 4px; }
+  button { background: #2a2a2a; color: #eee; border: 1px solid #444; padding: .35rem .8rem; border-radius: 4px; cursor: pointer; }
+  button.on { background: #1f6f3a; border-color: #2d9a52; }
+  #state { font-weight: 600; min-width: 8rem; }
+  #state.live { color: #3ddc6b; } #state.err { color: #ff5c5c; }
+  main { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; background: #000; }
+  video { max-width: 100%; max-height: 100%; background: #000; }
+  #stats { font: 12px ui-monospace, monospace; padding: .4rem .6rem; background: #1b1b1b; color: #aaa; white-space: pre; }
+</style>
+</head>
+<body>
+<header>
+  <span id="state">getrennt</span>
+  <input id="url" spellcheck="false">
+  <button id="connect">Verbinden</button>
+  <button id="audio">Ton aus</button>
+</header>
+<main><video id="video" autoplay playsinline muted></video></main>
+<div id="stats">–</div>
+
+<script>
+// Minimaler WHEP-Client (WebRTC-HTTP Egress Protocol).
+// Ablauf: Offer erzeugen -> per HTTP POST an /pgm/whep -> Answer setzen.
+const $ = (id) => document.getElementById(id);
+const video = $('video'), stateEl = $('state'), urlEl = $('url');
+
+const params = new URLSearchParams(location.search);
+urlEl.value = params.get('whep') ||
+  `http://${location.hostname || '127.0.0.1'}:8889/pgm/whep`;
+
+let pc = null, sessionUrl = null, retryTimer = null, statsTimer = null, wanted = false;
+
+function setState(text, cls = '') { stateEl.textContent = text; stateEl.className = cls; }
+
+function waitIceGathering(pc, timeoutMs = 2000) {
+  if (pc.iceGatheringState === 'complete') return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = () => { pc.removeEventListener('icegatheringstatechange', check); resolve(); };
+    const check = () => pc.iceGatheringState === 'complete' && done();
+    pc.addEventListener('icegatheringstatechange', check);
+    setTimeout(done, timeoutMs);
+  });
+}
+
+async function connect() {
+  disconnect(false);
+  wanted = true;
+  setState('verbinde …');
+  pc = new RTCPeerConnection();
+  pc.addTransceiver('video', { direction: 'recvonly' });
+  pc.addTransceiver('audio', { direction: 'recvonly' });
+
+  pc.ontrack = (ev) => {
+    // Puffer möglichst klein halten: Kommentatoren sprechen zum Bild.
+    try { ev.receiver.jitterBufferTarget = 0; } catch {}
+    try { ev.receiver.playoutDelayHint = 0; } catch {}
+    if (!video.srcObject) video.srcObject = new MediaStream();
+    video.srcObject.addTrack(ev.track);
+  };
+  pc.onconnectionstatechange = () => {
+    const s = pc.connectionState;
+    if (s === 'connected') setState('LIVE', 'live');
+    if (s === 'failed' || s === 'disconnected' || s === 'closed') scheduleRetry(`Verbindung ${s}`);
+  };
+
+  try {
+    await pc.setLocalDescription(await pc.createOffer());
+    await waitIceGathering(pc);
+    const res = await fetch(urlEl.value, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/sdp' },
+      body: pc.localDescription.sdp,
+    });
+    if (res.status !== 201) {
+      throw new Error(res.status === 404 ? 'kein Signal auf diesem Pfad' : `HTTP ${res.status}`);
+    }
+    const loc = res.headers.get('Location');
+    sessionUrl = loc ? new URL(loc, urlEl.value).href : null;
+    await pc.setRemoteDescription({ type: 'answer', sdp: await res.text() });
+    statsTimer = setInterval(showStats, 1000);
+  } catch (e) {
+    scheduleRetry(e.message);
+  }
+}
+
+function disconnect(byUser = true) {
+  if (byUser) wanted = false;
+  clearTimeout(retryTimer); clearInterval(statsTimer);
+  if (sessionUrl) fetch(sessionUrl, { method: 'DELETE' }).catch(() => {});
+  sessionUrl = null;
+  if (pc) { pc.onconnectionstatechange = null; pc.close(); pc = null; }
+  video.srcObject = null;
+  $('connect').textContent = wanted ? 'Trennen' : 'Verbinden';
+  if (byUser) { setState('getrennt'); $('stats').textContent = '–'; }
+}
+
+function scheduleRetry(reason) {
+  if (!wanted) return;
+  disconnect(false);
+  setState(`Fehler: ${reason} – neuer Versuch in 2 s`, 'err');
+  retryTimer = setTimeout(connect, 2000);
+}
+
+let last = {};
+async function showStats() {
+  if (!pc) return;
+  const lines = [];
+  const report = await pc.getStats();
+  report.forEach((r) => {
+    if (r.type === 'inbound-rtp' && r.kind === 'video') {
+      const jb = r.jitterBufferEmittedCount
+        ? (r.jitterBufferDelay / r.jitterBufferEmittedCount * 1000).toFixed(0) : '?';
+      const kbps = last.vBytes != null
+        ? ((r.bytesReceived - last.vBytes) * 8 / 1000).toFixed(0) : '?';
+      last.vBytes = r.bytesReceived;
+      lines.push(`Video ${r.frameWidth || '?'}x${r.frameHeight || '?'} @ ${r.framesPerSecond || '?'} fps | ${kbps} kbit/s | Jitterpuffer ${jb} ms | verloren ${r.packetsLost}`);
+    }
+    if (r.type === 'inbound-rtp' && r.kind === 'audio') {
+      const jb = r.jitterBufferEmittedCount
+        ? (r.jitterBufferDelay / r.jitterBufferEmittedCount * 1000).toFixed(0) : '?';
+      lines.push(`Audio Jitterpuffer ${jb} ms | verloren ${r.packetsLost}`);
+    }
+    if (r.type === 'candidate-pair' && r.nominated && r.currentRoundTripTime != null) {
+      lines.push(`RTT ${(r.currentRoundTripTime * 1000).toFixed(0)} ms`);
+    }
+  });
+  $('stats').textContent = lines.join('\n') || 'warte auf Daten …';
+}
+
+$('connect').onclick = () => (wanted ? disconnect() : connect().then(() => {
+  $('connect').textContent = 'Trennen';
+}));
+$('audio').onclick = () => {
+  video.muted = !video.muted;
+  $('audio').textContent = video.muted ? 'Ton aus' : 'Ton an';
+  $('audio').classList.toggle('on', !video.muted);
+};
+
+if (params.has('autoplay')) connect().then(() => { $('connect').textContent = 'Trennen'; });
+</script>
+</body>
+</html>

@@ -63,3 +63,6 @@ intercom-state.json
 *.certSigningRequest
 *.csr
 intercom-state.backup.json
+
+# MediaMTX-Binary (per tools/pgm-preview/fetch-mediamtx.sh geladen)
+/tools/pgm-preview/bin/
