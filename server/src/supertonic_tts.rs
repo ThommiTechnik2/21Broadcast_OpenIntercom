@@ -390,11 +390,16 @@ impl TextToSpeech {
 fn load_text_to_speech(onnx_dir: &Path) -> Result<TextToSpeech> {
     let cfgs: Config =
         serde_json::from_slice(TTS_JSON).context("parse embedded Supertonic config")?;
-    let dp_ort = Session::builder()?.commit_from_file(onnx_dir.join("duration_predictor.onnx"))?;
-    let text_enc_ort = Session::builder()?.commit_from_file(onnx_dir.join("text_encoder.onnx"))?;
+    // ort 2.0.0-rc.15+ needs an explicit environment; sessions keep their own
+    // reference to it, so it lives as long as the loaded models.
+    let env = ort::init().with_name("greenline-tts").build()?;
+    let dp_ort =
+        Session::builder(&env)?.commit_from_file(onnx_dir.join("duration_predictor.onnx"))?;
+    let text_enc_ort =
+        Session::builder(&env)?.commit_from_file(onnx_dir.join("text_encoder.onnx"))?;
     let vector_est_ort =
-        Session::builder()?.commit_from_file(onnx_dir.join("vector_estimator.onnx"))?;
-    let vocoder_ort = Session::builder()?.commit_from_file(onnx_dir.join("vocoder.onnx"))?;
+        Session::builder(&env)?.commit_from_file(onnx_dir.join("vector_estimator.onnx"))?;
+    let vocoder_ort = Session::builder(&env)?.commit_from_file(onnx_dir.join("vocoder.onnx"))?;
     let text_processor = UnicodeProcessor::from_bytes(UNICODE_INDEXER_JSON)?;
 
     Ok(TextToSpeech::new(

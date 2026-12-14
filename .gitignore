@@ -8,7 +8,7 @@ __pycache__/
 /.venv-coreml/
 
 # Local runtime state and operator settings.
-/intercom-state.json
+intercom-state.json
 /intercom-app-settings.json
 /debug-audio/
 /artifacts/
