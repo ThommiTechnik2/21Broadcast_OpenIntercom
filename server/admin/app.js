@@ -585,7 +585,7 @@ function renderClientsPage() {
     <div class="clients-page">
       <section class="card clients-enrollment">
         <div class="card-head"><h2>Geräte-Anmeldung</h2><span class="muted">Regel: ${esc(de(state.enrollment_policy || 'auto'))}</span></div>
-        <div class="table-wrap device-table"><table><thead><tr><th>UID</th><th>Teilnehmer</th><th>Status</th><th>Rolle</th><th>Zuletzt gesehen</th><th>Warnungen</th><th></th></tr></thead><tbody>${deviceRows() || '<tr><td colspan="7" class="muted">Keine angemeldeten oder wartenden Geräte.</td></tr>'}</tbody></table></div>
+        <div class="table-wrap device-table"><table><thead><tr><th>Gerät</th><th>Sprechstelle</th><th>Status</th><th>Art</th><th>Zuletzt gesehen</th><th>Warnungen</th><th></th></tr></thead><tbody>${deviceRows() || '<tr><td colspan="7" class="muted">Keine angemeldeten oder wartenden Geräte.</td></tr>'}</tbody></table></div>
       </section>
       <div class="clients-layout">
         <section class="card client-selection">
@@ -607,6 +607,7 @@ function renderClientsPage() {
   });
   root().querySelectorAll('[data-approve-device]').forEach((button) => button.onclick = () => updateDevice(button.dataset.approveDevice, 'approve'));
   root().querySelectorAll('[data-reject-device]').forEach((button) => button.onclick = () => updateDevice(button.dataset.rejectDevice, 'reject'));
+  root().querySelectorAll('[data-assign-device]').forEach((select) => select.onchange = () => assignDevice(select.dataset.assignDevice, Number(select.value)));
   root().querySelectorAll('[data-delete-device]').forEach((button) => button.onclick = () => deleteDevice(button.dataset.deleteDevice));
   if (selectedUser) bindClientEditor(buildClientEditorConfig(selectedUser));
 }
@@ -617,6 +618,28 @@ function deviceStatusHtml(device) {
   if (device.status === 'pending') return badge('pending', 'warn');
   return `<a class="remote-link" href="${remoteUrl(device.user_id)}" target="_blank" title="Fernansicht der Sprechstelle öffnen">${badge('enrolled')} ↗</a>`;
 }
+// A device can take over any station that is set up for its kind.
+function deviceStationSelect(device) {
+  const current = Number(device.user_id);
+  const bridge = (role) => (role || 'client') === 'bridge';
+  const ids = (state.clients || [])
+    .filter((client) => client.user_id === current || bridge(client.role) === bridge(device.role))
+    .map((client) => Number(client.user_id));
+  if (!ids.includes(current)) ids.push(current);
+  const options = ids.sort((a, b) => a - b).map((id) => {
+    const taken = id !== current && deviceByUser(id) ? ' (hat ein Gerät)' : '';
+    return `<option value="${id}" ${id === current ? 'selected' : ''}>${esc(clientLabel(id))}${taken}</option>`;
+  });
+  return `<select data-assign-device="${esc(device.client_uid || '')}" title="Sprechstelle für dieses Gerät wählen">${options.join('')}</select>`;
+}
+function deviceKindLabel(device) {
+  const kind = device.capabilities?.client_kind;
+  return de(kind && kind !== 'unknown' ? kind : device.role || 'client');
+}
+function lastSeenLabel(device) {
+  if (session(Number(device.user_id))?.addr) return 'jetzt verbunden';
+  return device.last_seen_ms ? new Date(device.last_seen_ms).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) : '-';
+}
 function deviceRows() {
   return (state.devices || []).map((device) => {
     const uid = device.client_uid || '';
@@ -626,7 +649,7 @@ function deviceRows() {
         ? `<button type="button" data-approve-device="${esc(uid)}">Freigeben</button>`
         : '';
     const actions = `${statusActions}<button type="button" class="danger" data-delete-device="${esc(uid)}">Löschen</button>`;
-    return `<tr><td><code>${esc(uid)}</code></td><td>${esc(clientLabel(device.user_id))}</td><td>${deviceStatusHtml(device)}</td><td>${esc(de(device.role || 'client'))}</td><td>${device.last_seen_ms || '-'}</td><td>${(device.warnings || []).map(esc).join(', ') || '-'}</td><td class="actions">${actions}</td></tr>`;
+    return `<tr><td><code>${esc(uid)}</code></td><td>${deviceStationSelect(device)}</td><td>${deviceStatusHtml(device)}</td><td>${esc(deviceKindLabel(device))}</td><td>${esc(lastSeenLabel(device))}</td><td>${(device.warnings || []).map(esc).join(', ') || '-'}</td><td class="actions">${actions}</td></tr>`;
   }).join('');
 }
 
@@ -637,6 +660,18 @@ async function updateDevice(uid, action) {
   } catch (err) {
     showError(err);
   }
+}
+async function assignDevice(uid, station) {
+  const other = deviceByUser(station);
+  const replaced = other && other.client_uid !== uid ? ' Das bisherige Gerät wird davon getrennt und meldet sich neu an.' : '';
+  if (window.confirm(`Dieses Gerät zu „${clientLabel(station)}“ machen? Es übernimmt alle Einstellungen dieser Sprechstelle.${replaced}`)) {
+    try {
+      await api(`/devices/${encodeURIComponent(uid)}/assign`, { method: 'POST', body: JSON.stringify({ user_id: station }) });
+    } catch (err) {
+      showError(err);
+    }
+  }
+  await refresh().catch(showError);
 }
 async function deleteDevice(uid) {
   if (!window.confirm(`Geräte-Anmeldung ${uid} löschen? Die Einstellungen der Sprechstelle bleiben erhalten, das Gerät muss sich aber neu anmelden.`)) return;
@@ -1981,7 +2016,7 @@ refresh().catch(showError);
 // otherwise the 1 s re-render wipes the input.
 function pageFormBusy() {
   const active = document.activeElement;
-  if (active && root().contains(active) && active.matches('input[type=text], input[type=number], textarea')) return true;
+  if (active && root().contains(active) && active.matches('input[type=text], input[type=number], textarea, select')) return true;
   const channelId = document.getElementById('channel-id');
   const channelName = document.getElementById('channel-name');
   return Boolean((channelId && channelId.value) || (channelName && channelName.value));

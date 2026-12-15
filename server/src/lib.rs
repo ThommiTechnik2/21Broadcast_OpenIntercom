@@ -44,7 +44,7 @@ use sha2::{Digest, Sha256};
 use tokio::io::AsyncWriteExt;
 use tokio::net::{TcpListener, UdpSocket};
 use tokio::process::Command;
-use tokio::sync::{mpsc, Mutex, RwLock, Semaphore};
+use tokio::sync::{broadcast, mpsc, Mutex, RwLock, Semaphore};
 use tokio::task::JoinHandle;
 use tokio_tungstenite::tungstenite::{error::ProtocolError, Error as WsError, Message};
 
@@ -250,6 +250,9 @@ pub struct ServerState {
     /// Held while one client's settings are read, changed and saved. Without
     /// it, two edits at the same moment would overwrite each other.
     config_edits: Mutex<()>,
+    /// Stations whose control connection has to be closed so that the device
+    /// registers again, e.g. because it got another station.
+    control_kicks: broadcast::Sender<UserId>,
     sessions: RwLock<HashMap<UserId, Session>>,
     sources: RwLock<HashMap<UserId, SourceQueue>>,
     virtual_sources: RwLock<Vec<VirtualAudioSource>>,
@@ -295,6 +298,7 @@ impl ServerState {
             health: RwLock::new(HashMap::new()),
             alerts: RwLock::new(Vec::new()),
             config_edits: Mutex::new(()),
+            control_kicks: broadcast::channel(64).0,
             emergency: RwLock::new(None),
             recording: RwLock::new(RecordingState::default()),
             transcription: RwLock::new(LiveTranscriptionState::default()),
@@ -2952,6 +2956,10 @@ fn admin_router(state: Arc<ServerState>, auth: HttpAuthConfig) -> Router {
             post(reject_device_handler),
         )
         .route(
+            "/admin/api/devices/:client_uid/assign",
+            post(assign_device_handler),
+        )
+        .route(
             "/admin/api/devices/:client_uid",
             put(patch_device_handler)
                 .patch(patch_device_handler)
@@ -3355,6 +3363,92 @@ async fn patch_device_handler(
     Json(body): Json<DevicePatch>,
 ) -> Result<Json<DeviceEnrollment>, AdminApiError> {
     update_device_enrollment(&state, client_uid, body, None).await
+}
+
+#[derive(Debug, Deserialize)]
+struct DeviceAssign {
+    user_id: UserId,
+}
+
+/// Gives a device a station that is already set up. The station keeps its
+/// settings; a device that held it before has to register again.
+async fn assign_device_handler(
+    State(state): State<Arc<ServerState>>,
+    AxumPath(client_uid): AxumPath<String>,
+    Json(body): Json<DeviceAssign>,
+) -> Result<Json<DeviceEnrollment>, AdminApiError> {
+    let _edit = state.config_edits.lock().await;
+    let station = body.user_id;
+    let (assigned, former, snapshot) = {
+        let mut admin_state = state.admin_state.write().await;
+        let Some(position) = admin_state
+            .devices
+            .iter()
+            .position(|device| device.client_uid == client_uid)
+        else {
+            return Err(AdminApiError::BadRequest(
+                "Dieses Gerät ist nicht mehr angemeldet".to_string(),
+            ));
+        };
+        let former = admin_state.devices[position].user_id;
+        let Some(client) = admin_state
+            .clients
+            .iter_mut()
+            .find(|client| client.user_id == station)
+        else {
+            return Err(AdminApiError::BadRequest(format!(
+                "Sprechstelle {station} ist nicht eingerichtet"
+            )));
+        };
+        client.client_uid = Some(client_uid.clone());
+        let name = client.name.clone();
+        let device = &mut admin_state.devices[position];
+        device.user_id = station;
+        device.status = EnrollmentStatus::Enrolled;
+        device.name = name;
+        device.warnings.clear();
+        let assigned = device.clone();
+        if former != station {
+            admin_state
+                .devices
+                .retain(|device| device.user_id != station || device.client_uid == client_uid);
+            for client in &mut admin_state.clients {
+                if client.user_id != station
+                    && client.client_uid.as_deref() == Some(client_uid.as_str())
+                {
+                    client.client_uid = None;
+                }
+            }
+            // A new device starts with a blank station of its own.
+            admin_state
+                .clients
+                .retain(|client| client.user_id != former || !is_blank_station(client));
+        }
+        (assigned, former, admin_state.clone())
+    };
+    save_admin_state(&state, &snapshot).await?;
+    if former != station {
+        {
+            let mut sessions = state.sessions.write().await;
+            sessions.remove(&former);
+            sessions.remove(&station);
+        }
+        apply_desired_to_live_session(&state, &desired_baseline_for_user(&state, station).await)
+            .await;
+        for user_id in [former, station] {
+            state.control_clients.write().await.remove(&user_id);
+            let _ = state.control_kicks.send(user_id);
+        }
+    }
+    Ok(Json(assigned))
+}
+
+fn is_blank_station(client: &DesiredClientConfig) -> bool {
+    client.name.trim().is_empty()
+        && client.own_channel.is_none()
+        && client.listen.is_empty()
+        && client.tx.is_empty()
+        && client.buttons.is_empty()
 }
 
 async fn delete_device_handler(
@@ -4929,9 +5023,15 @@ async fn handle_control_connection(
     let (mut write, mut read) = ws.split();
     let (event_tx, mut event_rx) = mpsc::unbounded_channel::<ControlEvent>();
     let mut registered_user = None;
+    let mut kicks = state.control_kicks.subscribe();
 
     let result = loop {
         tokio::select! {
+            kicked = kicks.recv() => {
+                if kicked.is_ok_and(|user_id| registered_user == Some(user_id)) {
+                    break Ok(());
+                }
+            }
             maybe_message = read.next() => {
                 let Some(message) = maybe_message else {
                     break Ok(());
@@ -4948,7 +5048,8 @@ async fn handle_control_connection(
                             .fetch_add(1, Ordering::Relaxed);
                         let response = match serde_json::from_str::<ControlMessage>(&text) {
                             Ok(control) => {
-                                if matches!(control, ControlMessage::Hello { .. }) {
+                                if let ControlMessage::Hello { user_id: announced, .. } = &control {
+                                    let announced = *announced;
                                     let response = apply_control(&state, control).await;
                                     if let ControlResponse::Hello {
                                         user_id,
@@ -4960,7 +5061,13 @@ async fn handle_control_connection(
                                         if *enrollment == EnrollmentStatus::Enrolled {
                                             register_control_client(&state, *user_id, event_tx.clone()).await;
                                             registered_user = Some(*user_id);
-                                            if *preconfigured {
+                                            // The device still holds the settings of its former
+                                            // station, so it needs the new ones in any case.
+                                            let moved = announced > 0 && announced != *user_id;
+                                            if moved {
+                                                retire_session(&state, announced).await;
+                                            }
+                                            if *preconfigured || moved {
                                                 if let Some(event) = config_event_snapshot(&state, *user_id).await {
                                                     let _ = event_tx.send(event);
                                                 }
@@ -7447,6 +7554,14 @@ async fn register_control_client(
     sender: mpsc::UnboundedSender<ControlEvent>,
 ) {
     state.control_clients.write().await.insert(user_id, sender);
+}
+
+/// Drops the live session of a station ID that its device has left.
+async fn retire_session(state: &ServerState, user_id: UserId) {
+    if state.control_clients.read().await.contains_key(&user_id) {
+        return;
+    }
+    state.sessions.write().await.remove(&user_id);
 }
 
 async fn unregister_control_client(

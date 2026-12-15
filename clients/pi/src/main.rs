@@ -53,6 +53,9 @@ struct Args {
     control: String,
     #[arg(long)]
     user_id: Option<u16>,
+    /// Like --user-id, for the settings file: may be empty.
+    #[arg(long, env = "GREENLINE_STATION")]
+    station: Option<String>,
     #[arg(long)]
     client_uid: Option<String>,
     #[arg(long)]
@@ -272,7 +275,10 @@ async fn main() -> anyhow::Result<()> {
         return Ok(());
     }
 
-    let user_id = args.user_id.unwrap_or(0);
+    let user_id = match args.user_id {
+        Some(user_id) => user_id,
+        None => parse_station(args.station.as_deref())?,
+    };
     let client_uid =
         load_or_create_client_uid(args.client_uid.as_deref(), args.identity_file.as_deref())?;
     let advertised_buttons = merge_button_capabilities(
@@ -389,6 +395,13 @@ async fn main() -> anyhow::Result<()> {
                 bail!("client enrollment is {enrollment:?}; waiting for admin approval");
             }
             let mut config = runtime_config.lock().unwrap();
+            if config.user_id > 0 && config.user_id != user_id {
+                tracing::warn!(
+                    requested = config.user_id,
+                    assigned = user_id,
+                    "server gave this device another station; change it in the admin under Geräte-Anmeldung"
+                );
+            }
             config.user_id = user_id;
             if !client_uid.is_empty() {
                 config.client_uid = client_uid;
@@ -730,6 +743,18 @@ async fn main() -> anyhow::Result<()> {
     }
 
     Ok(())
+}
+
+fn parse_station(station: Option<&str>) -> anyhow::Result<u16> {
+    let station = station.unwrap_or_default().trim();
+    if station.is_empty() {
+        return Ok(0);
+    }
+    station
+        .parse::<u16>()
+        .ok()
+        .filter(|station| *station > 0)
+        .with_context(|| format!("GREENLINE_STATION `{station}` is not a station number"))
 }
 
 fn resolve_endpoint_args(args: &mut Args) -> anyhow::Result<()> {
@@ -1883,6 +1908,15 @@ mod tests {
             },
             control_rx,
         )
+    }
+
+    #[test]
+    fn station_from_settings_file_may_be_empty() {
+        assert_eq!(parse_station(None).unwrap(), 0);
+        assert_eq!(parse_station(Some(" ")).unwrap(), 0);
+        assert_eq!(parse_station(Some("7")).unwrap(), 7);
+        assert!(parse_station(Some("Regie")).is_err());
+        assert!(parse_station(Some("0")).is_err());
     }
 
     #[test]

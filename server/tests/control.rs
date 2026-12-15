@@ -1338,3 +1338,105 @@ async fn deleted_open_channel_stays_away_from_new_and_connected_stations() {
 
     server_task.abort();
 }
+
+#[tokio::test]
+async fn assigned_device_takes_over_a_prepared_station() {
+    let server_socket = Arc::new(UdpSocket::bind("127.0.0.1:0").await.unwrap());
+    let control_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let control = format!("ws://{}", control_listener.local_addr().unwrap());
+    let admin_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let admin_addr = admin_listener.local_addr().unwrap();
+    let server_task = tokio::spawn(server::run_with_options(
+        Arc::clone(&server_socket),
+        control_listener,
+        server::RunOptions {
+            admin_listener: Some(admin_listener),
+            admin_state_file: None,
+            ..Default::default()
+        },
+    ));
+    let (status, _) = http_request(admin_addr, "DELETE", "/admin/api/channels/0", None).await;
+    assert_eq!(status, 200);
+    let station = r#"{"name":"Regie","own_channel":3,"listen":[1],"tx":[1,2],"codec":"pcm16","talk_mode":"ptt","priority":false}"#;
+    let (status, body) =
+        http_request(admin_addr, "PUT", "/admin/api/clients/20", Some(station)).await;
+    assert_eq!(status, 200, "{body}");
+
+    type Ws = tokio_tungstenite::WebSocketStream<
+        tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>,
+    >;
+    // Registers like a client does; `user_id` is what it remembers.
+    async fn hello(control: &str, uid: &str, user_id: u16) -> (Ws, u16) {
+        let (mut ws, _) = tokio_tungstenite::connect_async(control).await.unwrap();
+        let hello = ControlMessage::Hello {
+            user_id,
+            requested_user_id: (user_id > 0).then_some(user_id),
+            client_uid: uid.to_string(),
+            codecs: vec![Codec::Pcm16],
+            buttons: Vec::new(),
+            capabilities: common::ClientCapabilities::default(),
+            role: common::ClientRole::Client,
+        };
+        ws.send(Message::Text(serde_json::to_string(&hello).unwrap()))
+            .await
+            .unwrap();
+        let ControlResponse::Hello { user_id, .. } = read_response(&mut ws).await else {
+            panic!("expected hello response");
+        };
+        (ws, user_id)
+    }
+    async fn closed(ws: &mut Ws) {
+        let end = async { while let Some(Ok(_)) = ws.next().await {} };
+        tokio::time::timeout(std::time::Duration::from_secs(2), end)
+            .await
+            .expect("server should close the connection");
+    }
+    async fn assign(admin_addr: std::net::SocketAddr, uid: &str, station: u16) -> u16 {
+        let path = format!("/admin/api/devices/{uid}/assign");
+        let body = format!(r#"{{"user_id":{station}}}"#);
+        http_request(admin_addr, "POST", &path, Some(&body)).await.0
+    }
+    async fn state(admin_addr: std::net::SocketAddr) -> serde_json::Value {
+        let (_, body) = http_request(admin_addr, "GET", "/admin/api/state", None).await;
+        serde_json::from_str(&body).unwrap()
+    }
+
+    // A phone registers and gets a blank station of its own.
+    let (mut phone, own) = hello(&control, "phone", 0).await;
+    assert_ne!(own, 20);
+    let blank = serde_json::json!({"type":"config","user_id":own,"listen":[0],"tx":[0],"vol":{}});
+    phone.send(Message::Text(blank.to_string())).await.unwrap();
+
+    assert_eq!(assign(admin_addr, "phone", 99).await, 400);
+    assert_eq!(assign(admin_addr, "nobody", 20).await, 400);
+    assert_eq!(assign(admin_addr, "phone", 20).await, 200);
+    closed(&mut phone).await;
+
+    let (mut phone, id) = hello(&control, "phone", own).await;
+    assert_eq!(id, 20);
+    let ControlEvent::ConfigUpdate {
+        user_id, name, tx, ..
+    } = read_config_update(&mut phone).await
+    else {
+        panic!("expected config update");
+    };
+    assert_eq!((user_id, name.as_str(), tx), (20, "Regie", vec![1, 2]));
+    let now = state(admin_addr).await;
+    assert_eq!(now["clients"].as_array().unwrap().len(), 1, "{now}");
+    assert_eq!(now["sessions"].as_array().unwrap().len(), 1, "{now}");
+
+    // A spare phone replaces it; the old one gets a station without channels.
+    let (mut spare, _) = hello(&control, "spare", 0).await;
+    assert_eq!(assign(admin_addr, "spare", 20).await, 200);
+    closed(&mut phone).await;
+    closed(&mut spare).await;
+    let (mut phone, old) = hello(&control, "phone", 20).await;
+    assert_ne!(old, 20);
+    let ControlEvent::ConfigUpdate { listen, tx, .. } = read_config_update(&mut phone).await else {
+        panic!("expected config update");
+    };
+    assert!(listen.is_empty() && tx.is_empty());
+    assert_eq!(hello(&control, "spare", 2).await.1, 20);
+
+    server_task.abort();
+}

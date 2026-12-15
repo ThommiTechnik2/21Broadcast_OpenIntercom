@@ -1056,10 +1056,9 @@ function renderRoutePanel() {
     // Calls on the own channel show on the caller's talk tile when there is
     // one; only the rest stay on the own tile.
     const incoming = own ? calls.unmapped : incomingTalkers(id);
-    const present = (rosterForChannel(id)?.members || []).filter(member => member.present).length;
     const subline = incoming.length
       ? `▶ ${incoming.map(talkerName).join(', ')}${own ? ' · halten zum Antworten' : ''}`
-      : own ? 'eigener Kanal' : `${selected ? '' : 'aus · '}${present} anwesend`;
+      : own ? 'eigener Kanal' : selected ? '' : 'aus';
     const tile = own
       ? ownChannelTile(id, incoming, subline)
       : routeTile(id, 'listen', canEdit, subline);

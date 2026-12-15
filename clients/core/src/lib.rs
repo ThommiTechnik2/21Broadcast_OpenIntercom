@@ -1326,8 +1326,25 @@ fn handle_control_text(
         Ok(response) => {
             if let Some(response_tx) = pending_responses.pop_front() {
                 let _ = response_tx.send(response);
-            } else if matches!(response, ControlResponse::Hello { .. }) {
-                tracing::debug!(?response, "received reconnect hello response");
+            } else if let ControlResponse::Hello {
+                user_id,
+                enrollment,
+                ..
+            } = response
+            {
+                // The admin may have given this device another station.
+                let mut config = config.lock().unwrap();
+                if enrollment == common::EnrollmentStatus::Enrolled
+                    && user_id > 0
+                    && config.user_id != user_id
+                {
+                    tracing::info!(
+                        from = config.user_id,
+                        to = user_id,
+                        "server changed station"
+                    );
+                    config.user_id = user_id;
+                }
             } else {
                 tracing::warn!(?response, "received unexpected control response");
             }
@@ -2342,6 +2359,56 @@ mod tests {
         let snapshot = config.active_transmit_snapshot().unwrap();
         assert_eq!(snapshot.user_id, 7);
         assert_eq!(snapshot.targets, vec![AudioTarget::Channel(1)]);
+    }
+
+    #[test]
+    fn reconnect_hello_takes_over_an_assigned_station() {
+        let config = Arc::new(Mutex::new(ClientConfig {
+            user_id: 1,
+            client_uid: "test-client".to_string(),
+            role: ClientRole::Client,
+            name: String::new(),
+            listen: vec![1],
+            tx: Vec::new(),
+            codec: Codec::Pcm16,
+            opus_profile: OpusProfile::default(),
+            talk_mode: TalkMode::Ptt,
+            last_non_muted_talk_mode: TalkMode::Ptt,
+            regular_talk_active: false,
+            keyed_channels: Vec::new(),
+            latched_channels: Vec::new(),
+            own_channel: None,
+            channel_order: Vec::new(),
+            priority: false,
+            priority_channels: Vec::new(),
+            processing: ProcessingConfig::default(),
+            channel_rosters: Vec::new(),
+            emergency: None,
+            vol: HashMap::new(),
+            talker_vol: HashMap::new(),
+            buttons: Vec::new(),
+            active_buttons: Vec::new(),
+            active_direct_calls: Vec::new(),
+            last_direct_caller: None,
+            direct_call_history: Vec::new(),
+            active_alerts: Vec::new(),
+            recent_alerts: Vec::new(),
+            advertised_buttons: Vec::new(),
+            capabilities: ClientCapabilities::default(),
+            ifb: IfbConfig::default(),
+            lockout: ClientLockoutPolicy::default(),
+            stereo: StereoConfig::default(),
+            esp32_audio: Esp32AudioConfig::default(),
+        }));
+        let mut hello = |user_id: u16, enrollment: &str| {
+            let text = format!(
+                r#"{{"type":"hello","user_id":{user_id},"client_uid":"test-client","preconfigured":true,"enrollment":"{enrollment}"}}"#
+            );
+            handle_control_text(&config, &mut VecDeque::new(), &text);
+            config.lock().unwrap().user_id
+        };
+        assert_eq!(hello(20, "pending"), 1);
+        assert_eq!(hello(20, "enrolled"), 20);
     }
 
     #[test]

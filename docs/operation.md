@@ -46,7 +46,13 @@ Admin öffnen: `http://<server>:40002/admin/`
    - *Sprechstelle speichern*.
 3. **Geräte-ID ändern:** beim Bearbeiten der Sprechstelle die *ID* ändern und
    speichern. Das verbundene Gerät übernimmt die neue ID.
-4. **Sprechstelle löschen:** *Einstellungen löschen*. Ist die Sprechstelle
+4. **Offline vorbereiten und Gerät zuweisen:** Sprechstellen lassen sich fertig
+   einrichten, bevor es ein Gerät dafür gibt. Meldet sich später ein Gerät an,
+   steht es auf der Seite *Sprechstellen* unter *Geräte-Anmeldung*. Wähle dort in
+   der Spalte *Sprechstelle* die vorbereitete aus, das Gerät übernimmt alle
+   Einstellungen. So tauschst Du auch ein defektes Gerät. Apps und Pis mit
+   älterer Version danach einmal neu starten.
+5. **Sprechstelle löschen:** *Einstellungen löschen*. Ist die Sprechstelle
    offline, verschwindet sie aus der Liste; verbundene bleiben sichtbar,
    solange sie online sind.
 
@@ -81,8 +87,8 @@ der grüne Balken „Mikrofon offen · LIVE“; Antippen schaltet zurück auf PT
 | Gelb blinkend | … und spricht gerade |
 | Gelbe Fläche | Ruf auf einem Kanal, den Du gerade **nicht** hörst: antippen zum Mithören |
 
-Die Unterzeile zeigt, wer spricht („▶ BiMi“), sonst wie viele Teilnehmer
-den Kanal hören („2 anwesend“). *Zugewiesen/Alle* blendet alle Kanäle ein.
+Spricht jemand, steht der Name in der Unterzeile („▶ BiMi“).
+*Zugewiesen/Alle* blendet alle Kanäle ein.
 
 **Lautstärke:** Neben jeder Taste sitzt ein Drehregler, von −40 bis +6 dB.
 Ganz unten ist „aus“. Bei 0 dB zeigt er nach oben. Das Kopfhörer-Symbol heißt:
@@ -198,7 +204,13 @@ Open the admin at `http://<server>:40002/admin/`.
    - *Sprechstelle speichern* (save).
 3. **Change a device's ID:** edit *ID* in the client editor and save;
    the connected device takes over the new ID.
-4. **Delete a client:** *Einstellungen löschen*. Offline clients leave the
+4. **Prepare offline, then assign a device:** stations can be set up completely
+   before a device exists. Once a device registers, it appears on the
+   *Sprechstellen* page under *Geräte-Anmeldung*. Pick the prepared station in
+   the *Sprechstelle* column and the device takes over all its settings. This is
+   also how to swap a broken device. Restart apps and Pis with an older version
+   once afterwards.
+5. **Delete a client:** *Einstellungen löschen*. Offline clients leave the
    list; connected clients stay visible while online.
 
 **Clean start:** stop the server, rename `intercom-state.json` in the repo
@@ -231,8 +243,8 @@ Several tiles can be open at once. *Stumm* (mute) locks all talk tiles. In
 | Blinking yellow | … and is speaking |
 | Yellow fill | A call on a channel you are **not** listening to: tap to listen |
 
-The subline shows who is talking ("▶ BiMi"), otherwise how many members
-listen ("2 anwesend"). *Zugewiesen/Alle* (assigned/all) shows every channel.
+While someone talks, the subline shows the name ("▶ BiMi").
+*Zugewiesen/Alle* (assigned/all) shows every channel.
 
 **Volume:** every key has a knob next to it, from −40 to +6 dB, with "aus" (off) at
 the bottom. At 0 dB it points straight up. Drag it up or down, scroll over it,

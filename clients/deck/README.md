@@ -55,6 +55,13 @@ feste Plätze in der Produktion ist eine eingetragene Adresse sicherer. Den
 gemerkten Server vergisst er, wenn Du `~/.config/intercom-suite/last-server`
 löschst.
 
+**Vorbereitete Sprechstelle:** Trage die Nummer aus dem Admin bei
+`GREENLINE_STATION` ein, zum Beispiel `GREENLINE_STATION=5`. Der Pi übernimmt
+beim ersten Anmelden alle Einstellungen dieser Sprechstelle. War er schon einmal
+angemeldet, ordnest Du ihn stattdessen im Admin zu: *Sprechstellen* →
+*Geräte-Anmeldung*. Bei einer älteren Installation fehlt die Zeile in
+`greenline.env`, dann ergänze sie.
+
 ### Selbst bauen
 
 ```sh
@@ -112,6 +119,12 @@ before using another one. If it finds several unknown servers, it does not
 connect and says so in the log (`journalctl -u greenline-pi -f`). For fixed
 positions in a production, a configured address is safer. Delete
 `~/.config/intercom-suite/last-server` to make it forget the server.
+
+**Prepared station:** set `GREENLINE_STATION` to the number from the admin, for
+example `GREENLINE_STATION=5`. On its first registration the Pi takes over all
+settings of that station. If it has registered before, assign it in the admin
+instead: *Sprechstellen* → *Geräte-Anmeldung*. Older installations lack this line
+in `greenline.env`; add it there.
 
 ### Building yourself
 
