@@ -149,6 +149,8 @@
 
   window.intercomClientApi = {
     name: 'admin-remote',
+    // Every look goes over the network to the server here.
+    refreshIntervalMs: 1000,
     capabilities: { setup: false, runtimeSettings: false, gain: false, macosMicrophoneModes: false },
     request,
     setup() {}

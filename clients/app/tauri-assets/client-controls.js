@@ -10,7 +10,8 @@ let regularTalkDown = false;
 let selectedChannelId = null;
 let suppressNextChannelClick = false;
 const CHANNEL_VIEW_STORAGE_KEY = 'intercom.operator.showAllChannels';
-const REFRESH_INTERVAL_MS = window.matchMedia?.('(pointer: coarse)')?.matches ? 2500 : 1000;
+// The server reports calls twice a second, so looking more often shows nothing new.
+const REFRESH_INTERVAL_MS = clientApi?.refreshIntervalMs ?? 500;
 const ACTION_REFRESH_DELAY_MS = 350;
 const USER_IDLE_REFRESH_DELAY_MS = 500;
 const SYNTHETIC_TOUCH_POINTER_IGNORE_MS = 900;
@@ -2166,4 +2167,10 @@ function regularTalkRelease() {
 
 bindEvents();
 pollRefresh();
-setInterval(pollRefresh, REFRESH_INTERVAL_MS);
+// Nobody is looking at a hidden page, so it does not cost any battery.
+setInterval(() => {
+  if (!document.hidden) pollRefresh();
+}, REFRESH_INTERVAL_MS);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) pollRefresh();
+});
