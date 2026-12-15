@@ -8872,6 +8872,7 @@ async fn channel_rosters_for_user(
                     name: client.name.clone(),
                     own_channel: Some(own_channel),
                     talks_on_own_channel: client.tx.contains(&own_channel),
+                    talks_to: sorted_unique_channels(client.tx.clone()),
                     ..Default::default()
                 })
             })
@@ -8919,6 +8920,11 @@ async fn channel_rosters_for_user(
                         talks_on_own_channel: session
                             .own_channel
                             .is_some_and(|own| session.tx_channels.contains(&own)),
+                        talks_to: if session.own_channel == Some(channel_id) {
+                            sorted_unique_channels(session.tx_channels.iter().copied().collect())
+                        } else {
+                            Vec::new()
+                        },
                     })
                 })
                 .collect::<Vec<_>>();
@@ -12727,6 +12733,13 @@ mod tests {
                 .map(|m| (m.user_id, m.own_channel, m.present, m.talks_on_own_channel))
                 .collect::<Vec<_>>()
         };
+        // Others see whether its calls can reach them.
+        let talks_to = |id| {
+            let roster = rosters.iter().find(|r| r.channel_id == id).unwrap();
+            roster.members[0].talks_to.clone()
+        };
+        assert_eq!(talks_to(2), [1]);
+        assert_eq!(talks_to(3), [3]);
         assert_eq!(members(2), [(2, Some(2), false, false)]);
         assert_eq!(members(3), [(3, Some(3), false, true)]);
         // Connected stations are listed once, from their session.

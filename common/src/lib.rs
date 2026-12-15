@@ -1468,6 +1468,10 @@ pub struct ChannelPresenceMember {
     /// only hear it when they listen to that channel.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub talks_on_own_channel: bool,
+    /// Where the member may talk. Only sent on its own channel, so that others
+    /// can tell whether its calls reach them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub talks_to: Vec<ChannelId>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -2985,6 +2989,7 @@ mod tests {
                 keyed: true,
                 own_channel: None,
                 talks_on_own_channel: false,
+                talks_to: Vec::new(),
             }],
         };
         let event = ControlEvent::PresenceUpdate {

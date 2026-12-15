@@ -1062,6 +1062,7 @@ function renderRoutePanel() {
       ? talkKeyTile(id, canTalk, subline)
       : routeTile(id, 'listen', allowed('allow_channels'), subline);
     tile.classList.toggle('selected', listening);
+    tile.classList.toggle('reachable', !listening && callsOnly && callsReachMe(id));
     tile.classList.toggle('calling', callers.length > 0);
     tile.classList.toggle('incoming', incoming.length > 0);
     tile.classList.toggle('speaking', incoming.some(member => member.transmitting));
@@ -1146,8 +1147,18 @@ function channelBelongsToStation(id) {
   return owners.length > 0 && !owners.some(member => member.talks_on_own_channel);
 }
 
+// Whether I hear the station of this key when it calls me, even without
+// listening to its channel: it talks to my own channel or to one I listen to.
+function callsReachMe(id) {
+  const heard = new Set([ownChannel(), ...(state?.listen || []).map(Number)]);
+  const owners = channelOwners(id);
+  return (rosterForChannel(id)?.members || [])
+    .some(member => owners.includes(Number(member.user_id))
+      && (member.talks_to || []).some(ch => heard.has(Number(ch))));
+}
+
 function ownersKey() {
-  return displayedChannels().map(id => `${id}:${channelOwners(id).join(',')}:${channelBelongsToStation(id)}`).join(';');
+  return displayedChannels().map(id => `${id}:${channelOwners(id).join(',')}:${channelBelongsToStation(id)}:${callsReachMe(id)}`).join(';');
 }
 
 // What the knob of a channel key sets: the stations it reaches, whose calls

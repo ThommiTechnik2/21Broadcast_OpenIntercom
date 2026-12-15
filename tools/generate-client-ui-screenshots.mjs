@@ -71,7 +71,7 @@ function json(value) {
 // `callers` hold their talk key to it.
 function sampleRosters(own, ownName, callers = []) {
   const member = (user_id, name, own_channel, active = false) => ({
-    user_id, name, present: true, transmitting: active, keyed: active, own_channel
+    user_id, name, present: true, transmitting: active, keyed: active, own_channel, talks_to: [own]
   });
   const rosters = [
     { channel_id: 1, name: 'Programm', members: [] },

@@ -35,6 +35,7 @@
   --lcd-dim: #87949b;
   --led-yellow: #f5d742;
   --led-blue: #58b7ff;
+  --led-green: #43e06b;
   --led-off: #24292d;
   --font-lcd: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
   --live: #d01f1f;
@@ -721,6 +722,11 @@ h2 {
 
 .route-tile:not(.selected) .key-leds i.lit {
   background: #4a5257;
+}
+
+/* Not monitored, but its calls to me always come through. */
+.route-tile.reachable .key-leds i.lit {
+  background: var(--led-green);
 }
 
 /* No talk key, only listening: a flat window instead of a raised key. */
