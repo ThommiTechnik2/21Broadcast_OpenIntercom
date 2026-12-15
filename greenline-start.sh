@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Startet den GreenLine-Server und alle Sprechstellen dieses Rechners.
 #
-#   ./greenline-start.sh          Server und alle Sprechstellen aus der Konfiguration
+#   ./greenline-start.sh          Server und die Sprechstellen, die schon an diesem Rechner laufen
 #   ./greenline-start.sh 1 2      Server und nur die Sprechstellen 1 und 2
 #   ./greenline-start.sh server   nur der Server
 #
@@ -31,7 +31,8 @@ command -v cargo >/dev/null || PATH="$HOME/.cargo/bin:$PATH"
 command -v cargo >/dev/null || { echo "Rust (cargo) fehlt."; exit 1; }
 
 # Eine Zeile pro Sprechstelle: ID, Geräte-UID, Name. Handys, Raspberry Pi und
-# Beltpacks starten selbst und fehlen deshalb hier.
+# Beltpacks starten selbst und fehlen deshalb hier. Sprechstellen ohne Gerät
+# starten nur, wenn ihre Nummer angegeben ist.
 stations() {
   [ -f "$STATE" ] || return 0
   python3 - "$STATE" "$@" <<'PY'
@@ -47,6 +48,8 @@ for client in state.get("clients", []):
         continue
     if wanted and user_id not in wanted:
         continue
+    if not wanted and not device:
+        continue
     uid = device.get("client_uid") or client.get("client_uid") or "-"
     print(user_id, uid, client.get("name") or f"Sprechstelle {user_id}", sep="\t")
 PY
@@ -58,7 +61,7 @@ else
   case "$*" in *[!0-9\ ]*) echo "Bitte nur Nummern von Sprechstellen angeben."; exit 1 ;; esac
   command -v python3 >/dev/null || { echo "python3 fehlt."; exit 1; }
   LIST="$(stations "$@")"
-  [ -n "$LIST" ] || echo "Keine passende Sprechstelle in $STATE gefunden, es startet nur der Server."
+  [ -n "$LIST" ] || echo "Keine passende Sprechstelle gefunden, es startet nur der Server. Eine bestimmte startest Du mit ihrer Nummer, z. B. ./greenline-start.sh 1"
 fi
 
 echo "Programme bauen (beim ersten Mal dauert das ein paar Minuten) …"

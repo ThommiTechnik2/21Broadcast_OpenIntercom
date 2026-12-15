@@ -58,8 +58,8 @@ Die Admin-Oberfläche öffnest Du unter `http://127.0.0.1:40002/admin/`.
 
 Das Startskript liest die Sprechstellen aus `intercom-state.json` und startet
 den Server und alle, die auf diesem Rechner laufen. Handys, Raspberry Pi und
-Beltpacks starten selbst und werden übersprungen. `./greenline-start.sh 1 2`
-startet nur die Sprechstellen 1 und 2, `./greenline-start.sh server` nur den
+Beltpacks starten selbst und werden übersprungen, ebenso Sprechstellen, die
+noch kein Gerät haben. `./greenline-start.sh 1 2` startet nur die Sprechstellen 1 und 2, `./greenline-start.sh server` nur den
 Server. Die Protokolle liegen in `target/greenline`.
 
 **Server als Dienst auf AlmaLinux 10:** Das Skript baut den Server, öffnet die
@@ -189,7 +189,8 @@ Open the admin UI at `http://127.0.0.1:40002/admin/`.
 and `greenline-stop.command` on macOS, or run `./greenline-start.sh` and
 `./greenline-stop.sh` on Linux. The start script reads the stations from
 `intercom-state.json` and starts the server plus every station that runs on
-this computer; phones, Pis and beltpacks start themselves and are skipped.
+this computer; phones, Pis and beltpacks start themselves and are skipped,
+as are stations without a device yet.
 `./greenline-start.sh 1 2` starts only stations 1 and 2,
 `./greenline-start.sh server` only the server. Logs are in `target/greenline`.
 
