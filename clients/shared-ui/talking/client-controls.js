@@ -75,7 +75,7 @@ function message(text, kind = 'ok') {
 
 async function api(path, opts = {}) {
   if (!clientApi?.request) {
-    throw new Error('Client controls API adapter is not loaded.');
+    throw new Error('Die Verbindung zur Bedienung ist nicht geladen.');
   }
   return clientApi.request(path, opts);
 }
@@ -356,9 +356,9 @@ function sortedChannels(values) {
 
 function codecName(codec) {
   return {
-    pcm16: 'PCM Low CPU',
-    pcm24: 'PCM Balanced',
-    pcm48: 'PCM High Quality',
+    pcm16: 'PCM wenig CPU-Last',
+    pcm24: 'PCM ausgewogen',
+    pcm48: 'PCM hohe Qualität',
     opus: 'Opus'
   }[codec] || codec || '-';
 }
@@ -373,9 +373,9 @@ function normalizeOpusProfile(profile) {
 }
 
 function backendName(value) {
-  if (value === 'voice_processing') return 'voice processing';
-  if (value === 'raw') return 'raw';
-  if (value === 'auto') return 'auto';
+  if (value === 'voice_processing') return 'Sprachbearbeitung';
+  if (value === 'raw') return 'unbearbeitet';
+  if (value === 'auto') return 'automatisch';
   return value || '-';
 }
 
@@ -396,25 +396,25 @@ function allowed(key) {
 function lockedLabels() {
   const l = locks();
   const labels = [];
-  if (l.allow_local_api === false) labels.push('local controls');
-  if (l.allow_channels === false) labels.push('channels');
-  if (l.allow_volumes === false) labels.push('volumes');
-  if (l.allow_codec === false) labels.push('codec');
-  if (l.allow_talk_mode === false) labels.push('talk mode');
-  if (l.allow_priority === false) labels.push('priority');
-  if (l.allow_buttons === false) labels.push('buttons');
+  if (l.allow_local_api === false) labels.push('Bedienung vor Ort');
+  if (l.allow_channels === false) labels.push('Kanäle');
+  if (l.allow_volumes === false) labels.push('Lautstärken');
+  if (l.allow_codec === false) labels.push('Codec');
+  if (l.allow_talk_mode === false) labels.push('Sprechmodus');
+  if (l.allow_priority === false) labels.push('Priorität');
+  if (l.allow_buttons === false) labels.push('Tasten');
   if (l.allow_ifb === false) labels.push('IFB');
   return labels;
 }
 
-function setControl(id, enabled, title = 'Locked by admin') {
+function setControl(id, enabled, title = 'Vom Admin gesperrt') {
   const el = $(id);
   if (!el) return;
   el.disabled = !enabled;
   el.title = enabled ? '' : title;
 }
 
-function setControls(selector, enabled, title = 'Locked by admin') {
+function setControls(selector, enabled, title = 'Vom Admin gesperrt') {
   document.querySelectorAll(selector).forEach(el => {
     el.disabled = !enabled;
     el.title = enabled ? '' : title;
@@ -479,7 +479,7 @@ function channelNames(ids) {
 function talkTargetText(channels, users = []) {
   const names = [
     ...channelNames(channels),
-    ...users.map(user => `${displayNameForUser(user)} (direct)`)
+    ...users.map(user => `${displayNameForUser(user)} (direkt)`)
   ];
   return names.join(', ');
 }
@@ -519,13 +519,13 @@ function rosterNameForUser(id) {
 
 function displayNameForUser(id, preferredName) {
   const name = String(preferredName || rosterNameForUser(id) || '').trim();
-  return name || `Client ${id}`;
+  return name || `Sprechstelle ${id}`;
 }
 
 function assignedClientLabel() {
   const userId = state?.user_id ?? '-';
   const name = String(state?.name || '').trim();
-  return name ? `User ID ${userId} - ${name}` : `User ID ${userId}`;
+  return name ? `${userId} – ${name}` : `Sprechstelle ${userId}`;
 }
 
 function directCallName(call, side) {
@@ -538,7 +538,7 @@ function directCallSummary() {
     .map(call => {
       const caller = directCallName(call, 'caller');
       const target = directCallName(call, 'target');
-      return `${caller} -> ${target}${call.duck ? ' duck' : ''}`;
+      return `${caller} -> ${target}${call.duck ? ' (absenken)' : ''}`;
     })
     .join(',') || '-';
 }
@@ -548,12 +548,12 @@ function buttonActionSummary(button) {
     .map(action => {
       if (action.type === 'transmit') {
         const target = talkTargetText(action.channels || [], action.users || []);
-        return `${button.exclusive ? 'only ' : ''}→ ${target || 'nobody'}`;
+        return `${button.exclusive ? 'nur ' : ''}→ ${target || 'niemand'}`;
       }
-      if (action.type === 'alert') return `alert ${(action.targets || []).length}`;
+      if (action.type === 'alert') return `Meldung an ${(action.targets || []).length}`;
       return action.type;
     })
-    .join(' | ') || 'no actions';
+    .join(' | ') || 'keine Aktionen';
 }
 
 function normalizeButtonColor(value) {
@@ -694,7 +694,7 @@ function removeNumberFrom(list, value) {
 function channelName(id) {
   const roster = rosterForChannel(id);
   const name = String(roster?.name || '').trim();
-  return name || `Channel ${id}`;
+  return name || `Kanal ${id}`;
 }
 
 const channelIcons = {
@@ -709,11 +709,11 @@ function channelIconTag(kind, label, extraClass = '') {
 
 function channelStatusTags(listening, regularTx, activeTalk) {
   const tags = [];
-  if (listening) tags.push(channelIconTag('listen', 'Listening'));
+  if (listening) tags.push(channelIconTag('listen', 'Wird gehört'));
   if (regularTx) {
-    tags.push(channelIconTag('tx', activeTalk ? 'Talking' : 'Regular TX', activeTalk ? 'talking' : ''));
+    tags.push(channelIconTag('tx', activeTalk ? 'Spricht' : 'Sprechen möglich', activeTalk ? 'talking' : ''));
   } else if (activeTalk) {
-    tags.push(channelIconTag('tx', 'Talking', 'talking'));
+    tags.push(channelIconTag('tx', 'Spricht', 'talking'));
   }
   return tags.join('');
 }
@@ -742,7 +742,7 @@ async function refresh() {
     rebuildDerivedState();
     render();
   } catch (err) {
-    setText('status-tag', 'Server error');
+    setText('status-tag', 'Serverfehler');
     const statusTag = $('status-tag');
     if (statusTag) statusTag.className = 'tag error';
     message(String(err), 'error');
@@ -786,18 +786,18 @@ function renderStatus() {
     statusTag.textContent = serverConnectionLabel(connection);
     statusTag.className = `tag ${serverConnectionClass(connection)}`;
   }
-  setText('operator-state', activeChannels.length ? 'Talking' : state.talk_mode === 'muted' ? 'Muted' : 'Ready');
-  setText('client-title', state.name ? `${state.user_id} ${state.name}` : `Client ${state.user_id}`);
+  setText('operator-state', activeChannels.length ? 'Spricht' : state.talk_mode === 'muted' ? 'Stumm' : 'Bereit');
+  setText('client-title', state.name ? `${state.user_id} ${state.name}` : `Sprechstelle ${state.user_id}`);
   setText('identity-card-value', assignedClientLabel());
   setText(
     'connection-label',
     state.talk_mode === 'muted'
-      ? 'Talk controls muted'
+      ? 'Sprechtasten gesperrt (stumm)'
       : activeChannels.length || activeTalkUsers().length
-        ? `Talking to ${talkTargetText(activeChannels, activeTalkUsers())}`
+        ? `Spricht zu ${talkTargetText(activeChannels, activeTalkUsers())}`
         : state.talk_mode === 'open'
-          ? 'Open mic on all talk channels'
-          : 'Hold a talk tile · double-tap to latch'
+          ? 'Mikrofon offen auf allen Sprechkanälen'
+          : 'Sprechtaste halten · doppelt tippen zum Rasten'
   );
   setText('user', state.user_id);
   setText('name-label', state.name || '-');
@@ -812,20 +812,20 @@ function renderStatus() {
   const transportTelemetry = telemetry.client_transport || {};
   setText('telemetry-runtime-label', telemetry.runtime ? `${runtime.client_kind || 'client'} ${runtime.phase || 'running'}` : '-');
   setText('telemetry-audio-label', telemetry.audio ? `${audio.backend || '-'} ${levelText(audio.input?.rms)}` : '-');
-  setText('telemetry-transport-label', telemetry.client_transport ? `RX ${transportTelemetry.udp_rx_packets || 0} TX ${transportTelemetry.tx_packets || 0} drop ${(transportTelemetry.malformed_packets || 0) + (transportTelemetry.decode_errors || 0) + (transportTelemetry.packet_encode_errors || 0) + (transportTelemetry.tx_queue_drops || 0) + (transportTelemetry.tx_send_failures || 0)}` : `U/O ${playbackTelemetry.underflows || 0}/${playbackTelemetry.overflows || 0}`);
+  setText('telemetry-transport-label', telemetry.client_transport ? `RX ${transportTelemetry.udp_rx_packets || 0} TX ${transportTelemetry.tx_packets || 0} verworfen ${(transportTelemetry.malformed_packets || 0) + (transportTelemetry.decode_errors || 0) + (transportTelemetry.packet_encode_errors || 0) + (transportTelemetry.tx_queue_drops || 0) + (transportTelemetry.tx_send_failures || 0)}` : `U/O ${playbackTelemetry.underflows || 0}/${playbackTelemetry.overflows || 0}`);
   setText('codec-label', codecName(state.codec));
   setText('supported-label', (state.supported_codecs || []).map(codecName).join(', ') || '-');
   setText('active-buttons-label', csv(state.active_buttons));
   setText('active-calls-label', directCallSummary());
   setText('last-caller-label', state.last_direct_caller || '-');
-  setText('input-backend-label', `${backendName(state.active_input_backend)} (requested ${backendName(state.requested_input_backend)})`);
-  setText('lockout-label', lockedLabels().join(', ') || 'none');
-  setText('route-summary', `${(state.listen || []).length} listen / ${activeChannels.length} talking`);
-  setText('button-summary', `${(state.buttons || []).length} available`);
+  setText('input-backend-label', `${backendName(state.active_input_backend)} (angefordert: ${backendName(state.requested_input_backend)})`);
+  setText('lockout-label', lockedLabels().join(', ') || 'nichts');
+  setText('route-summary', `${(state.listen || []).length} gehört / ${activeChannels.length} sprechen`);
+  setText('button-summary', `${(state.buttons || []).length} verfügbar`);
   const channelViewToggle = $('channel-view-toggle');
   if (channelViewToggle) {
-    channelViewToggle.textContent = showAllChannels ? 'All' : 'Assigned';
-    channelViewToggle.title = showAllChannels ? 'Showing all server channels' : 'Showing assigned channels only';
+    channelViewToggle.textContent = showAllChannels ? 'Alle' : 'Zugewiesen';
+    channelViewToggle.title = showAllChannels ? 'Alle Kanäle des Servers werden gezeigt' : 'Nur zugewiesene Kanäle werden gezeigt';
     channelViewToggle.setAttribute('aria-pressed', showAllChannels ? 'true' : 'false');
   }
 
@@ -836,9 +836,9 @@ function renderStatus() {
 }
 
 function serverConnectionLabel(connection) {
-  if (connection === 'connected') return 'Server connected';
-  if (connection === 'disconnected') return 'Server disconnected';
-  return 'Server reconnecting';
+  if (connection === 'connected') return 'Server verbunden';
+  if (connection === 'disconnected') return 'Server getrennt';
+  return 'Verbinde neu';
 }
 
 function serverConnectionClass(connection) {
@@ -854,7 +854,7 @@ function renderChannels() {
   const talking = activeTalkChannels();
   const ids = displayedChannels();
   if (!ids.length) {
-    box.innerHTML = `<span class="muted">${showAllChannels ? 'No server channels available.' : 'No assigned channels configured.'}</span>`;
+    box.innerHTML = `<span class="muted">${showAllChannels ? 'Keine Kanäle auf dem Server.' : 'Keine Kanäle zugewiesen.'}</span>`;
     return;
   }
   for (const id of ids) {
@@ -867,8 +867,8 @@ function renderChannels() {
     row.type = 'button';
     row.className = `channel-row ${expandedChannels.has(id) ? 'expanded' : ''}`;
     row.setAttribute('aria-expanded', expandedChannels.has(id) ? 'true' : 'false');
-    row.innerHTML = `<div><div class="channel-name">${escapeHtml(channelName(id))}</div><div class="muted">${state.vol?.[id] && state.vol[id] !== 1 ? `gain ${state.vol[id]}` : 'normal gain'}${roster?.members?.length ? ` | ${roster.members.length} present` : ''}</div></div><div class="channel-tags">${channelStatusTags(listening, regularTx, activeTalk)}</div>`;
-    row.title = 'Click to show roster. Long-press or right-click for channel settings.';
+    row.innerHTML = `<div><div class="channel-name">${escapeHtml(channelName(id))}</div><div class="muted">${state.vol?.[id] && state.vol[id] !== 1 ? `Gain ${state.vol[id]}` : 'Gain normal'}${roster?.members?.length ? ` | ${roster.members.length} anwesend` : ''}</div></div><div class="channel-tags">${channelStatusTags(listening, regularTx, activeTalk)}</div>`;
+    row.title = 'Klicken zeigt die Teilnehmer. Lange drücken oder Rechtsklick öffnet die Kanaleinstellungen.';
     row.onclick = () => {
       if (suppressNextChannelClick) {
         suppressNextChannelClick = false;
@@ -886,8 +886,8 @@ function renderChannels() {
       foldout.className = 'channel-foldout';
       const members = roster?.members || [];
       foldout.innerHTML = members.length
-        ? members.map(member => `<div class="member-row"><span><span class="member-name">${member.name || 'Client'} ${member.user_id}</span> <span class="muted">${member.present ? 'present' : 'offline'}</span></span><span class="channel-tags">${member.transmitting ? '<span class="tag talk">transmitting</span>' : ''}${!member.present ? '<span class="tag offline">offline</span>' : ''}</span></div>`).join('')
-        : '<span class="muted">No clients present.</span>';
+        ? members.map(member => `<div class="member-row"><span><span class="member-name">${member.name || 'Sprechstelle'} ${member.user_id}</span> <span class="muted">${member.present ? 'anwesend' : 'offline'}</span></span><span class="channel-tags">${member.transmitting ? '<span class="tag talk">sendet</span>' : ''}${!member.present ? '<span class="tag offline">offline</span>' : ''}</span></div>`).join('')
+        : '<span class="muted">Niemand anwesend.</span>';
       item.appendChild(foldout);
     }
     box.appendChild(item);
@@ -1027,7 +1027,7 @@ function renderRoutePanel() {
   const talkIds = orderedChannels(state.tx || []);
   const muted = state.talk_mode === 'muted';
   if (!talkIds.length) {
-    talkBox.innerHTML = '<span class="muted">No talk channels assigned.</span>';
+    talkBox.innerHTML = '<span class="muted">Keine Sprechkanäle zugewiesen.</span>';
   }
   const calls = callRouting();
   for (const id of talkIds) {
@@ -1044,8 +1044,8 @@ function renderRoutePanel() {
     tile.classList.toggle('latched', latched);
     tile.setAttribute('aria-pressed', latched ? 'true' : 'false');
     tile.title = muted
-      ? 'Muted'
-      : latched ? 'Latched open - tap to close' : 'Hold to talk, double-tap to latch';
+      ? 'Stumm'
+      : latched ? 'Gerastet – antippen zum Schließen' : 'Halten zum Sprechen, doppelt tippen zum Rasten';
     talkBox.appendChild(panelKey(tile, talkGainTarget(id), channelName(id)));
   }
   for (const id of ids) {
@@ -1058,8 +1058,8 @@ function renderRoutePanel() {
     const incoming = own ? calls.unmapped : incomingTalkers(id);
     const present = (rosterForChannel(id)?.members || []).filter(member => member.present).length;
     const subline = incoming.length
-      ? `▶ ${incoming.map(talkerName).join(', ')}${own ? ' · hold to reply' : ''}`
-      : own ? 'own channel' : `${selected ? '' : 'off · '}${present} present`;
+      ? `▶ ${incoming.map(talkerName).join(', ')}${own ? ' · halten zum Antworten' : ''}`
+      : own ? 'eigener Kanal' : `${selected ? '' : 'aus · '}${present} anwesend`;
     const tile = own
       ? ownChannelTile(id, incoming, subline)
       : routeTile(id, 'listen', canEdit, subline);
@@ -1069,10 +1069,10 @@ function renderRoutePanel() {
     tile.classList.toggle('speaking', incoming.some(member => member.transmitting));
     tile.setAttribute('aria-pressed', selected ? 'true' : 'false');
     tile.title = own
-      ? (incoming.length ? 'Hold to reply to the caller' : 'Own channel - always listened')
+      ? (incoming.length ? 'Halten, um dem Rufer zu antworten' : 'Eigener Kanal – wird immer gehört')
       : incoming.length && !selected
-        ? 'Someone is talking here - tap to listen'
-        : selected ? 'Tap to stop listening' : 'Tap to listen';
+        ? 'Hier spricht jemand – antippen zum Mithören'
+        : selected ? 'Antippen: nicht mehr hören' : 'Antippen: mithören';
     listenBox.appendChild(panelKey(tile, { kind: 'vol', ids: [id] }, channelName(id)));
   }
   const summary = $('talk-target-summary');
@@ -1106,7 +1106,7 @@ function dbToGain(db) {
 }
 
 function dbText(db) {
-  if (db <= GAIN_OFF_DB) return 'off';
+  if (db <= GAIN_OFF_DB) return 'aus';
   return `${db > 0 ? '+' : ''}${db} dB`;
 }
 
@@ -1201,14 +1201,14 @@ const HEADPHONES_ICON = '<svg class="knob-icon" viewBox="0 0 24 24" aria-hidden=
 function volumeKnob(target, name) {
   const enabled = allowed('allow_volumes') && locks().allow_local_api !== false;
   const what = target.kind === 'talker_vol'
-    ? `Listening volume of ${target.ids.map(id => displayNameForUser(id)).join(', ')}`
-    : `Listening volume of channel ${name}`;
+    ? `Hörlautstärke von ${target.ids.map(id => displayNameForUser(id)).join(', ')}`
+    : `Hörlautstärke Kanal ${name}`;
   const wrap = document.createElement('div');
   wrap.className = 'knob-wrap';
   wrap.innerHTML = `<div class="volume-knob" role="slider"><span class="knob-cap"></span>${HEADPHONES_ICON}</div><span class="knob-value" aria-hidden="true"></span>`;
   const knob = wrap.firstElementChild;
   knob.tabIndex = enabled ? 0 : -1;
-  knob.title = enabled ? `${what} - drag up/down or scroll, double-click for 0 dB` : 'Volumes locked by admin';
+  knob.title = enabled ? `${what} – nach oben/unten ziehen oder Mausrad, Doppelklick für 0 dB` : 'Lautstärken vom Admin gesperrt';
   knob.setAttribute('aria-label', what);
   knob.setAttribute('aria-valuemin', String(GAIN_OFF_DB));
   knob.setAttribute('aria-valuemax', String(GAIN_MAX_DB));
@@ -1327,7 +1327,7 @@ function talkKeyTile(id, enabled) {
   tile.type = 'button';
   tile.className = 'route-tile tx-tile';
   tile.disabled = !enabled;
-  tile.innerHTML = `<span class="route-tile-name">${escapeHtml(channelName(id))}</span>${latchedChannel(id) ? '<span class="route-tile-sub">latched</span>' : ''}`;
+  tile.innerHTML = `<span class="route-tile-name">${escapeHtml(channelName(id))}</span>${latchedChannel(id) ? '<span class="route-tile-sub">gerastet</span>' : ''}`;
   let pressStartedAt = 0;
   let unlatching = false;
   bindPressHold(tile, () => {
@@ -1452,15 +1452,15 @@ function renderChannelSettings() {
   if (selectedChannelId === null) return;
   const d = ensureDraft();
   setText('channel-settings-title', channelName(selectedChannelId));
-  setText('channel-settings-legend', `Channel ${selectedChannelId}`);
+  setText('channel-settings-legend', `Kanal ${selectedChannelId}`);
   if ($('channel-listen-toggle')) $('channel-listen-toggle').checked = d.listen.includes(selectedChannelId);
   if ($('channel-tx-toggle')) $('channel-tx-toggle').checked = d.tx.includes(selectedChannelId);
   if ($('channel-gain-input')) $('channel-gain-input').value = d.vol[selectedChannelId] ?? 1;
-  setControl('channel-listen-toggle', allowed('allow_channels'), 'Channels locked by admin');
-  setControl('channel-tx-toggle', allowed('allow_channels'), 'Channels locked by admin');
-  setControl('channel-gain-input', allowed('allow_volumes'), 'Volumes locked by admin');
-  setControl('channel-settings-remove', allowed('allow_channels'), 'Channels locked by admin');
-  setControl('channel-settings-save', locks().allow_local_api !== false, 'Local controls locked by admin');
+  setControl('channel-listen-toggle', allowed('allow_channels'), 'Kanäle vom Admin gesperrt');
+  setControl('channel-tx-toggle', allowed('allow_channels'), 'Kanäle vom Admin gesperrt');
+  setControl('channel-gain-input', allowed('allow_volumes'), 'Lautstärken vom Admin gesperrt');
+  setControl('channel-settings-remove', allowed('allow_channels'), 'Kanäle vom Admin gesperrt');
+  setControl('channel-settings-save', locks().allow_local_api !== false, 'Bedienung vor Ort vom Admin gesperrt');
 }
 
 async function saveChannelSettings() {
@@ -1493,7 +1493,7 @@ function renderAlerts() {
   const show = alerts.length || emergency?.active;
   const panel = $('alerts-panel');
   if (panel) panel.hidden = !show;
-  setText('alerts-summary', emergency?.active ? 'emergency' : alerts.length ? `${alerts.length} active` : '');
+  setText('alerts-summary', emergency?.active ? 'Notruf' : alerts.length ? `${alerts.length} aktiv` : '');
   const box = $('alerts');
   if (!box) return;
   box.innerHTML = '';
@@ -1501,15 +1501,15 @@ function renderAlerts() {
     const row = document.createElement('div');
     row.className = 'alert-row';
     const source = escapeHtml(displayNameForUser(emergency.source, emergency.source_name));
-    row.innerHTML = `<div><div class="channel-name">Emergency from ${source}</div><div class="muted">${emergency.mute_others ? 'Normal audio muted' : 'Normal audio ducked'} for ${csv(emergency.recipients)}.</div></div>`;
+    row.innerHTML = `<div><div class="channel-name">Notruf von ${source}</div><div class="muted">${emergency.mute_others ? 'Normaler Ton stumm' : 'Normaler Ton abgesenkt'} bei ${csv(emergency.recipients)}.</div></div>`;
     box.appendChild(row);
   }
   for (const alert of alerts) {
     const row = document.createElement('div');
     row.className = 'alert-row';
     const sender = escapeHtml(displayNameForUser(alert.sender, alert.sender_name));
-    const message = escapeHtml(alert.message || 'Call alert');
-    row.innerHTML = `<div><div class="channel-name">Alert from ${sender}</div><div class="muted">${message}</div></div><button type="button" data-ack="${alert.id}">Ack</button>`;
+    const message = escapeHtml(alert.message || 'Ruf');
+    row.innerHTML = `<div><div class="channel-name">Meldung von ${sender}</div><div class="muted">${message}</div></div><button type="button" data-ack="${alert.id}">Quittieren</button>`;
     box.appendChild(row);
   }
   box.querySelectorAll('[data-ack]').forEach(button => {
@@ -1531,7 +1531,7 @@ function activeIfbSources() {
     const roster = rosterForChannel(ch);
     for (const member of roster?.members || []) {
       if (member.transmitting && member.user_id !== state.user_id) {
-        sources.push(`${member.name || 'Client'} ${member.user_id} on ch ${ch}`);
+        sources.push(`${member.name || 'Sprechstelle'} ${member.user_id} auf Kanal ${ch}`);
       }
     }
   }
@@ -1546,14 +1546,14 @@ function renderCuePanel() {
   const show = (ifb.enabled && ifbSources.length) || activeCalls.length || hasReply;
   const panel = $('cue-panel');
   if (panel) panel.hidden = !show;
-  setText('cue-summary', ifbSources.length ? 'interrupt active' : activeCalls.length ? 'direct call' : hasReply ? 'reply available' : '');
+  setText('cue-summary', ifbSources.length ? 'Unterbrechung aktiv' : activeCalls.length ? 'Direktruf' : hasReply ? 'Antwort möglich' : '');
   const box = $('cue-list');
   if (!box) return;
   box.innerHTML = '';
   for (const source of ifbSources) {
     const row = document.createElement('div');
     row.className = 'cue-row';
-    row.innerHTML = `<div><div class="channel-name">Interrupt: ${source}</div><div class="muted">Program ${csv(ifb.program)} ducks to ${ifb.duck_gain ?? 0.125}.</div></div><span class="tag talk">IFB</span>`;
+    row.innerHTML = `<div><div class="channel-name">Unterbrechung: ${source}</div><div class="muted">Programm ${csv(ifb.program)} wird auf ${ifb.duck_gain ?? 0.125} abgesenkt.</div></div><span class="tag talk">IFB</span>`;
     box.appendChild(row);
   }
   for (const call of activeCalls) {
@@ -1561,18 +1561,18 @@ function renderCuePanel() {
     row.className = 'cue-row';
     const fromSelf = Number(call.caller) === Number(state.user_id);
     const otherName = escapeHtml(fromSelf ? directCallName(call, 'target') : directCallName(call, 'caller'));
-    const title = fromSelf ? `Call to ${otherName}` : `Call from ${otherName}`;
+    const title = fromSelf ? `Ruf an ${otherName}` : `Ruf von ${otherName}`;
     const replyButton = !fromSelf && Number(state.last_direct_caller) === Number(call.caller)
-      ? '<button data-reply-direct-call type="button">Reply</button>'
-      : '<span class="tag talk">call</span>';
-    row.innerHTML = `<div><div class="channel-name">${title}</div><div class="muted">${call.duck ? 'Ducking other audio' : 'Normal mix'}.</div></div>${replyButton}`;
+      ? '<button data-reply-direct-call type="button">Antworten</button>'
+      : '<span class="tag talk">Ruf</span>';
+    row.innerHTML = `<div><div class="channel-name">${title}</div><div class="muted">${call.duck ? 'Übriger Ton abgesenkt' : 'Normaler Mix'}.</div></div>${replyButton}`;
     box.appendChild(row);
   }
   if (hasReply && !activeCalls.some(call => Number(call.caller) === Number(state.last_direct_caller))) {
     const row = document.createElement('div');
     row.className = 'cue-row';
     const caller = escapeHtml(displayNameForUser(state.last_direct_caller));
-    row.innerHTML = `<div><div class="channel-name">Reply to ${caller}</div><div class="muted">Tap to toggle a direct reply.</div></div><button data-reply-direct-call type="button">Reply</button>`;
+    row.innerHTML = `<div><div class="channel-name">Antwort an ${caller}</div><div class="muted">Antippen schaltet die direkte Antwort ein und aus.</div></div><button data-reply-direct-call type="button">Antworten</button>`;
     box.appendChild(row);
   }
   box.querySelectorAll('[data-reply-direct-call]').forEach(button => {
@@ -1630,14 +1630,14 @@ function renderRouteEditor() {
   if (!box) return;
   const channels = allDraftChannels();
   if (!channels.length) {
-    box.innerHTML = '<span class="muted">No routing channels configured.</span>';
+    box.innerHTML = '<span class="muted">Keine Kanäle eingerichtet.</span>';
     return;
   }
   box.innerHTML = '';
   for (const ch of channels) {
     const row = document.createElement('div');
     row.className = 'config-row';
-    row.innerHTML = `<div class="config-row-head"><span class="config-title">Channel ${ch}</span><button data-route-remove="${ch}" type="button">Remove</button></div><div class="config-controls"><label class="pill-toggle"><input data-route-listen="${ch}" type="checkbox" ${d.listen.includes(ch) ? 'checked' : ''}> Listen</label><label class="pill-toggle"><input data-route-tx="${ch}" type="checkbox" ${d.tx.includes(ch) ? 'checked' : ''}> Regular TX</label><label>Receive Gain<input data-route-gain="${ch}" type="number" min="0" max="2" step="0.05" value="${d.vol[ch] ?? 1}"></label></div>`;
+    row.innerHTML = `<div class="config-row-head"><span class="config-title">Kanal ${ch}</span><button data-route-remove="${ch}" type="button">Entfernen</button></div><div class="config-controls"><label class="pill-toggle"><input data-route-listen="${ch}" type="checkbox" ${d.listen.includes(ch) ? 'checked' : ''}> Hören</label><label class="pill-toggle"><input data-route-tx="${ch}" type="checkbox" ${d.tx.includes(ch) ? 'checked' : ''}> Sprechen</label><label>Hör-Gain<input data-route-gain="${ch}" type="number" min="0" max="2" step="0.05" value="${d.vol[ch] ?? 1}"></label></div>`;
     box.appendChild(row);
   }
   box.querySelectorAll('[data-route-listen]').forEach(input => {
@@ -1679,14 +1679,14 @@ function renderTalkerGainEditor() {
   if (!box) return;
   const talkers = sortedNumbers(Object.keys(d.talker_vol));
   if (!talkers.length) {
-    box.innerHTML = '<span class="muted">No per-talker gain overrides.</span>';
+    box.innerHTML = '<span class="muted">Kein eigener Gain pro Sprecher.</span>';
     return;
   }
   box.innerHTML = '';
   for (const id of talkers) {
     const row = document.createElement('div');
     row.className = 'config-row';
-    row.innerHTML = `<div class="config-row-head"><span class="config-title">Talker ${id}</span><button data-talker-remove="${id}" type="button">Remove</button></div><label>Gain<input data-talker-gain="${id}" type="number" min="0" max="2" step="0.05" value="${d.talker_vol[id] ?? 1}"></label>`;
+    row.innerHTML = `<div class="config-row-head"><span class="config-title">Sprecher ${id}</span><button data-talker-remove="${id}" type="button">Entfernen</button></div><label>Gain<input data-talker-gain="${id}" type="number" min="0" max="2" step="0.05" value="${d.talker_vol[id] ?? 1}"></label>`;
     box.appendChild(row);
   }
   box.querySelectorAll('[data-talker-gain]').forEach(input => {
@@ -1710,14 +1710,14 @@ function renderIfbEditor() {
   if (!box) return;
   const channels = sortedChannels([...d.ifb.program, ...d.ifb.interrupt]);
   if (!channels.length) {
-    box.innerHTML = '<span class="muted">No IFB program or interrupt channels.</span>';
+    box.innerHTML = '<span class="muted">Keine IFB-Kanäle für Programm oder Unterbrechung.</span>';
     return;
   }
   box.innerHTML = '';
   for (const ch of channels) {
     const row = document.createElement('div');
     row.className = 'config-row';
-    row.innerHTML = `<div class="config-row-head"><span class="config-title">Channel ${ch}</span><button data-ifb-remove="${ch}" type="button">Remove</button></div><div class="config-controls"><label class="pill-toggle"><input data-ifb-program="${ch}" type="checkbox" ${d.ifb.program.includes(ch) ? 'checked' : ''}> Program</label><label class="pill-toggle"><input data-ifb-interrupt="${ch}" type="checkbox" ${d.ifb.interrupt.includes(ch) ? 'checked' : ''}> Interrupt</label></div>`;
+    row.innerHTML = `<div class="config-row-head"><span class="config-title">Kanal ${ch}</span><button data-ifb-remove="${ch}" type="button">Entfernen</button></div><div class="config-controls"><label class="pill-toggle"><input data-ifb-program="${ch}" type="checkbox" ${d.ifb.program.includes(ch) ? 'checked' : ''}> Programm</label><label class="pill-toggle"><input data-ifb-interrupt="${ch}" type="checkbox" ${d.ifb.interrupt.includes(ch) ? 'checked' : ''}> Unterbrechung</label></div>`;
     box.appendChild(row);
   }
   box.querySelectorAll('[data-ifb-program]').forEach(input => {
@@ -1771,7 +1771,7 @@ async function saveConfig() {
   try {
     await api('/config', { method: 'PUT', body: JSON.stringify(configBody()) });
     dirty = false;
-    message('Config submitted to server');
+    message('Einstellungen an den Server gesendet');
     await refresh();
   } catch (err) {
     message(String(err), 'error');
@@ -1787,7 +1787,7 @@ async function saveGain() {
         speaker_gain: Number($('speaker-gain-input')?.value ?? 1)
       })
     });
-    message('Gain updated');
+    message('Gain übernommen');
     await refresh();
   } catch (err) {
     message(String(err), 'error');
@@ -1832,12 +1832,12 @@ function renderButtons() {
     button.type = 'button';
     button.className = `special-talk ${active ? 'active' : ''}`;
     button.innerHTML = `<span class="key-leds" aria-hidden="true">${'<i></i>'.repeat(8)}</span><span>${escapeHtml(b.label || b.id)}</span>`;
-    button.title = mode === 'latching' ? 'Tap to toggle this action.' : 'Hold to run this action; release to stop transmit actions.';
+    button.title = mode === 'latching' ? 'Antippen schaltet die Aktion um.' : 'Halten löst die Aktion aus, Loslassen beendet das Senden.';
     applyButtonColor(button, b);
     button.disabled = !allowed('allow_buttons');
     const meta = document.createElement('div');
     meta.className = 'button-meta';
-    meta.textContent = `${mode} | ${buttonActionSummary(b)}`;
+    meta.textContent = `${mode === 'latching' ? 'rastend' : 'tastend'} | ${buttonActionSummary(b)}`;
     card.appendChild(button);
     card.appendChild(meta);
     if (mode === 'latching') {
@@ -1875,14 +1875,14 @@ function renderIfb() {
   const el = $('ifb');
   if (!el) return;
   el.innerHTML = ifb.enabled
-    ? `Program ${csv(ifb.program)} ducks to ${ifb.duck_gain} while interrupt ${csv(ifb.interrupt)} is active`
-    : '<span class="muted">Disabled</span>';
+    ? `Programm ${csv(ifb.program)} wird auf ${ifb.duck_gain} abgesenkt, solange Unterbrechung ${csv(ifb.interrupt)} aktiv ist`
+    : '<span class="muted">Ausgeschaltet</span>';
 }
 
 function renderTalkControls() {
   const muted = state.talk_mode === 'muted';
   if ($('mute')) {
-    $('mute').textContent = muted ? 'Unmute' : 'Mute';
+    $('mute').textContent = muted ? 'Stumm aufheben' : 'Stumm';
     $('mute').classList.toggle('active', muted);
   }
   if ($('talk')) {
@@ -1891,8 +1891,8 @@ function renderTalkControls() {
     const live = regularTalkDown || regularTalkActive();
     const suppressed = live && exclusiveButtonActive();
     const target = talkTargetText(state.tx || []);
-    const label = suppressed ? 'Open mic (held off)' : 'Open mic · LIVE';
-    const markup = `<span class="talk-label">${escapeHtml(label)}</span><span class="talk-target">${target ? `→ ${escapeHtml(target)} · tap to close` : 'tap to close'}</span>`;
+    const label = suppressed ? 'Mikrofon offen (unterbrochen)' : 'Mikrofon offen · LIVE';
+    const markup = `<span class="talk-label">${escapeHtml(label)}</span><span class="talk-target">${target ? `→ ${escapeHtml(target)} · antippen zum Schließen` : 'antippen zum Schließen'}</span>`;
     if (talk.dataset.markup !== markup) {
       talk.innerHTML = markup;
       talk.dataset.markup = markup;
@@ -1900,12 +1900,12 @@ function renderTalkControls() {
     // Talking happens on the channel tiles. The big button only appears while
     // the legacy talk mode "open" keeps every talk channel live, to close it.
     talk.hidden = muted || !open;
-    talk.title = 'Tap to close the open mic';
+    talk.title = 'Antippen schließt das offene Mikrofon';
     talk.classList.toggle('active', live && !suppressed);
     talk.classList.toggle('latched', open);
   }
-  setControl('mute', allowed('allow_talk_mode'), 'Talk mode locked by admin');
-  setControl('talk', locks().allow_local_api !== false, 'Local controls locked by admin');
+  setControl('mute', allowed('allow_talk_mode'), 'Sprechmodus vom Admin gesperrt');
+  setControl('talk', locks().allow_local_api !== false, 'Bedienung vor Ort vom Admin gesperrt');
 }
 
 function renderCapabilityPanels() {
@@ -1915,19 +1915,19 @@ function renderCapabilityPanels() {
   });
   const macosSupported = capability('macosMicrophoneModes', false) && state.macos_microphone_mode !== undefined;
   if ($('macos-mic-mode-row')) $('macos-mic-mode-row').hidden = !macosSupported;
-  setText('macos-mic-mode-label', macosSupported ? `Current mode: ${state.macos_microphone_mode || 'standard'}` : '');
+  setText('macos-mic-mode-label', macosSupported ? `Aktueller Modus: ${state.macos_microphone_mode || 'standard'}` : '');
   if ($('settings-open')) $('settings-open').hidden = !capability('runtimeSettings', true);
   if ($('setup-open')) $('setup-open').hidden = !mobileShell();
 }
 
 function renderLockout() {
-  setControls('#route-editor input,#route-editor button,#route-channel-input,#route-add-listen,#route-add-tx', allowed('allow_channels'), 'Channels locked by admin');
-  setControls('#route-editor [data-route-gain],#talker-gain-editor input,#talker-gain-editor button,#talker-id-input,#talker-gain-input,#talker-add', allowed('allow_volumes'), 'Volumes locked by admin');
+  setControls('#route-editor input,#route-editor button,#route-channel-input,#route-add-listen,#route-add-tx', allowed('allow_channels'), 'Kanäle vom Admin gesperrt');
+  setControls('#route-editor [data-route-gain],#talker-gain-editor input,#talker-gain-editor button,#talker-id-input,#talker-gain-input,#talker-add', allowed('allow_volumes'), 'Lautstärken vom Admin gesperrt');
   setControl('codec-input', allowed('allow_codec'));
   setControl('opus-profile-input', allowed('allow_codec'));
   setControl('talk-mode-input', allowed('allow_talk_mode'));
   setControl('priority-input', allowed('allow_priority'));
-  setControls('#ifb-enabled,#ifb-channel-input,#ifb-add-program,#ifb-add-interrupt,#ifb-duck-gain,#ifb-editor input,#ifb-editor button', allowed('allow_ifb'), 'IFB locked by admin');
+  setControls('#ifb-enabled,#ifb-channel-input,#ifb-add-program,#ifb-add-interrupt,#ifb-duck-gain,#ifb-editor input,#ifb-editor button', allowed('allow_ifb'), 'IFB vom Admin gesperrt');
   setControl('save-config', locks().allow_local_api !== false);
 }
 

@@ -156,7 +156,7 @@ PoE-Switch ── RJ45 ── ESP32-S3-ETH ──┬── SPI ── Display
 | Zustand | Anzeige | Bedeutung |
 |---|---|---|
 | Verbunden | grün | Server und Funk in Ordnung |
-| Funkstörung | gelb | Server da, Funkchip antwortet nicht oder sendet nicht |
+| Funkmodul gestört | gelb | Server da, Funkchip antwortet nicht oder sendet nicht |
 | Nicht angebunden | rot | Netz da, Server nicht erreichbar |
 | Kein Netzwerk | rot, blinkend | PoE da, aber keine IP-Adresse |
 | Nicht freigegeben | blau | Antenne ist neu und wartet auf Freigabe im Admin |
@@ -198,18 +198,19 @@ Gewinn externer Antennen.
 Antennen haben eine eigene Liste. Sie sind keine Sprechteilnehmer und tauchen
 nicht bei den Clients auf.
 
-- **Dashboard:** Kachel „Antennas 3 / 4“. Offline, Funkstörung und wartende
-  Freigaben stehen auch unter „Warnings“.
+- **Übersicht:** Kachel „Antennen 3 / 4“. Offline, Funkstörung und wartende
+  Freigaben stehen auch unter „Warnungen“.
 - **Seite `/admin/antennas/`:** Name, Ort, Status, Funk, Beltpacks, IP, zuletzt
-  gesehen, Firmware. Aktionen: Approve, Reject, Identify, Edit, Delete.
+  gesehen, Firmware. Aktionen: Freigeben, Ablehnen, Blinken lassen,
+  Bearbeiten, Löschen.
 
 | Status im Admin | Bedeutung |
 |---|---|
-| connected | Server und Funk in Ordnung |
-| radio fault | Antenne da, Funkchip meldet Störung oder einen unbekannten Zustand |
-| no radio module | Antennen-Kopf ohne Funkmodul (Etappe 2) |
+| verbunden | Server und Funk in Ordnung |
+| Funkmodul gestört | Antenne da, Funkchip meldet Störung oder einen unbekannten Zustand |
+| kein Funkmodul | Antennen-Kopf ohne Funkmodul (Etappe 2) |
 | offline | seit über 6 s keine Meldung |
-| waiting for approval | neu, muss freigegeben werden |
+| wartet auf Freigabe | neu, muss freigegeben werden |
 
 ### Protokoll für die Firmware
 

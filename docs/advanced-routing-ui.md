@@ -45,12 +45,12 @@ zurück, auch wenn `talker_vol` seine eigene Benutzer-ID enthält.
 Die Admin-Oberfläche teilt die erweiterten Bedienelemente jetzt in klarere
 Bereiche auf:
 
-- Dashboard: Live Talk Matrix (wer spricht wohin, wer hört zu), online/offline,
+- Übersicht: Live-Sprechmatrix (wer spricht wohin, wer hört zu), online/offline,
   Pegel, Warnungen, Zustand der Warteschlangen, Limiter, Tasten.
 - Client-Editor: Soll-Konfiguration eines Clients mit strukturierten
   Bedienelementen für Codec, Sprechmodus, Priorität, Routing, eigenen Kanal,
   Kachel-Reihenfolge, Tasten, IFB und Sprecher-Verstärkungen.
-- Live Talk Matrix (Dashboard und Routing-Seite): Sprechstellen als Zeilen,
+- Live-Sprechmatrix (Übersicht und Routing-Seite): Sprechstellen als Zeilen,
   Kanäle als Spalten; zeigt Hören/Sprechen-Rechte, aktives Sprechen,
   Direktrufe und Kanäle ohne Zuhörer.
 - Mix-Matrix: Clients als Zeilen, Kanäle als Spalten, für Hören, reguläres
@@ -73,9 +73,9 @@ das maßgebliche `config_update` zurückschickt.
 Die Client-Oberfläche soll sich an den Aufgaben im Einsatz orientieren:
 
 - Status und Diagnose
-- Talk-Kacheln pro Kanal (halten = sprechen, doppeltippen = rastend)
-- Listen-Kacheln pro Kanal mit Ruf-Anzeige; eigener Kanal immer gehört
-- Ruf auf dem eigenen Kanal: Talk-Kachel des Rufers leuchtet, halten =
+- Sprechen-Kacheln pro Kanal (halten = sprechen, doppeltippen = rastend)
+- Hören-Kacheln pro Kanal mit Ruf-Anzeige; eigener Kanal immer gehört
+- Ruf auf dem eigenen Kanal: Sprechen-Kachel des Rufers leuchtet, halten =
   antworten
 - dedizierte Tasten, Stummschaltung
 - lokale Mikrofon-/Lautsprecher-Verstärkung

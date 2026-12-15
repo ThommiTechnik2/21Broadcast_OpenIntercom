@@ -3278,7 +3278,7 @@ async fn delete_device_handler(
     let client_uid = client_uid.trim().to_string();
     if client_uid.is_empty() {
         return Err(AdminApiError::BadRequest(
-            "device UID cannot be empty".to_string(),
+            "Geräte-UID darf nicht leer sein".to_string(),
         ));
     }
     let admin_snapshot = {
@@ -3324,7 +3324,7 @@ async fn update_device_enrollment(
             .any(|device| device.client_uid != client_uid && device.user_id == user_id)
         {
             return Err(AdminApiError::BadRequest(format!(
-                "user_id {user_id} is already assigned to another device"
+                "ID {user_id} gehört schon zu einem anderen Gerät"
             )));
         }
 
@@ -3441,7 +3441,7 @@ async fn put_preset_handler(
     };
     if preset.name.is_empty() {
         return Err(AdminApiError::BadRequest(
-            "preset name cannot be empty".to_string(),
+            "Name des Presets darf nicht leer sein".to_string(),
         ));
     }
 
@@ -3483,7 +3483,7 @@ async fn apply_preset_handler(
     };
     let Some(preset) = preset else {
         return Err(AdminApiError::BadRequest(format!(
-            "unknown preset `{preset_id}`"
+            "Preset `{preset_id}` gibt es nicht"
         )));
     };
 
@@ -3503,7 +3503,7 @@ async fn put_template_handler(
     };
     if template.name.is_empty() {
         return Err(AdminApiError::BadRequest(
-            "template name cannot be empty".to_string(),
+            "Name der Vorlage darf nicht leer sein".to_string(),
         ));
     }
 
@@ -3589,7 +3589,9 @@ async fn admin_send_alert_handler(
         ControlResponse::Ack => {
             let alerts = state.alerts.read().await;
             let Some(alert) = alerts.last() else {
-                return Err(AdminApiError::Internal("alert was not created".to_string()));
+                return Err(AdminApiError::Internal(
+                    "Meldung wurde nicht erstellt".to_string(),
+                ));
             };
             let sessions = state.sessions.read().await;
             Ok(Json(alert_status_with_sessions(alert, &sessions)))
@@ -3766,27 +3768,25 @@ async fn start_model_download(
 ) -> Result<ModelDownloadStatus, AdminApiError> {
     let model_id = request.id.trim();
     if model_id.is_empty() {
-        return Err(AdminApiError::BadRequest(
-            "model id is required".to_string(),
-        ));
+        return Err(AdminApiError::BadRequest("Modell-ID fehlt".to_string()));
     }
     let manifest = load_model_catalog()?;
     let entry = manifest
         .models
         .into_iter()
         .find(|entry| entry.id == model_id)
-        .ok_or_else(|| AdminApiError::BadRequest(format!("unknown model id `{model_id}`")))?;
+        .ok_or_else(|| AdminApiError::BadRequest(format!("Modell `{model_id}` gibt es nicht")))?;
     if !entry.available {
         return Err(AdminApiError::BadRequest(format!(
-            "model `{}` is not available for download yet",
+            "Modell `{}` lässt sich noch nicht herunterladen",
             entry.id
         )));
     }
     let url = entry.url.clone().ok_or_else(|| {
-        AdminApiError::BadRequest(format!("model `{}` does not have a curated URL", entry.id))
+        AdminApiError::BadRequest(format!("Modell `{}` hat keine hinterlegte URL", entry.id))
     })?;
     entry.sha256.as_ref().ok_or_else(|| {
-        AdminApiError::BadRequest(format!("model `{}` does not have a checksum", entry.id))
+        AdminApiError::BadRequest(format!("Modell `{}` hat keine Prüfsumme", entry.id))
     })?;
     validate_model_url(&url, &manifest.source_policy.allowed_host, &entry.filename)
         .map_err(AdminApiError::BadRequest)?;
@@ -3812,7 +3812,7 @@ async fn start_model_download(
                 ModelDownloadState::Queued | ModelDownloadState::Downloading
             ) {
                 return Err(AdminApiError::BadRequest(format!(
-                    "model `{}` is already downloading",
+                    "Modell `{}` wird schon heruntergeladen",
                     entry.id
                 )));
             }
@@ -4123,7 +4123,7 @@ async fn download_model_file(
     if actual_sha256 != expected_sha256 {
         let _ = tokio::fs::remove_file(&temp_path).await;
         bail!(
-            "checksum mismatch for {}: expected {}, got {}",
+            "Prüfsumme von {} stimmt nicht: erwartet {}, erhalten {}",
             entry.filename,
             expected_sha256,
             actual_sha256
@@ -4157,7 +4157,7 @@ fn admin_warnings(
                 Some(AdminWarning {
                     user_id: client.user_id,
                     message: format!(
-                        "desired codec {:?} is not supported by this connected client; using {:?}",
+                        "gewünschter Codec {:?} wird von der verbundenen Sprechstelle nicht unterstützt; benutzt wird {:?}",
                         client.codec, session.codec
                     ),
                 })
@@ -4179,11 +4179,9 @@ fn admin_warnings(
         if client.stereo.enabled && !session.stereo_status.active {
             warnings.push(AdminWarning {
                 user_id: client.user_id,
-                message: session
-                    .stereo_status
-                    .warning
-                    .clone()
-                    .unwrap_or_else(|| "stereo receive is configured but inactive".to_string()),
+                message: session.stereo_status.warning.clone().unwrap_or_else(|| {
+                    "Stereo hören ist eingestellt, aber nicht aktiv".to_string()
+                }),
             });
         }
     }
@@ -4192,7 +4190,7 @@ fn admin_warnings(
         for message in &device.warnings {
             warnings.push(AdminWarning {
                 user_id: device.user_id,
-                message: format!("device {}: {message}", device.client_uid),
+                message: format!("Gerät {}: {message}", device.client_uid),
             });
         }
         let live_count = sessions
@@ -4202,7 +4200,10 @@ fn admin_warnings(
         if live_count > 1 {
             warnings.push(AdminWarning {
                 user_id: device.user_id,
-                message: format!("device {} has multiple live sessions", device.client_uid),
+                message: format!(
+                    "Gerät {} ist mehrfach gleichzeitig verbunden",
+                    device.client_uid
+                ),
             });
         }
     }
@@ -4223,13 +4224,13 @@ fn admin_warnings(
                 Some(codec_config) if !codec_config.server_control_enabled => {
                     warnings.push(AdminWarning {
                         user_id: client.user_id,
-                        message: "ESP32 audio override is configured, but the client reports local menuconfig audio settings".to_string(),
+                        message: "ESP32-Ton soll vom Server gesteuert werden, die Sprechstelle meldet aber eigene menuconfig-Einstellungen".to_string(),
                     });
                 }
                 None => warnings.push(AdminWarning {
                     user_id: client.user_id,
                     message:
-                        "ESP32 audio override is configured, but this client has not reported ESP32 capture health".to_string(),
+                        "ESP32-Ton soll vom Server gesteuert werden, die Sprechstelle hat aber noch keine ESP32-Messwerte gemeldet".to_string(),
                 }),
                 _ => {}
             }
@@ -4247,7 +4248,7 @@ fn admin_warnings(
                     warnings.push(AdminWarning {
                         user_id: client.user_id,
                         message: format!(
-                            "ESP32 audio hardware reports {} Hz; the Ai-Thinker ES8388 firmware baseline expects a fixed 48000 Hz hardware path with software conversion for pcm16/pcm24/pcm48",
+                            "ESP32-Audiohardware meldet {} Hz; die Firmware für das Ai-Thinker-Board mit ES8388 erwartet fest 48000 Hz und rechnet pcm16/pcm24/pcm48 in Software um",
                             reported_hardware_rate
                         ),
                     });
@@ -4257,7 +4258,7 @@ fn admin_warnings(
                         warnings.push(AdminWarning {
                             user_id: client.user_id,
                             message: format!(
-                                "ESP32 reports active codec {:?} but the server is sending {:?}",
+                                "ESP32 meldet den aktiven Codec {:?}, der Server sendet aber {:?}",
                                 active_codec, session.codec
                             ),
                         });
@@ -4284,7 +4285,7 @@ fn admin_warnings(
                 warnings.push(AdminWarning {
                     user_id: client.user_id,
                     message: format!(
-                        "configured button `{}` is not advertised by this connected client",
+                        "eingerichtete Taste `{}` wird von der verbundenen Sprechstelle nicht gemeldet",
                         button.id
                     ),
                 });
@@ -4317,7 +4318,7 @@ fn bridge_status_warnings(session: &SessionStatus) -> Vec<AdminWarning> {
             warnings.push(AdminWarning {
                 user_id: session.user_id,
                 message: format!(
-                    "bridge transmits and listens on channel(s) {}; separate bridge input and output routes to avoid feedback",
+                    "Bridge sendet und hört auf Kanal {}; Eingang und Ausgang der Bridge trennen, sonst droht Rückkopplung",
                     overlap
                         .iter()
                         .map(ToString::to_string)
@@ -4330,13 +4331,13 @@ fn bridge_status_warnings(session: &SessionStatus) -> Vec<AdminWarning> {
             common::BridgeMode::Input if !bridge.listen.is_empty() => warnings.push(AdminWarning {
                 user_id: session.user_id,
                 message:
-                    "input bridge reports listen channels; input-only bridges should only transmit production audio into intercom"
+                    "Eingangs-Bridge meldet Hörkanäle; sie sollte nur Ton in die Intercom senden"
                         .to_string(),
             }),
             common::BridgeMode::Output if !bridge.tx.is_empty() => warnings.push(AdminWarning {
                 user_id: session.user_id,
                 message:
-                    "output bridge reports TX channels; output-only bridges should only receive an intercom mix"
+                    "Ausgangs-Bridge meldet Sprechkanäle; sie sollte nur einen Intercom-Mix empfangen"
                         .to_string(),
             }),
             _ => {}
@@ -4362,7 +4363,7 @@ fn workflow_validation_warnings(admin_state: &PersistedAdminState) -> Vec<AdminW
         if client.tx.contains(&CHANNEL_PA) && !is_pa_bridge {
             warnings.push(AdminWarning {
                 user_id: client.user_id,
-                message: "PA is configured as a regular TX channel; use a dedicated PA button route instead".to_string(),
+                message: "PA ist als normaler Sprechkanal eingerichtet; besser eine eigene Taste für PA benutzen".to_string(),
             });
         }
 
@@ -4375,7 +4376,7 @@ fn workflow_validation_warnings(admin_state: &PersistedAdminState) -> Vec<AdminW
                 warnings.push(AdminWarning {
                     user_id: client.user_id,
                     message: format!(
-                        "bridge desired config both listens and transmits on channel(s) {}; split bridge input/output aliases or use different channels to prevent feedback",
+                        "Bridge ist auf Kanal {} zum Hören und Senden eingerichtet; Eingang und Ausgang trennen oder verschiedene Kanäle benutzen, sonst droht Rückkopplung",
                         overlap
                             .iter()
                             .map(ToString::to_string)
@@ -4390,13 +4391,14 @@ fn workflow_validation_warnings(admin_state: &PersistedAdminState) -> Vec<AdminW
             if client.ifb.program.is_empty() {
                 warnings.push(AdminWarning {
                     user_id: client.user_id,
-                    message: "IFB is enabled but has no program channels".to_string(),
+                    message: "IFB ist eingeschaltet, hat aber keine Programmkanäle".to_string(),
                 });
             }
             if client.ifb.interrupt.is_empty() {
                 warnings.push(AdminWarning {
                     user_id: client.user_id,
-                    message: "IFB is enabled but has no interrupt channels".to_string(),
+                    message: "IFB ist eingeschaltet, hat aber keine Unterbrechungskanäle"
+                        .to_string(),
                 });
             }
             for channel in &client.ifb.interrupt {
@@ -4404,7 +4406,7 @@ fn workflow_validation_warnings(admin_state: &PersistedAdminState) -> Vec<AdminW
                     warnings.push(AdminWarning {
                         user_id: client.user_id,
                         message: format!(
-                            "IFB interrupt channel {channel} is not in this client's listen channels"
+                            "IFB-Unterbrechungskanal {channel} wird von dieser Sprechstelle nicht gehört"
                         ),
                     });
                 }
@@ -4415,13 +4417,13 @@ fn workflow_validation_warnings(admin_state: &PersistedAdminState) -> Vec<AdminW
             if !client.tx.contains(&CHANNEL_PROGRAM) {
                 warnings.push(AdminWarning {
                     user_id: client.user_id,
-                    message: "program bridge should transmit into the Program channel".to_string(),
+                    message: "Programm-Bridge sollte in den Kanal Program senden".to_string(),
                 });
             }
             if !matches!(client.talk_mode, TalkMode::Open) {
                 warnings.push(AdminWarning {
                     user_id: client.user_id,
-                    message: "program bridge should use open talk mode so program audio is continuously available".to_string(),
+                    message: "Programm-Bridge sollte den Sprechmodus „Offen“ benutzen, damit der Programmton immer anliegt".to_string(),
                 });
             }
         }
@@ -4430,13 +4432,13 @@ fn workflow_validation_warnings(admin_state: &PersistedAdminState) -> Vec<AdminW
             if !client.tx.is_empty() {
                 warnings.push(AdminWarning {
                     user_id: client.user_id,
-                    message: "PA bridge should not have TX channels".to_string(),
+                    message: "PA-Bridge sollte keine Sprechkanäle haben".to_string(),
                 });
             }
             if !matches!(client.talk_mode, TalkMode::Muted) {
                 warnings.push(AdminWarning {
                     user_id: client.user_id,
-                    message: "PA bridge should stay muted; it should only receive PA channel audio"
+                    message: "PA-Bridge sollte stumm bleiben; sie soll nur den PA-Kanal empfangen"
                         .to_string(),
                 });
             }
@@ -4451,7 +4453,7 @@ fn workflow_validation_warnings(admin_state: &PersistedAdminState) -> Vec<AdminW
             warnings.push(AdminWarning {
                 user_id: client.user_id,
                 message:
-                    "listen-only IFB client still allows local route, talk-mode, button, or IFB edits"
+                    "IFB-Sprechstelle soll nur hören, darf aber Routing, Sprechmodus, Tasten oder IFB selbst ändern"
                         .to_string(),
             });
         }
@@ -4466,7 +4468,7 @@ fn capture_health_warnings(user_id: UserId, capture: &CaptureHealthStatus) -> Ve
             warnings.push(AdminWarning {
                 user_id,
                 message: format!(
-                    "Desktop capture is clipping after mic gain ({} samples in last report); lower mic gain or OS input level",
+                    "Mikrofon übersteuert nach dem Gain ({} Samples in der letzten Meldung); Mikrofon-Gain oder Eingangspegel im System senken",
                     desktop.post_gain_clipped_samples
                 ),
             });
@@ -4475,7 +4477,7 @@ fn capture_health_warnings(user_id: UserId, capture: &CaptureHealthStatus) -> Ve
             warnings.push(AdminWarning {
                 user_id,
                 message: format!(
-                    "Desktop capture reached full scale before local gain ({} samples in last report); lower the operating system input level or move the mic farther away",
+                    "Mikrofon übersteuert schon vor dem Gain ({} Samples in der letzten Meldung); Eingangspegel im System senken oder mehr Abstand zum Mikrofon",
                     desktop.pre_gain_clipped_samples
                 ),
             });
@@ -4483,20 +4485,20 @@ fn capture_health_warnings(user_id: UserId, capture: &CaptureHealthStatus) -> Ve
         if desktop.post_gain.peak > 0.92 && desktop.post_gain_clipped_samples == 0 {
             warnings.push(AdminWarning {
                 user_id,
-                message: "Desktop capture is close to clipping after mic gain".to_string(),
+                message: "Mikrofon ist nach dem Gain kurz vor dem Übersteuern".to_string(),
             });
         }
         if desktop.post_gain.rms < 0.003 && desktop.post_gain.peak < 0.02 {
             warnings.push(AdminWarning {
                 user_id,
-                message: "Desktop capture is nearly silent; check selected input device, input channel, and mic permissions".to_string(),
+                message: "Mikrofon ist fast stumm; Eingangsgerät, Eingangskanal und Mikrofon-Freigabe prüfen".to_string(),
             });
         }
         if desktop.dropped_frames > 0 {
             warnings.push(AdminWarning {
                 user_id,
                 message: format!(
-                    "Desktop capture dropped {} local mic frames before network send",
+                    "{} Mikrofon-Frames gingen schon vor dem Senden verloren",
                     desktop.dropped_frames
                 ),
             });
@@ -4513,7 +4515,7 @@ fn capture_health_warnings(user_id: UserId, capture: &CaptureHealthStatus) -> Ve
         warnings.push(AdminWarning {
             user_id,
             message: format!(
-                "ESP32 capture is clipping (raw {}, software {} samples in last report)",
+                "ESP32-Aufnahme übersteuert (Hardware {}, Software {} Samples in der letzten Meldung)",
                 capture.raw_clipped_samples, capture.software_clipped_samples
             ),
         });
@@ -4522,7 +4524,7 @@ fn capture_health_warnings(user_id: UserId, capture: &CaptureHealthStatus) -> Ve
         warnings.push(AdminWarning {
             user_id,
             message: format!(
-                "ESP32 playback jitter buffer underflowed {} times; increase playback jitter/prefill or check Wi-Fi jitter",
+                "Wiedergabepuffer des ESP32 lief {} mal leer; Puffer vergrößern oder WLAN prüfen",
                 capture.playback_underflows
             ),
         });
@@ -4531,7 +4533,7 @@ fn capture_health_warnings(user_id: UserId, capture: &CaptureHealthStatus) -> Ve
         warnings.push(AdminWarning {
             user_id,
             message: format!(
-                "ESP32 playback jitter buffer overflowed {} times; reduce jitter buffer delay or check bursty server delivery",
+                "Wiedergabepuffer des ESP32 lief {} mal über; Puffer verkleinern oder prüfen, ob Pakete stoßweise ankommen",
                 capture.playback_overflows
             ),
         });
@@ -4544,7 +4546,7 @@ fn capture_health_warnings(user_id: UserId, capture: &CaptureHealthStatus) -> Ve
         warnings.push(AdminWarning {
             user_id,
             message: format!(
-                "ESP32 playback I2S timing warnings: gaps {}, slow writes {}, short writes {}; audio task or codec writes are missing deadlines",
+                "ESP32-Wiedergabe mit I2S-Zeitfehlern: Lücken {}, langsam geschrieben {}, zu kurz geschrieben {}; Audio-Task oder Codec kommt nicht nach",
                 capture.playback_i2s_gap_warnings,
                 capture.playback_i2s_slow_warnings,
                 capture.playback_i2s_short_warnings
@@ -4555,7 +4557,7 @@ fn capture_health_warnings(user_id: UserId, capture: &CaptureHealthStatus) -> Ve
         warnings.push(AdminWarning {
             user_id,
             message: format!(
-                "ESP32 heap low-water mark is {} bytes; reduce buffers/features if this keeps dropping",
+                "Freier ESP32-Speicher war zuletzt nur {} Byte; bei weiterem Sinken Puffer oder Funktionen reduzieren",
                 capture.min_free_heap_bytes
             ),
         });
@@ -4563,21 +4565,21 @@ fn capture_health_warnings(user_id: UserId, capture: &CaptureHealthStatus) -> Ve
     if is_esp32 && capture.selected.peak > 0.92 && capture.raw_clipped_samples == 0 {
         warnings.push(AdminWarning {
             user_id,
-            message: "ESP32 capture is close to clipping; lower ES8388 PGA gain before using software gain".to_string(),
+            message: "ESP32-Aufnahme kurz vor dem Übersteuern; zuerst den PGA-Gain im ES8388 senken, dann den Software-Gain".to_string(),
         });
     }
     if is_esp32 && capture.selected.rms < 0.003 && capture.selected.peak < 0.02 {
         warnings.push(AdminWarning {
             user_id,
             message:
-                "ESP32 capture is nearly silent; check ADC input, mic wiring, or selected channel"
+                "ESP32-Aufnahme ist fast stumm; ADC-Eingang, Verkabelung des Mikrofons oder gewählten Kanal prüfen"
                     .to_string(),
         });
     }
     if is_esp32 && capture.adc_input == "difference" && capture.capture_channel == "average" {
         warnings.push(AdminWarning {
             user_id,
-            message: "ESP32 differential mic is using average capture; this can cancel voice. Use left or right, then compare capture health.".to_string(),
+            message: "Differenzielles ESP32-Mikrofon nutzt den Mittelwert beider Kanäle; das kann die Stimme auslöschen. Links oder rechts wählen und die Messwerte vergleichen.".to_string(),
         });
     }
     if is_esp32
@@ -4588,7 +4590,7 @@ fn capture_health_warnings(user_id: UserId, capture: &CaptureHealthStatus) -> Ve
         warnings.push(AdminWarning {
             user_id,
             message:
-                "ESP32 mic is low and ES8388 ALC is off; enable ALC before raising software gain"
+                "ESP32-Mikrofon ist leise und die ALC im ES8388 aus; zuerst ALC einschalten, dann den Software-Gain erhöhen"
                     .to_string(),
         });
     }
@@ -4596,7 +4598,7 @@ fn capture_health_warnings(user_id: UserId, capture: &CaptureHealthStatus) -> Ve
         warnings.push(AdminWarning {
             user_id,
             message: format!(
-                "ESP32 capture has high DC offset ({:.1}%); keep the capture high-pass enabled and check analog input bias",
+                "ESP32-Aufnahme hat viel Gleichspannungsanteil ({:.1} %); Hochpass eingeschaltet lassen und den analogen Eingang prüfen",
                 capture.selected.dc_offset * 100.0
             ),
         });
@@ -4608,7 +4610,7 @@ fn capture_health_warnings(user_id: UserId, capture: &CaptureHealthStatus) -> Ve
     {
         warnings.push(AdminWarning {
             user_id,
-            message: "ESP32 right input is much stronger than selected left channel; try capture channel `right` or `average`".to_string(),
+            message: "Rechter ESP32-Eingang ist viel lauter als der gewählte linke; Aufnahmekanal „Rechts“ oder „Mittelwert“ probieren".to_string(),
         });
     }
     if is_esp32
@@ -4618,7 +4620,7 @@ fn capture_health_warnings(user_id: UserId, capture: &CaptureHealthStatus) -> Ve
     {
         warnings.push(AdminWarning {
             user_id,
-            message: "ESP32 left input is much stronger than selected right channel; try capture channel `left` or `average`".to_string(),
+            message: "Linker ESP32-Eingang ist viel lauter als der gewählte rechte; Aufnahmekanal „Links“ oder „Mittelwert“ probieren".to_string(),
         });
     }
     if let Some(playback) = &capture.playback {
@@ -4626,7 +4628,7 @@ fn capture_health_warnings(user_id: UserId, capture: &CaptureHealthStatus) -> Ve
             warnings.push(AdminWarning {
                 user_id,
                 message: format!(
-                    "Client playback underflowed {} times; increase jitter/prefill or check network jitter",
+                    "Wiedergabepuffer lief {} mal leer; Jitterpuffer vergrößern oder Netzwerk prüfen",
                     playback.underflows
                 ),
             });
@@ -4635,7 +4637,7 @@ fn capture_health_warnings(user_id: UserId, capture: &CaptureHealthStatus) -> Ve
             warnings.push(AdminWarning {
                 user_id,
                 message: format!(
-                    "Client playback overflowed {} times; reduce jitter buffer delay or check bursty delivery",
+                    "Wiedergabepuffer lief {} mal über; Jitterpuffer verkleinern oder prüfen, ob Pakete stoßweise ankommen",
                     playback.overflows
                 ),
             });
@@ -4646,7 +4648,7 @@ fn capture_health_warnings(user_id: UserId, capture: &CaptureHealthStatus) -> Ve
             warnings.push(AdminWarning {
                 user_id,
                 message: format!(
-                    "Client dropped audio packets: malformed {}, decode errors {}",
+                    "Sprechstelle hat Audiopakete verworfen: fehlerhaft {}, Dekodierfehler {}",
                     transport.malformed_packets, transport.decode_errors
                 ),
             });
@@ -4655,7 +4657,7 @@ fn capture_health_warnings(user_id: UserId, capture: &CaptureHealthStatus) -> Ve
             warnings.push(AdminWarning {
                 user_id,
                 message: format!(
-                    "Client transmit path dropped audio: queue drops {}, send failures {}",
+                    "Beim Senden ging Ton verloren: Warteschlange {}, Sendefehler {}",
                     transport.tx_queue_drops, transport.tx_send_failures
                 ),
             });
@@ -4789,7 +4791,7 @@ async fn admin_add_transcript_handler(
 ) -> Result<Json<TranscriptSegment>, AdminApiError> {
     if body.text.trim().is_empty() {
         return Err(AdminApiError::BadRequest(
-            "transcript text cannot be empty".to_string(),
+            "Transkript darf nicht leer sein".to_string(),
         ));
     }
     Ok(Json(
@@ -4863,7 +4865,7 @@ async fn handle_control_connection(
                                 }
                             }
                             Err(err) => ControlResponse::Error {
-                                message: format!("parse control message: {err}"),
+                                message: format!("Steuernachricht nicht lesbar: {err}"),
                             },
                         };
                         if let Err(err) = write.send(Message::Text(serde_json::to_string(&response)?)).await {
@@ -5087,7 +5089,7 @@ async fn apply_control(state: &ServerState, control: ControlMessage) -> ControlR
         }
         ControlMessage::AudioCodec { user_id, codec } => {
             if let Err(message) =
-                ensure_control_allowed(state, user_id, |lockout| lockout.allow_codec, "codec").await
+                ensure_control_allowed(state, user_id, |lockout| lockout.allow_codec, "Codec").await
             {
                 return ControlResponse::Error { message };
             }
@@ -5104,7 +5106,7 @@ async fn apply_control(state: &ServerState, control: ControlMessage) -> ControlR
                 state,
                 user_id,
                 |lockout| lockout.allow_talk_mode,
-                "talk mode",
+                "Sprechmodus",
             )
             .await
             {
@@ -5138,9 +5140,13 @@ async fn apply_control(state: &ServerState, control: ControlMessage) -> ControlR
             action,
         } => apply_channel_talk_event(state, user_id, channel, action).await,
         ControlMessage::Priority { user_id, active } => {
-            if let Err(message) =
-                ensure_control_allowed(state, user_id, |lockout| lockout.allow_priority, "priority")
-                    .await
+            if let Err(message) = ensure_control_allowed(
+                state,
+                user_id,
+                |lockout| lockout.allow_priority,
+                "Priorität",
+            )
+            .await
             {
                 return ControlResponse::Error { message };
             }
@@ -5165,7 +5171,7 @@ async fn apply_control(state: &ServerState, control: ControlMessage) -> ControlR
             pressed,
         } => {
             if let Err(message) =
-                ensure_control_allowed(state, user_id, |lockout| lockout.allow_buttons, "buttons")
+                ensure_control_allowed(state, user_id, |lockout| lockout.allow_buttons, "Tasten")
                     .await
             {
                 return ControlResponse::Error { message };
@@ -5271,7 +5277,7 @@ async fn ensure_control_allowed(
     if allowed(&desired.lockout) {
         Ok(())
     } else {
-        Err(format!("{label} is locked by admin"))
+        Err(format!("{label}: vom Admin gesperrt"))
     }
 }
 
@@ -5295,39 +5301,39 @@ fn validate_config_lockout(
     if !lockout.allow_channels
         && (!same_channels(listen, &baseline.listen) || !same_channels(tx, &baseline.tx))
     {
-        return Err("channels are locked by admin".to_string());
+        return Err("Kanäle: vom Admin gesperrt".to_string());
     }
     if !lockout.allow_volumes
         && (vol != &baseline.vol || talker_vol.is_some_and(|value| value != &baseline.talker_vol))
     {
-        return Err("volumes are locked by admin".to_string());
+        return Err("Lautstärken: vom Admin gesperrt".to_string());
     }
     if !lockout.allow_codec
         && (codec.is_some_and(|value| value != baseline.codec)
             || opus_profile.is_some_and(|value| value != baseline.opus_profile))
     {
-        return Err("codec is locked by admin".to_string());
+        return Err("Codec: vom Admin gesperrt".to_string());
     }
     if !lockout.allow_talk_mode && talk_mode.is_some_and(|value| value != baseline.talk_mode) {
-        return Err("talk mode is locked by admin".to_string());
+        return Err("Sprechmodus: vom Admin gesperrt".to_string());
     }
     if !lockout.allow_priority && priority.is_some_and(|value| value != baseline.priority) {
-        return Err("priority is locked by admin".to_string());
+        return Err("Priorität: vom Admin gesperrt".to_string());
     }
     if !lockout.allow_priority
         && priority_channels.is_some_and(|value| !same_channels(value, &baseline.priority_channels))
     {
-        return Err("priority is locked by admin".to_string());
+        return Err("Priorität: vom Admin gesperrt".to_string());
     }
     if !lockout.allow_buttons
         && buttons.is_some_and(|value| normalize_button_configs(value.clone()) != baseline.buttons)
     {
-        return Err("buttons are locked by admin".to_string());
+        return Err("Tasten: vom Admin gesperrt".to_string());
     }
     if !lockout.allow_ifb
         && ifb.is_some_and(|value| normalize_ifb_config(value.clone()) != baseline.ifb)
     {
-        return Err("IFB is locked by admin".to_string());
+        return Err("IFB: vom Admin gesperrt".to_string());
     }
     Ok(())
 }
@@ -5392,7 +5398,7 @@ async fn apply_desired_client(
 
     if let Err(err) = save_admin_state(state, &admin_snapshot).await {
         return ControlResponse::Error {
-            message: format!("save admin state: {err}"),
+            message: format!("Einstellungen konnten nicht gespeichert werden: {err}"),
         };
     }
 
@@ -5414,14 +5420,14 @@ fn upsert_desired_client(clients: &mut Vec<DesiredClientConfig>, desired: Desire
 }
 
 fn normalize_preset_id(preset_id: &str) -> Result<String, AdminApiError> {
-    normalize_config_id(preset_id, "preset")
+    normalize_config_id(preset_id, "Preset")
 }
 
 fn normalize_config_id(id: &str, kind: &str) -> Result<String, AdminApiError> {
     let id = id.trim();
     if id.is_empty() {
         return Err(AdminApiError::BadRequest(format!(
-            "{kind} id cannot be empty"
+            "{kind}-ID darf nicht leer sein"
         )));
     }
     if !id
@@ -5429,7 +5435,7 @@ fn normalize_config_id(id: &str, kind: &str) -> Result<String, AdminApiError> {
         .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_'))
     {
         return Err(AdminApiError::BadRequest(format!(
-            "{kind} id may only contain letters, numbers, dashes, and underscores"
+            "{kind}-ID darf nur Buchstaben ohne Umlaute, Ziffern, - und _ enthalten"
         )));
     }
     Ok(id.to_string())
@@ -5533,7 +5539,7 @@ async fn template_desired_for_user(
     };
     let Some(template) = template else {
         return Err(AdminApiError::BadRequest(format!(
-            "unknown template `{template_id}`"
+            "Vorlage `{template_id}` gibt es nicht"
         )));
     };
     Ok(template.client.to_desired(user_id))
@@ -5620,7 +5626,7 @@ async fn apply_regular_talk_event(
     let mut sessions = state.sessions.write().await;
     let Some(session) = sessions.get_mut(&user_id) else {
         return ControlResponse::Error {
-            message: format!("unknown client {user_id}"),
+            message: format!("Sprechstelle {user_id} gibt es nicht"),
         };
     };
     session.regular_talk_active = active;
@@ -5639,12 +5645,12 @@ async fn apply_channel_talk_event(
     let mut sessions = state.sessions.write().await;
     let Some(session) = sessions.get_mut(&user_id) else {
         return ControlResponse::Error {
-            message: format!("unknown client {user_id}"),
+            message: format!("Sprechstelle {user_id} gibt es nicht"),
         };
     };
     if !session.tx_channels.contains(&channel) {
         return ControlResponse::Error {
-            message: format!("channel {channel} is not a talk channel of client {user_id}"),
+            message: format!("Kanal {channel} ist kein Sprechkanal von Sprechstelle {user_id}"),
         };
     }
     match action {
@@ -5677,7 +5683,7 @@ async fn apply_emergency_event(
 ) -> ControlResponse {
     if active && !state.sessions.read().await.contains_key(&user_id) {
         return ControlResponse::Error {
-            message: format!("unknown client {user_id}"),
+            message: format!("Sprechstelle {user_id} gibt es nicht"),
         };
     }
     let mut affected = {
@@ -5700,7 +5706,7 @@ async fn apply_emergency_event(
             *emergency = None;
         } else if emergency.is_some() {
             return ControlResponse::Error {
-                message: format!("client {user_id} cannot clear the active emergency"),
+                message: format!("Sprechstelle {user_id} darf den laufenden Notruf nicht beenden"),
             };
         }
     }
@@ -5723,7 +5729,7 @@ async fn apply_button_event(
         let mut sessions = state.sessions.write().await;
         let Some(session) = sessions.get_mut(&user_id) else {
             return ControlResponse::Error {
-                message: format!("unknown client {user_id}"),
+                message: format!("Sprechstelle {user_id} gibt es nicht"),
             };
         };
         let Some(button) = session
@@ -5733,7 +5739,7 @@ async fn apply_button_event(
             .cloned()
         else {
             return ControlResponse::Error {
-                message: format!("unknown button `{button_id}` for client {user_id}"),
+                message: format!("Taste `{button_id}` gibt es an Sprechstelle {user_id} nicht"),
             };
         };
         let was_active = session.active_buttons.contains(&button_id);
@@ -5902,7 +5908,7 @@ async fn execute_button_activation_actions(
                 };
                 let Some(preset) = preset else {
                     return ControlResponse::Error {
-                        message: format!("unknown preset `{preset_id}`"),
+                        message: format!("Preset `{preset_id}` gibt es nicht"),
                     };
                 };
                 if let Err(err) = apply_preset(state, &preset).await {
@@ -5994,7 +6000,7 @@ async fn apply_send_alert_event(
     let recipients = resolve_alert_recipients(state, user_id, target).await;
     if recipients.is_empty() {
         return ControlResponse::Error {
-            message: "alert has no live recipients".to_string(),
+            message: "Kein Empfänger der Meldung ist verbunden".to_string(),
         };
     }
 
@@ -6120,7 +6126,7 @@ async fn apply_announcement_event(
     let message = normalize_tts_message(&request.message)?;
     if !request.text_alert && !request.tts {
         return Err(AdminApiError::BadRequest(
-            "enable at least text alert or spoken announcement".to_string(),
+            "Bitte Textmeldung, Durchsage oder beides wählen".to_string(),
         ));
     }
     let mut targets = request.targets;
@@ -6130,7 +6136,8 @@ async fn apply_announcement_event(
     let targets = sorted_unique_alert_targets(targets);
     if targets.is_empty() {
         return Err(AdminApiError::BadRequest(
-            "announcement requires at least one live user or channel target".to_string(),
+            "Die Durchsage braucht mindestens einen verbundenen Teilnehmer oder Kanal als Ziel"
+                .to_string(),
         ));
     }
 
@@ -6140,7 +6147,7 @@ async fn apply_announcement_event(
         let resolved = resolve_alert_recipients(state, sender, *target).await;
         if resolved.is_empty() {
             return Err(AdminApiError::BadRequest(format!(
-                "announcement target {} has no live recipients",
+                "Unter dem Durchsage-Ziel {} ist niemand verbunden",
                 alert_target_label(*target)
             )));
         }
@@ -6223,7 +6230,7 @@ fn normalize_tts_message(message: &str) -> Result<String, AdminApiError> {
     let message = message.split_whitespace().collect::<Vec<_>>().join(" ");
     if message.is_empty() {
         return Err(AdminApiError::BadRequest(
-            "announcement message cannot be empty".to_string(),
+            "Text der Durchsage darf nicht leer sein".to_string(),
         ));
     }
     let mut normalized = message
@@ -6257,7 +6264,11 @@ async fn synthesize_tts_audio(
 ) -> Result<TtsSynthesis, AdminApiError> {
     let frames = supertonic_tts::synthesize(message, gain)
         .await
-        .map_err(|err| AdminApiError::Internal(format!("Supertonic TTS failed: {err:#}")))?;
+        .map_err(|err| {
+            AdminApiError::Internal(format!(
+                "Sprachausgabe (Supertonic) fehlgeschlagen: {err:#}"
+            ))
+        })?;
     Ok(TtsSynthesis {
         engine: supertonic_tts::ENGINE_NAME,
         frames,
@@ -6271,7 +6282,8 @@ async fn synthesize_tts_audio(
     _gain: f32,
 ) -> Result<TtsSynthesis, AdminApiError> {
     Err(AdminApiError::BadRequest(
-        "server was built without tts-supertonic".to_string(),
+        "Dieser Server wurde ohne tts-supertonic gebaut, Durchsagen per Sprachausgabe gehen nicht"
+            .to_string(),
     ))
 }
 
@@ -6317,7 +6329,7 @@ async fn apply_ack_alert_event(
         let mut alerts = state.alerts.write().await;
         let Some(alert) = alerts.iter_mut().find(|alert| alert.id == alert_id) else {
             return ControlResponse::Error {
-                message: format!("unknown alert {alert_id}"),
+                message: format!("Meldung {alert_id} gibt es nicht"),
             };
         };
         let Some(recipient) = alert
@@ -6326,7 +6338,7 @@ async fn apply_ack_alert_event(
             .find(|recipient| recipient.user_id == user_id)
         else {
             return ControlResponse::Error {
-                message: format!("alert {alert_id} is not assigned to client {user_id}"),
+                message: format!("Meldung {alert_id} ist nicht für Sprechstelle {user_id}"),
             };
         };
         recipient.acked_at_ms = Some(now);
@@ -6349,12 +6361,12 @@ async fn apply_cancel_alert_event(
         let mut alerts = state.alerts.write().await;
         let Some(alert) = alerts.iter_mut().find(|alert| alert.id == alert_id) else {
             return ControlResponse::Error {
-                message: format!("unknown alert {alert_id}"),
+                message: format!("Meldung {alert_id} gibt es nicht"),
             };
         };
         if user_id != SERVER_USER_ID && alert.sender != user_id {
             return ControlResponse::Error {
-                message: format!("client {user_id} cannot cancel alert {alert_id}"),
+                message: format!("Sprechstelle {user_id} darf Meldung {alert_id} nicht aufheben"),
             };
         }
         alert.cancelled = true;
@@ -6398,7 +6410,7 @@ async fn apply_direct_call_event(
 ) -> ControlResponse {
     if user_id == target_user_id {
         return ControlResponse::Error {
-            message: "cannot direct-call yourself".to_string(),
+            message: "Du kannst Dich nicht selbst rufen".to_string(),
         };
     }
 
@@ -6406,7 +6418,7 @@ async fn apply_direct_call_event(
     let mut sessions = state.sessions.write().await;
     if !sessions.contains_key(&target_user_id) {
         return ControlResponse::Error {
-            message: format!("unknown target client {target_user_id}"),
+            message: format!("Ziel-Sprechstelle {target_user_id} gibt es nicht"),
         };
     }
 
@@ -6469,12 +6481,12 @@ async fn apply_reply_call_event(
         let sessions = state.sessions.read().await;
         let Some(session) = sessions.get(&user_id) else {
             return ControlResponse::Error {
-                message: format!("unknown client {user_id}"),
+                message: format!("Sprechstelle {user_id} gibt es nicht"),
             };
         };
         let Some(last_direct_caller) = session.last_direct_caller else {
             return ControlResponse::Error {
-                message: "no last direct caller to reply to".to_string(),
+                message: "Es gibt keinen letzten Rufer zum Antworten".to_string(),
             };
         };
         last_direct_caller
@@ -6989,7 +7001,7 @@ async fn resolve_client_enrollment(
         drop(admin_state);
         save_admin_state(state, &snapshot)
             .await
-            .map_err(|err| format!("save admin state: {err}"))?;
+            .map_err(|err| format!("Einstellungen konnten nicht gespeichert werden: {err}"))?;
         return Ok(EnrollmentDecision {
             user_id,
             client_uid,
@@ -7024,7 +7036,7 @@ async fn resolve_client_enrollment(
         drop(admin_state);
         save_admin_state(state, &snapshot)
             .await
-            .map_err(|err| format!("save admin state: {err}"))?;
+            .map_err(|err| format!("Einstellungen konnten nicht gespeichert werden: {err}"))?;
         return Ok(EnrollmentDecision {
             user_id,
             client_uid,
@@ -7064,7 +7076,7 @@ async fn resolve_client_enrollment(
             drop(admin_state);
             save_admin_state(state, &snapshot)
                 .await
-                .map_err(|err| format!("save admin state: {err}"))?;
+                .map_err(|err| format!("Einstellungen konnten nicht gespeichert werden: {err}"))?;
             return Ok(EnrollmentDecision {
                 user_id: requested,
                 client_uid,
@@ -7076,7 +7088,7 @@ async fn resolve_client_enrollment(
 
     if state.enrollment_policy == EnrollmentPolicy::PreconfiguredOnly {
         return Err(format!(
-            "client `{client_uid}` is not preconfigured and enrollment policy is preconfigured-only"
+            "Gerät `{client_uid}` ist nicht vorbereitet, und der Server lässt nur vorbereitete Geräte zu (preconfigured-only)"
         ));
     }
 
@@ -7096,7 +7108,7 @@ async fn resolve_client_enrollment(
     let mut warnings = Vec::new();
     if let Some(conflict) = requested_conflicts {
         warnings.push(format!(
-            "requested user_id {conflict} is already assigned; server assigned {user_id}"
+            "ID {conflict} ist schon vergeben; der Server hat {user_id} zugewiesen"
         ));
     }
     admin_state.devices.push(DeviceEnrollment {
@@ -7118,7 +7130,7 @@ async fn resolve_client_enrollment(
     drop(admin_state);
     save_admin_state(state, &snapshot)
         .await
-        .map_err(|err| format!("save admin state: {err}"))?;
+        .map_err(|err| format!("Einstellungen konnten nicht gespeichert werden: {err}"))?;
 
     Ok(EnrollmentDecision {
         user_id,
@@ -7154,7 +7166,7 @@ async fn persist_client_advertisement(
     drop(admin_state);
     save_admin_state(state, &snapshot)
         .await
-        .map_err(|err| format!("save admin state: {err}"))
+        .map_err(|err| format!("Einstellungen konnten nicht gespeichert werden: {err}"))
 }
 
 /// Saves run one at a time because they share a temp file, and each writes the
@@ -7213,7 +7225,9 @@ async fn codec_available_for_user(
     codec: Codec,
 ) -> Result<(), String> {
     if !codec_supported(codec) {
-        return Err(format!("server was built without support for {codec:?}"));
+        return Err(format!(
+            "Dieser Server wurde ohne Unterstützung für {codec:?} gebaut"
+        ));
     }
 
     let sessions = state.sessions.read().await;
@@ -7231,7 +7245,7 @@ async fn codec_available_for_user(
         Ok(())
     } else {
         Err(format!(
-            "client {user_id} does not advertise support for {codec:?}"
+            "Sprechstelle {user_id} meldet keine Unterstützung für {codec:?}"
         ))
     }
 }
@@ -7268,7 +7282,7 @@ fn stereo_status_for_session(session: &Session) -> StereoStatus {
         StereoStatus {
             active: false,
             channels: common::CHANNELS,
-            warning: Some("stereo receive requires pcm48 or opus".to_string()),
+            warning: Some("Stereo hören geht nur mit pcm48 oder opus".to_string()),
         }
     } else {
         StereoStatus::default()
@@ -7488,7 +7502,7 @@ fn whisper_model_quality(model: Option<&Path>) -> (String, Option<String>) {
         return (
             "missing".to_string(),
             Some(
-                "Install the recommended Distil-Whisper large-v3 GGML model for reliable transcription"
+                "Für zuverlässige Transkription das empfohlene Modell Distil-Whisper large-v3 GGML installieren"
                     .to_string(),
             ),
         );
@@ -7508,14 +7522,14 @@ fn whisper_model_quality(model: Option<&Path>) -> (String, Option<String>) {
         return (
             "low_accuracy".to_string(),
             Some(
-                "Tiny/base/small Whisper models are fast but often inaccurate for intercom audio; use Distil-Whisper large-v3 GGML for reliable mode"
+                "Die Whisper-Modelle tiny/base/small sind schnell, bei Intercom-Ton aber oft ungenau; für den Modus „Zuverlässig“ Distil-Whisper large-v3 GGML benutzen"
                     .to_string(),
             ),
         );
     }
     (
         "unknown".to_string(),
-        Some("Reliable mode is tuned for Distil-Whisper large-v3 GGML and large-v3-turbo Q5/Q8 fallback models".to_string()),
+        Some("Der Modus „Zuverlässig“ ist auf Distil-Whisper large-v3 GGML und ersatzweise large-v3-turbo Q5/Q8 abgestimmt".to_string()),
     )
 }
 
@@ -7649,12 +7663,12 @@ async fn deepfilternet_status_snapshot(state: &ServerState) -> DeepFilterNetStat
             ))
         } else if no_models {
             Some(if has_coreml_packages {
-                "Core ML packages are present, but no complete runtime model is selectable. Use a complete Core ML package on macOS with the Core ML backend, or add a compatible ONNX .tar.gz model for Tract.".to_string()
+                "Core-ML-Pakete sind vorhanden, aber keines ist vollständig nutzbar. Auf macOS ein vollständiges Core-ML-Paket mit dem Core-ML-Backend benutzen oder ein passendes ONNX-Modell (.tar.gz) für Tract hinzufügen.".to_string()
             } else {
-                "No compatible DeepFilterNet ONNX .tar.gz models or complete Core ML package directories found".to_string()
+                "Keine passenden DeepFilterNet-Modelle gefunden (ONNX .tar.gz oder vollständiges Core-ML-Paket)".to_string()
             })
         } else if !coreml_runtime_available {
-            Some("DeepFilterNet Core ML acceleration is not available in this build; Core ML package directories require macOS with processing-deepfilternet-coreml, or use ONNX .tar.gz models with Tract".to_string())
+            Some("Dieser Build hat keine Core-ML-Beschleunigung für DeepFilterNet; Core-ML-Pakete brauchen macOS mit processing-deepfilternet-coreml, sonst ONNX-Modelle (.tar.gz) mit Tract benutzen".to_string())
         } else {
             None
         },
@@ -7897,7 +7911,8 @@ async fn select_whisper_model(
     let model_name = request.model.trim();
     if model_name.is_empty() || Path::new(model_name).components().count() != 1 {
         return Err(AdminApiError::BadRequest(
-            "model must be the filename of a model in the configured model folder".to_string(),
+            "Bitte den Dateinamen eines Modells aus dem eingestellten Modellordner angeben"
+                .to_string(),
         ));
     }
     let model_path = {
@@ -7906,12 +7921,12 @@ async fn select_whisper_model(
     };
     if !is_supported_whisper_model_path(&model_path) {
         return Err(AdminApiError::BadRequest(
-            "model must end with .bin or .gguf".to_string(),
+            "Das Modell muss auf .bin oder .gguf enden".to_string(),
         ));
     }
     if tokio::fs::metadata(&model_path).await.is_err() {
         return Err(AdminApiError::BadRequest(format!(
-            "model `{model_name}` was not found in the configured model folder"
+            "Modell `{model_name}` liegt nicht im eingestellten Modellordner"
         )));
     }
     let mut transcription = state.transcription.write().await;
@@ -8006,12 +8021,12 @@ async fn ensure_live_transcription_engine(state: &Arc<ServerState>) -> Result<()
     match mode {
         TranscriptionEngineMode::Disabled => {
             return Err(AdminApiError::BadRequest(
-                "live transcription engine is disabled".to_string(),
+                "Die Live-Transkription ist ausgeschaltet (disabled)".to_string(),
             ));
         }
         TranscriptionEngineMode::ExternalWhisper => {
             return Err(AdminApiError::BadRequest(
-                "live transcription requires builtin-whisper; external-whisper is only used for recording stop transcription".to_string(),
+                "Die Live-Transkription braucht builtin-whisper; external-whisper läuft nur am Ende einer Aufnahme".to_string(),
             ));
         }
         TranscriptionEngineMode::BuiltinWhisper => {}
@@ -8019,7 +8034,7 @@ async fn ensure_live_transcription_engine(state: &Arc<ServerState>) -> Result<()
 
     let Some(model) = model else {
         return Err(AdminApiError::BadRequest(
-            "live transcription requires --whisper-model".to_string(),
+            "Die Live-Transkription braucht --whisper-model".to_string(),
         ));
     };
 
@@ -8045,7 +8060,7 @@ async fn ensure_live_transcription_engine(state: &Arc<ServerState>) -> Result<()
 #[cfg(not(feature = "transcription-whisper"))]
 async fn ensure_live_transcription_engine(_state: &Arc<ServerState>) -> Result<(), AdminApiError> {
     Err(AdminApiError::BadRequest(
-        "server was built without transcription-whisper".to_string(),
+        "Dieser Server wurde ohne transcription-whisper gebaut".to_string(),
     ))
 }
 
@@ -8075,7 +8090,7 @@ async fn start_recording_session(
     let mut recording = state.recording.write().await;
     if recording.active.is_some() {
         return Err(AdminApiError::BadRequest(
-            "a recording session is already active".to_string(),
+            "Es läuft schon eine Aufnahme".to_string(),
         ));
     }
     recording.base_dir = base_dir;
@@ -8101,7 +8116,7 @@ async fn stop_recording_session(
     let mut recording = state.recording.write().await;
     let Some(mut active) = recording.active.take() else {
         return Err(AdminApiError::BadRequest(
-            "no recording session is active".to_string(),
+            "Es läuft keine Aufnahme".to_string(),
         ));
     };
     let mut writer_errors = Vec::new();
@@ -8257,7 +8272,7 @@ async fn run_recording_transcription(
             run_external_whisper_recording_transcription(state, stopped).await
         }
         TranscriptionEngineMode::Disabled => {
-            let message = "transcription engine is disabled".to_string();
+            let message = "Die Transkription ist ausgeschaltet".to_string();
             state.recording.write().await.last_engine_error = Some(message.clone());
             bail!("{message}");
         }
@@ -8389,7 +8404,7 @@ async fn run_builtin_recording_transcription(
     state: Arc<ServerState>,
     _stopped: StoppedRecordingForTranscription,
 ) -> anyhow::Result<()> {
-    let message = "server was built without transcription-whisper".to_string();
+    let message = "Dieser Server wurde ohne transcription-whisper gebaut".to_string();
     state.recording.write().await.last_engine_error = Some(message.clone());
     bail!("{message}")
 }
@@ -9014,7 +9029,7 @@ async fn transcribe_ingest_frame(
                 runtime.dropped_jobs += 1;
                 runtime.dropped_frames += frames_in_live_job(&job) as u64;
                 transcription.last_error = Some(format!(
-                    "live transcription queue full for user {user_id}; dropped chunk"
+                    "Warteschlange der Live-Transkription für Teilnehmer {user_id} voll; Abschnitt verworfen"
                 ));
             } else {
                 runtime.pending.push_back(job);
@@ -9079,7 +9094,7 @@ async fn record_ingest_frame(
         }
         Ok(())
     }) {
-        recording.last_engine_error = Some(format!("record user {user_id}: {err}"));
+        recording.last_engine_error = Some(format!("Aufnahme, Teilnehmer {user_id}: {err}"));
         tracing::warn!(user_id, %err, "failed to record ingest frame");
         return;
     }
@@ -9367,7 +9382,7 @@ async fn run_live_transcription_worker(state: Arc<ServerState>, user_id: UserId)
             }
             Ok(None) => {}
             Err(err) => {
-                let message = format!("live transcription user {user_id}: {err}");
+                let message = format!("Live-Transkription, Teilnehmer {user_id}: {err}");
                 state.transcription.write().await.last_error = Some(message.clone());
                 tracing::warn!(user_id, %err, "live transcription failed");
             }
@@ -9381,7 +9396,8 @@ async fn run_live_transcription_worker(state: Arc<ServerState>, user_id: UserId)
     if let Some(runtime) = transcription.per_user.get_mut(&user_id) {
         runtime.worker_running = false;
     }
-    transcription.last_error = Some("server was built without transcription-whisper".to_string());
+    transcription.last_error =
+        Some("Dieser Server wurde ohne transcription-whisper gebaut".to_string());
 }
 
 #[cfg(feature = "transcription-whisper")]
@@ -10234,7 +10250,7 @@ impl DeepFilterNetFrameProcessor {
                     bail!(
                         "{}",
                         fallback_reason.clone().unwrap_or_else(|| {
-                            "DeepFilterNet Core ML package selected, but Core ML runtime is unavailable"
+                            "DeepFilterNet-Core-ML-Paket gewählt, aber Core ML ist nicht verfügbar"
                                 .to_string()
                         })
                     );
@@ -10365,21 +10381,23 @@ impl DeepFilterNetWorkerState {
         self.tx
             .try_send(DeepFilterNetRequest { id, samples: frame })
             .map_err(|err| match err {
-                std_mpsc::TrySendError::Full(_) => "DeepFilterNet worker queue is full".to_string(),
+                std_mpsc::TrySendError::Full(_) => {
+                    "Warteschlange von DeepFilterNet ist voll".to_string()
+                }
                 std_mpsc::TrySendError::Disconnected(_) => {
-                    "DeepFilterNet worker disconnected".to_string()
+                    "DeepFilterNet-Worker ist ausgefallen".to_string()
                 }
             })?;
 
         let deadline = Instant::now() + timeout;
         loop {
             let Some(remaining) = deadline.checked_duration_since(Instant::now()) else {
-                return Err("DeepFilterNet worker timed out".to_string());
+                return Err("DeepFilterNet antwortet nicht rechtzeitig".to_string());
             };
             let response = self
                 .rx
                 .recv_timeout(remaining)
-                .map_err(|_| "DeepFilterNet worker timed out".to_string())?;
+                .map_err(|_| "DeepFilterNet antwortet nicht rechtzeitig".to_string())?;
             if response.id == id {
                 return response.result;
             }
@@ -10397,7 +10415,7 @@ fn run_deepfilternet_worker(
         Ok(processor) => processor,
         Err(err) => {
             let detail = format!(
-                "DeepFilterNet model `{}` failed to load: {err}",
+                "DeepFilterNet-Modell `{}` lässt sich nicht laden: {err}",
                 key.model_path.display()
             );
             for request in rx {
@@ -10413,7 +10431,7 @@ fn run_deepfilternet_worker(
     for request in rx {
         let result = processor
             .process(request.samples)
-            .map_err(|err| format!("DeepFilterNet processing failed: {err}"));
+            .map_err(|err| format!("DeepFilterNet-Bearbeitung fehlgeschlagen: {err}"));
         if tx
             .send(DeepFilterNetResponse {
                 id: request.id,
@@ -10643,7 +10661,7 @@ impl AudioProcessorBank {
                     engine: ProcessingEngine::WebRtc,
                     engine_available: false,
                     engine_detail: Some(format!(
-                        "WebRTC APM requires {} samples at 48 kHz; got {}",
+                        "WebRTC APM braucht {} Samples bei 48 kHz, bekam {}",
                         MIX_SAMPLES_PER_FRAME,
                         samples.len()
                     )),
@@ -10659,7 +10677,7 @@ impl AudioProcessorBank {
                 let state = match WebRtcProcessorState::new(config) {
                     Ok(state) => state,
                     Err(err) => {
-                        let detail = format!("WebRTC APM init failed: {err}");
+                        let detail = format!("WebRTC APM startet nicht: {err}");
                         if config.fallback_to_builtin {
                             return self.process_builtin(
                                 BuiltInProcessingContext {
@@ -10669,7 +10687,7 @@ impl AudioProcessorBank {
                                     engine: ProcessingEngine::WebRtc,
                                     engine_available: false,
                                     engine_detail: Some(format!(
-                                        "{detail}; used built-in fallback"
+                                        "{detail}; stattdessen läuft der eingebaute DSP"
                                     )),
                                 },
                                 config,
@@ -10707,7 +10725,7 @@ impl AudioProcessorBank {
             .processor
             .process_capture_frame(std::slice::from_mut(&mut state.frame))
         {
-            let detail = format!("WebRTC APM process failed: {err}");
+            let detail = format!("WebRTC APM fehlgeschlagen: {err}");
             if config.fallback_to_builtin {
                 return self.process_builtin(
                     BuiltInProcessingContext {
@@ -10716,7 +10734,9 @@ impl AudioProcessorBank {
                         input,
                         engine: ProcessingEngine::WebRtc,
                         engine_available: false,
-                        engine_detail: Some(format!("{detail}; used built-in fallback")),
+                        engine_detail: Some(format!(
+                            "{detail}; stattdessen läuft der eingebaute DSP"
+                        )),
                     },
                     config,
                     samples,
@@ -10750,8 +10770,8 @@ impl AudioProcessorBank {
         let output = measure_i16(samples);
         let stats = state.processor.get_stats();
         let detail = match stats.voice_detected {
-            Some(true) => "WebRTC APM voice=true".to_string(),
-            Some(false) => "WebRTC APM voice=false".to_string(),
+            Some(true) => "WebRTC APM: Sprache erkannt".to_string(),
+            Some(false) => "WebRTC APM: keine Sprache".to_string(),
             None => "WebRTC APM".to_string(),
         };
         ProcessingStatus {
@@ -10790,7 +10810,7 @@ impl AudioProcessorBank {
             samples,
             input,
             ProcessingEngine::WebRtc,
-            "server was built without processing-webrtc".to_string(),
+            "Dieser Server wurde ohne processing-webrtc gebaut".to_string(),
         )
     }
 
@@ -10865,7 +10885,7 @@ impl AudioProcessorBank {
                     engine: ProcessingEngine::RnNoise,
                     engine_available: false,
                     engine_detail: Some(format!(
-                        "RNNoise requires {} samples at 48 kHz; got {}",
+                        "RNNoise braucht {} Samples bei 48 kHz, bekam {}",
                         nnnoiseless::DenoiseState::FRAME_SIZE,
                         samples.len()
                     )),
@@ -10968,7 +10988,7 @@ impl AudioProcessorBank {
             samples,
             input,
             ProcessingEngine::RnNoise,
-            "server was built without processing-rnnoise".to_string(),
+            "Dieser Server wurde ohne processing-rnnoise gebaut".to_string(),
         )
     }
 
@@ -10989,7 +11009,7 @@ impl AudioProcessorBank {
                 samples,
                 input,
                 format!(
-                    "DeepFilterNet requires {} samples at 48 kHz; got {}",
+                    "DeepFilterNet braucht {} Samples bei 48 kHz, bekam {}",
                     MIX_SAMPLES_PER_FRAME,
                     samples.len()
                 ),
@@ -11085,7 +11105,7 @@ impl AudioProcessorBank {
             config,
             samples,
             input,
-            "server was built without processing-deepfilternet".to_string(),
+            "Dieser Server wurde ohne processing-deepfilternet gebaut".to_string(),
         )
     }
 
@@ -11108,7 +11128,7 @@ impl AudioProcessorBank {
                     input,
                     engine,
                     engine_available: false,
-                    engine_detail: Some(format!("{detail}; used built-in fallback")),
+                    engine_detail: Some(format!("{detail}; stattdessen läuft der eingebaute DSP")),
                 },
                 config,
                 samples,
@@ -11150,7 +11170,7 @@ impl AudioProcessorBank {
                     input,
                     engine: ProcessingEngine::DeepFilterNet,
                     engine_available: false,
-                    engine_detail: Some(format!("{detail}; used built-in fallback")),
+                    engine_detail: Some(format!("{detail}; stattdessen läuft der eingebaute DSP")),
                 },
                 config,
                 samples,
@@ -11196,11 +11216,11 @@ fn deepfilternet_config_key(config: &ProcessingConfig) -> Result<DeepFilterNetCo
         .as_deref()
         .map(str::trim)
         .filter(|model| !model.is_empty())
-        .ok_or_else(|| "DeepFilterNet model is not configured".to_string())?;
+        .ok_or_else(|| "Kein DeepFilterNet-Modell eingestellt".to_string())?;
     let model_path = PathBuf::from(model);
     if !is_supported_deepfilternet_runtime_model_path(&model_path) {
         return Err(format!(
-            "DeepFilterNet runtime requires an ONNX .tar.gz/.tgz model archive or a complete Core ML package directory; selected `{}`",
+            "DeepFilterNet braucht ein ONNX-Archiv (.tar.gz/.tgz) oder ein vollständiges Core-ML-Paket; gewählt ist `{}`",
             model_path.display()
         ));
     }
@@ -11223,7 +11243,7 @@ fn deepfilternet_select_runtime_backend(
             if model_is_coreml {
                 (
                     DeepFilterBackend::Tract,
-                    Some("Tract backend requested, but selected model is a Core ML package; select an ONNX .tar.gz model or use the Core ML backend".to_string()),
+                    Some("Tract ist eingestellt, gewählt ist aber ein Core-ML-Paket; ONNX-Modell (.tar.gz) wählen oder das Core-ML-Backend benutzen".to_string()),
                 )
             } else {
                 (DeepFilterBackend::Tract, None)
@@ -11263,17 +11283,17 @@ fn deepfilternet_coreml_runtime_available() -> bool {
 
 fn deepfilternet_coreml_fallback_detail(model_path: &Path) -> String {
     if !cfg!(target_os = "macos") {
-        return "Core ML backend requested, but Core ML packages only run on macOS; build on macOS with processing-deepfilternet-coreml or select an ONNX .tar.gz model for Tract".to_string();
+        return "Core ML ist eingestellt, läuft aber nur auf macOS; dort mit processing-deepfilternet-coreml bauen oder ein ONNX-Modell (.tar.gz) für Tract wählen".to_string();
     }
     if !cfg!(feature = "processing-deepfilternet-coreml") {
-        return "Core ML backend requested, but server was built without processing-deepfilternet-coreml; rebuild with that feature or select an ONNX .tar.gz model for Tract".to_string();
+        return "Core ML ist eingestellt, der Server wurde aber ohne processing-deepfilternet-coreml gebaut; neu bauen oder ein ONNX-Modell (.tar.gz) für Tract wählen".to_string();
     }
     if !is_supported_deepfilternet_coreml_package_path(model_path) {
-        return "Core ML backend requested, but the selected DeepFilterNet model is not a Core ML package; select a complete Core ML package directory".to_string();
+        return "Core ML ist eingestellt, das gewählte DeepFilterNet-Modell ist aber kein Core-ML-Paket; ein vollständiges Core-ML-Paket wählen".to_string();
     }
     let (_, detail) = deepfilternet_coreml_package_status(model_path);
     detail.unwrap_or_else(|| {
-        "Core ML backend requested, but the selected DeepFilterNet Core ML package is not usable; select a complete Core ML package directory or an ONNX .tar.gz model for Tract".to_string()
+        "Core ML ist eingestellt, das gewählte DeepFilterNet-Paket ist aber nicht nutzbar; ein vollständiges Core-ML-Paket oder ein ONNX-Modell (.tar.gz) für Tract wählen".to_string()
     })
 }
 
@@ -11403,10 +11423,12 @@ fn inactive_processing_engine_detail(engine: ProcessingEngine) -> Option<String>
 fn unavailable_processing_engine_detail(engine: ProcessingEngine) -> String {
     match engine {
         ProcessingEngine::BuiltIn => String::new(),
-        ProcessingEngine::WebRtc => "server was built without processing-webrtc".to_string(),
-        ProcessingEngine::RnNoise => "server was built without processing-rnnoise".to_string(),
+        ProcessingEngine::WebRtc => "Dieser Server wurde ohne processing-webrtc gebaut".to_string(),
+        ProcessingEngine::RnNoise => {
+            "Dieser Server wurde ohne processing-rnnoise gebaut".to_string()
+        }
         ProcessingEngine::DeepFilterNet => {
-            "server was built without processing-deepfilternet".to_string()
+            "Dieser Server wurde ohne processing-deepfilternet gebaut".to_string()
         }
     }
 }
@@ -12286,7 +12308,7 @@ mod tests {
         assert!(status
             .engine_detail
             .as_deref()
-            .is_some_and(|detail| detail.contains("built-in fallback")));
+            .is_some_and(|detail| detail.contains("eingebaute DSP")));
         assert!(measure_i16(&frame).rms < status.input_rms);
     }
 
@@ -12793,7 +12815,7 @@ mod tests {
         assert_eq!(status.channels, common::CHANNELS);
         assert_eq!(
             status.warning.as_deref(),
-            Some("stereo receive requires pcm48 or opus")
+            Some("Stereo hören geht nur mit pcm48 oder opus")
         );
 
         session.output_codec = Codec::Opus;
@@ -12907,7 +12929,7 @@ mod tests {
 
         assert!(warnings
             .iter()
-            .any(|warning| warning.message.contains("avoid feedback")));
+            .any(|warning| warning.message.contains("Rückkopplung")));
     }
 
     #[test]
@@ -12916,18 +12938,18 @@ mod tests {
             capture_health_warnings(7, &test_capture_health("left", 3, 2, 0.2, 1.0, 0.0));
         assert!(clipping
             .iter()
-            .any(|warning| warning.message.contains("clipping")));
+            .any(|warning| warning.message.contains("übersteuert")));
 
         let silent =
             capture_health_warnings(7, &test_capture_health("left", 0, 0, 0.001, 0.01, 0.0));
         assert!(silent
             .iter()
-            .any(|warning| warning.message.contains("nearly silent")));
+            .any(|warning| warning.message.contains("fast stumm")));
 
         let dc = capture_health_warnings(7, &test_capture_health("left", 0, 0, 0.1, 0.2, 0.12));
         assert!(dc
             .iter()
-            .any(|warning| warning.message.contains("DC offset")));
+            .any(|warning| warning.message.contains("Gleichspannungsanteil")));
     }
 
     fn test_capture_health(
@@ -13026,19 +13048,19 @@ mod tests {
         assert!(ADMIN_JS.contains("function clientCards()"));
         assert!(ADMIN_JS.contains("client-card-list"));
         assert!(ADMIN_JS.contains("function clientEditorName("));
-        assert!(ADMIN_JS.contains("Stable Device UID<span class=\"readonly-value\""));
+        assert!(ADMIN_JS.contains("Feste Geräte-UID<span class=\"readonly-value\""));
         assert!(ADMIN_JS.contains("id=\"client-uid\" type=\"hidden\""));
-        assert!(!ADMIN_JS.contains("Stable Device UID<input id=\"client-uid\" type=\"text\""));
+        assert!(!ADMIN_JS.contains("Feste Geräte-UID<input id=\"client-uid\" type=\"text\""));
         assert!(ADMIN_JS.contains("data-delete-device"));
         assert!(ADMIN_JS.contains("async function deleteDevice("));
         assert!(ADMIN_JS.contains("method: 'DELETE'"));
         assert!(ADMIN_CSS.contains(".client-card-list"));
         assert!(ADMIN_CSS.contains(".readonly-value"));
-        assert!(!ADMIN_JS.contains("<th>User</th><th>UID</th><th>Role"));
+        assert!(!ADMIN_JS.contains("<th>Teilnehmer</th><th>UID</th><th>Rolle"));
         assert!(ADMIN_JS.contains("function renderRoutingPage()"));
         assert!(ADMIN_JS.contains("function renderPresetsPage()"));
         assert!(ADMIN_JS.contains("function renderCallsPage()"));
-        assert!(ADMIN_JS.contains("Alert / Announcement"));
+        assert!(ADMIN_JS.contains("Meldung / Durchsage"));
         assert!(ADMIN_JS.contains("announcement-text-alert"));
         assert!(ADMIN_JS.contains("api('/announcements'"));
         assert!(ADMIN_JS.contains("function renderRecordingPage()"));
@@ -13046,8 +13068,8 @@ mod tests {
         assert!(ADMIN_JS.contains("recordingModelTouched"));
         assert!(ADMIN_JS.contains("function renderSystemPage()"));
         assert!(ADMIN_JS.contains("clients-layout"));
-        assert!(ADMIN_JS.contains("Audio Pipeline"));
-        assert!(ADMIN_JS.contains("Advanced Client Features"));
+        assert!(ADMIN_JS.contains("Audiobearbeitung"));
+        assert!(ADMIN_JS.contains("Weitere Einstellungen"));
         assert!(ADMIN_JS.contains("!clientEditorDirty"));
         assert!(ADMIN_JS.contains("data-editor-vol"));
         assert!(ADMIN_JS.contains("data-ifb-program"));
@@ -13946,7 +13968,7 @@ mod tests {
         .await;
         assert!(matches!(
             rejected,
-            ControlResponse::Error { message } if message.contains("talk mode")
+            ControlResponse::Error { message } if message.contains("Sprechmodus")
         ));
 
         let mut admin_desired = desired_client(&state, 22).await.unwrap();
@@ -14221,7 +14243,7 @@ mod tests {
         let warnings = admin_warnings(&admin_state, &[status.clone()]);
         assert!(warnings
             .iter()
-            .any(|warning| warning.message.contains("not advertised")));
+            .any(|warning| warning.message.contains("nicht gemeldet")));
 
         status.advertised_buttons = vec![ButtonCapability {
             id: "director".to_string(),
@@ -14389,31 +14411,31 @@ mod tests {
             .collect::<Vec<_>>();
         assert!(messages
             .iter()
-            .any(|message| message.contains("PA is configured as a regular TX")));
+            .any(|message| message.contains("PA ist als normaler Sprechkanal")));
         assert!(messages
             .iter()
-            .any(|message| message.contains("IFB is enabled but has no program")));
+            .any(|message| message.contains("keine Programmkanäle")));
         assert!(messages
             .iter()
-            .any(|message| message.contains("IFB interrupt channel")));
+            .any(|message| message.contains("IFB-Unterbrechungskanal")));
         assert!(messages
             .iter()
-            .any(|message| message.contains("program bridge should transmit")));
+            .any(|message| message.contains("Programm-Bridge sollte in den Kanal")));
         assert!(messages
             .iter()
-            .any(|message| message.contains("program bridge should use open")));
+            .any(|message| message.contains("Programm-Bridge sollte den Sprechmodus")));
         assert!(messages
             .iter()
-            .any(|message| message.contains("PA bridge should not have TX")));
+            .any(|message| message.contains("PA-Bridge sollte keine Sprechkanäle")));
         assert!(messages
             .iter()
-            .any(|message| message.contains("PA bridge should stay muted")));
+            .any(|message| message.contains("PA-Bridge sollte stumm bleiben")));
         assert!(messages
             .iter()
-            .any(|message| message.contains("bridge desired config both listens and transmits")));
+            .any(|message| message.contains("zum Hören und Senden eingerichtet")));
         assert!(messages
             .iter()
-            .any(|message| message.contains("listen-only IFB client")));
+            .any(|message| message.contains("IFB-Sprechstelle soll nur hören")));
     }
 
     #[tokio::test]
@@ -14582,7 +14604,7 @@ mod tests {
             .find(|device| device.client_uid == "new-device")
             .unwrap();
         assert_eq!(device.user_id, enrollment.user_id);
-        assert!(device.warnings[0].contains("requested user_id 7"));
+        assert!(device.warnings[0].contains("ID 7 ist schon vergeben"));
     }
 
     #[tokio::test]
@@ -15194,7 +15216,9 @@ mod tests {
         .unwrap_err();
 
         match err {
-            AdminApiError::BadRequest(message) => assert!(message.contains("already downloading")),
+            AdminApiError::BadRequest(message) => {
+                assert!(message.contains("wird schon heruntergeladen"))
+            }
             AdminApiError::Internal(message) => panic!("{message}"),
         }
     }

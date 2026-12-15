@@ -26,7 +26,7 @@ erweiterten Endpunkte nicht aktiviert sind.
 ### Tauri-Bedienkonsole
 
 Paketierte Tauri-Clients nutzen die gemeinsame Bedienkonsole über Tauri-IPC.
-Die Hauptansicht zeigt aktive Alerts, IFB/Rufe, die Talk- und Listen-Kacheln,
+Die Hauptansicht zeigt aktive Meldungen, IFB/Rufe, die Sprechen- und Hören-Kacheln,
 Server-Tasten und Stummschaltung. Bedienung siehe
 [Bedienung](operation.md#deutsch).
 
@@ -47,10 +47,10 @@ Die lokale HTTP-Oberfläche des Desktop-Clients liefert dieselbe Bedienkonsole
 über die lokale API aus. Der Transportweg unterscheidet sich von der
 paketierten Tauri-App, das Bedienlayout bleibt aber gleich.
 
-Im Beispiel: „Director IFB“ ist rastend offen (rot, „latched“) und zugleich
-der eigene Kanal (weißer Innenrahmen bei Listen). Referee A ruft auf diesem
-Kanal, deshalb leuchtet seine Talk-Kachel „Production PL“ gelb. Auf „Program“
-spricht gerade die Program-Bridge.
+Im Beispiel: „Regie“ ist rastend offen (rot, „gerastet“) und zugleich der
+eigene Kanal (weißer Innenrahmen bei Hören). Bildtechnik ruft auf diesem Kanal,
+deshalb leuchtet die zugehörige Sprechen-Kachel „Produktion“ gelb. Auf
+„Programm“ spricht gerade die Programm-Bridge.
 
 ![Desktop-Bedienkonsole](assets/client-ui/desktop-operator-console.png)
 
@@ -114,10 +114,10 @@ The desktop local HTTP UI serves the same operator console over the local API.
 The transport is different from packaged Tauri, but the operator layout remains
 the same.
 
-In the example, "Director IFB" is latched open (red, "latched") and is also the
-own channel (white inner frame under Listen). Referee A calls on it, so their
-talk tile "Production PL" lights yellow. The program bridge is speaking on
-"Program".
+The user interface is in German. In the example, "Regie" (director) is latched
+open (red, "gerastet") and is also the own channel (white inner frame under
+"Hören"). "Bildtechnik" calls on it, so their talk tile "Produktion" lights yellow.
+The program bridge is speaking on "Programm".
 
 ![Desktop operator console](assets/client-ui/desktop-operator-console.png)
 

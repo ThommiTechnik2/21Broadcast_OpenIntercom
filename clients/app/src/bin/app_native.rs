@@ -167,7 +167,7 @@ mod native {
             Ok(api) => api,
             Err(err) => {
                 let _ = shutdown_tx.send(());
-                bail!("desktop runtime did not become ready: {err}");
+                bail!("Sprechstelle startet nicht: {err}");
             }
         };
         Ok(DesktopRuntimeHandle {
@@ -273,7 +273,7 @@ mod native {
             let mut runtime_state = self
                 .runtime
                 .lock()
-                .map_err(|_| "native runtime state is poisoned".to_string())?;
+                .map_err(|_| "interner Fehler, bitte die App neu starten".to_string())?;
             refresh_native_runtime_state(&mut runtime_state);
             runtime_state
                 .runtime
@@ -283,7 +283,7 @@ mod native {
                     runtime_state
                         .last_error
                         .clone()
-                        .unwrap_or_else(|| "native client is not running".to_string())
+                        .unwrap_or_else(|| "Sprechstelle läuft nicht".to_string())
                 })
         }
     }
@@ -357,22 +357,22 @@ mod native {
 
     fn create_tray(app: &tauri::AppHandle, title: &str) -> tauri::Result<()> {
         let menu = tauri::menu::MenuBuilder::new(app)
-            .text(MENU_OPEN, "Open Operator Window")
-            .text(MENU_SETTINGS, "App Settings")
-            .text(MENU_STATUS, "Refresh Status")
+            .text(MENU_OPEN, "Sprechstelle öffnen")
+            .text(MENU_SETTINGS, "App-Einstellungen")
+            .text(MENU_STATUS, "Status aktualisieren")
             .separator()
-            .text(MENU_MUTE, "Mute")
-            .text(MENU_UNMUTE, "Unmute")
+            .text(MENU_MUTE, "Stumm")
+            .text(MENU_UNMUTE, "Stumm aufheben")
             .separator()
-            .text(MENU_TALK_DOWN, "Start Talk")
-            .text(MENU_TALK_UP, "Stop Talk")
+            .text(MENU_TALK_DOWN, "Sprechen starten")
+            .text(MENU_TALK_UP, "Sprechen beenden")
             .separator()
-            .text(MENU_QUIT, "Quit")
+            .text(MENU_QUIT, "Beenden")
             .build()?;
 
         let mut tray = tauri::tray::TrayIconBuilder::with_id(TRAY_ID)
             .menu(&menu)
-            .tooltip(format!("{title} - starting"))
+            .tooltip(format!("{title} - startet"))
             .show_menu_on_left_click(true);
         if let Some(icon) = app.default_window_icon().cloned() {
             tray = tray.icon(icon);
@@ -444,7 +444,7 @@ mod native {
             "settings",
             tauri::WebviewUrl::App("settings.html".into()),
         )
-        .title("GreenLine Settings")
+        .title("GreenLine Einstellungen")
         .inner_size(560.0, 760.0)
         .min_inner_size(420.0, 560.0)
         .center()
@@ -501,7 +501,7 @@ mod native {
         let mut profile = app::normalize_mobile_profile(profile);
         let server = native_parse_server_addr(&profile.server)?;
         if profile.control.is_empty() {
-            return Err("control WebSocket URL cannot be empty".to_string());
+            return Err("Adresse für die Steuerung fehlt".to_string());
         }
         if profile.name.is_empty() {
             profile.name = profile.control.clone();
@@ -555,7 +555,7 @@ mod native {
             let mut runtime_state = state
                 .runtime
                 .lock()
-                .map_err(|_| "native runtime state is poisoned".to_string())?;
+                .map_err(|_| "interner Fehler, bitte die App neu starten".to_string())?;
             refresh_native_runtime_state(&mut runtime_state);
             if let Some(runtime) = runtime_state.runtime.as_ref() {
                 return Ok(NativeStartResponse {
@@ -589,7 +589,7 @@ mod native {
         let mut runtime_state = state
             .runtime
             .lock()
-            .map_err(|_| "native runtime state is poisoned".to_string())?;
+            .map_err(|_| "interner Fehler, bitte die App neu starten".to_string())?;
         runtime_state.runtime = Some(runtime);
         runtime_state.phase = ClientRuntimePhase::Running;
         runtime_state.last_error = None;
@@ -608,7 +608,7 @@ mod native {
             let mut runtime_state = state
                 .runtime
                 .lock()
-                .map_err(|_| "native runtime state is poisoned".to_string())?;
+                .map_err(|_| "interner Fehler, bitte die App neu starten".to_string())?;
             let runtime = runtime_state.runtime.take();
             runtime_state.phase = ClientRuntimePhase::Stopped;
             runtime_state.last_error = None;
@@ -632,7 +632,7 @@ mod native {
         let mut runtime_state = state
             .runtime
             .lock()
-            .map_err(|_| "native runtime state is poisoned".to_string())?;
+            .map_err(|_| "interner Fehler, bitte die App neu starten".to_string())?;
         refresh_native_runtime_state(&mut runtime_state);
         Ok(NativeStatusResponse {
             build: common::current_build_info(),
@@ -675,7 +675,7 @@ mod native {
         let name = existing
             .map(|profile| profile.name.clone())
             .filter(|name| !name.trim().is_empty())
-            .unwrap_or_else(|| "Manual server".to_string());
+            .unwrap_or_else(|| "Manueller Server".to_string());
         let id = existing
             .map(|profile| profile.id.clone())
             .filter(|id| !id.trim().is_empty())
@@ -737,9 +737,9 @@ mod native {
         }
         value
             .to_socket_addrs()
-            .map_err(|err| format!("resolve server audio address {value}: {err}"))?
+            .map_err(|err| format!("Server-Adresse {value} nicht gefunden: {err}"))?
             .next()
-            .ok_or_else(|| format!("resolve server audio address {value}: no addresses found"))
+            .ok_or_else(|| format!("Server-Adresse {value} nicht gefunden"))
     }
 
     #[cfg(target_os = "macos")]
@@ -921,7 +921,7 @@ mod native {
         match result {
             Ok(()) => {
                 runtime_state.phase = ClientRuntimePhase::Stopped;
-                runtime_state.last_error = Some("native client runtime exited".to_string());
+                runtime_state.last_error = Some("Sprechstelle wurde beendet".to_string());
             }
             Err(err) => {
                 runtime_state.phase = ClientRuntimePhase::Failed;
@@ -1199,7 +1199,7 @@ mod native {
                 NativeTrayAction::Unmute => api.unmute().await?,
                 NativeTrayAction::TalkDown => api.talk_down().await?,
                 NativeTrayAction::TalkUp => api.talk_up().await?,
-                _ => return Ok("status refreshed".to_string()),
+                _ => return Ok("Status aktualisiert".to_string()),
             };
             Ok(format!("{action:?} sent"))
         })

@@ -27,7 +27,7 @@
       "default": false,
       "recommended": true,
       "available": true,
-      "notes": "Highest-quality curated large-v3 turbo GGML model."
+      "notes": "Höchste Qualität: large-v3-turbo als GGML-Modell."
     },
     {
       "id": "whisper-large-v3-turbo-q8_0",
@@ -44,7 +44,7 @@
       "default": false,
       "recommended": true,
       "available": true,
-      "notes": "Strong accuracy with lower disk and memory use than the full large-v3 turbo model."
+      "notes": "Hohe Genauigkeit, braucht weniger Platz und Arbeitsspeicher als das volle large-v3-turbo."
     },
     {
       "id": "distil-large-v3-ggml",
@@ -61,7 +61,7 @@
       "default": true,
       "recommended": true,
       "available": true,
-      "notes": "Default accuracy-first model based on the current GreenLine whisper-rs benchmarks; use Q5_0 on memory-constrained machines."
+      "notes": "Standardmodell mit Schwerpunkt Genauigkeit (nach GreenLine-Messungen mit whisper-rs); bei wenig Arbeitsspeicher Q5_0 nehmen."
     },
     {
       "id": "whisper-large-v3-turbo-q5_0",
@@ -79,7 +79,7 @@
       "default": false,
       "recommended": true,
       "available": true,
-      "notes": "Recommended low-memory fallback when the Distil large-v3 GGML default is too heavy."
+      "notes": "Empfohlen bei wenig Arbeitsspeicher, wenn das Standardmodell Distil large-v3 GGML zu groß ist."
     },
     {
       "id": "deepfilternet3-onnx",
@@ -95,7 +95,7 @@
       "default": true,
       "recommended": true,
       "available": true,
-      "notes": "Default server audio cleanup model for the Tract DeepFilterNet runtime."
+      "notes": "Standardmodell für die Audio-Bereinigung auf dem Server (DeepFilterNet mit Tract)."
     },
     {
       "id": "deepfilternet3-low-latency-onnx",
@@ -111,7 +111,7 @@
       "default": false,
       "recommended": true,
       "available": true,
-      "notes": "Lower-latency DeepFilterNet3 variant for server audio cleanup."
+      "notes": "DeepFilterNet3 mit geringerer Latenz für die Audio-Bereinigung auf dem Server."
     },
     {
       "id": "deepfilternet3-coreml",
@@ -127,7 +127,7 @@
       "default": false,
       "recommended": false,
       "available": false,
-      "notes": "Planned GreenLine-hosted converted Core ML package; use tools/convert-deepfilternet-coreml.py to generate this artifact before publishing."
+      "notes": "Geplantes Core-ML-Paket, das GreenLine bereitstellen will; bis dahin mit tools/convert-deepfilternet-coreml.py selbst erzeugen."
     },
     {
       "id": "deepfilternet3-low-latency-coreml",
@@ -143,7 +143,7 @@
       "default": false,
       "recommended": false,
       "available": false,
-      "notes": "Locally generated low-latency Core ML package for runtime testing; use tools/convert-deepfilternet-coreml.py --input deepfilternet-models/DeepFilterNet3_ll_onnx.tar.gz --package-name DeepFilterNet3_ll_coreml --archive before hosting."
+      "notes": "Lokal erzeugtes Core-ML-Paket mit geringer Latenz zum Testen; vor der Bereitstellung tools/convert-deepfilternet-coreml.py --input deepfilternet-models/DeepFilterNet3_ll_onnx.tar.gz --package-name DeepFilterNet3_ll_coreml --archive ausführen."
     }
   ]
 }

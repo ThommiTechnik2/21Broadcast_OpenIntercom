@@ -1020,9 +1020,9 @@ mod mobile {
         let server = profile
             .server
             .parse()
-            .map_err(|err| format!("parse server audio address {}: {err}", profile.server))?;
+            .map_err(|err| format!("Server-Adresse {} nicht lesbar: {err}", profile.server))?;
         if profile.control.is_empty() {
-            return Err("control WebSocket URL cannot be empty".to_string());
+            return Err("Adresse für die Steuerung fehlt".to_string());
         }
         if profile.name.is_empty() {
             profile.name = profile.control.clone();
@@ -1078,7 +1078,7 @@ mod mobile {
             let mut runtime_state = state
                 .runtime
                 .lock()
-                .map_err(|_| "mobile runtime state is poisoned".to_string())?;
+                .map_err(|_| "interner Fehler, bitte die App neu starten".to_string())?;
             refresh_mobile_runtime_state(&mut runtime_state);
             if let Some(runtime) = runtime_state.runtime.as_ref() {
                 let local_ui_url = runtime.controls_url.clone();
@@ -1123,7 +1123,7 @@ mod mobile {
         let mut runtime_state = state
             .runtime
             .lock()
-            .map_err(|_| "mobile runtime state is poisoned".to_string())?;
+            .map_err(|_| "interner Fehler, bitte die App neu starten".to_string())?;
         runtime_state.runtime = Some(runtime);
         runtime_state.phase = ClientRuntimePhase::Running;
         runtime_state.last_error = None;
@@ -1144,7 +1144,7 @@ mod mobile {
             let mut runtime_state = state
                 .runtime
                 .lock()
-                .map_err(|_| "mobile runtime state is poisoned".to_string())?;
+                .map_err(|_| "interner Fehler, bitte die App neu starten".to_string())?;
             let runtime = runtime_state.runtime.take();
             runtime_state.phase = ClientRuntimePhase::Stopped;
             runtime_state.last_error = None;
@@ -1170,7 +1170,7 @@ mod mobile {
         let mut runtime_state = state
             .runtime
             .lock()
-            .map_err(|_| "mobile runtime state is poisoned".to_string())?;
+            .map_err(|_| "interner Fehler, bitte die App neu starten".to_string())?;
         refresh_mobile_runtime_state(&mut runtime_state);
         Ok(MobileStatusResponse {
             build: common::current_build_info(),
@@ -1190,7 +1190,7 @@ mod mobile {
         let mut runtime_state = state
             .runtime
             .lock()
-            .map_err(|_| "mobile runtime state is poisoned".to_string())?;
+            .map_err(|_| "interner Fehler, bitte die App neu starten".to_string())?;
         refresh_mobile_runtime_state(&mut runtime_state);
         runtime_state
             .runtime
@@ -1200,7 +1200,7 @@ mod mobile {
                 runtime_state
                     .last_error
                     .clone()
-                    .unwrap_or_else(|| "mobile client is not running".to_string())
+                    .unwrap_or_else(|| "Sprechstelle läuft nicht".to_string())
             })
     }
 
@@ -1221,7 +1221,7 @@ mod mobile {
             let mut runtime_state = state
                 .runtime
                 .lock()
-                .map_err(|_| "mobile runtime state is poisoned".to_string())?;
+                .map_err(|_| "interner Fehler, bitte die App neu starten".to_string())?;
             refresh_mobile_runtime_state(&mut runtime_state);
             let api = runtime_state
                 .runtime
@@ -1231,7 +1231,7 @@ mod mobile {
                     runtime_state
                         .last_error
                         .clone()
-                        .unwrap_or_else(|| "mobile client is not running".to_string())
+                        .unwrap_or_else(|| "Sprechstelle läuft nicht".to_string())
                 })?;
             (api, runtime_state.phase, runtime_state.last_error.clone())
         };
@@ -1489,7 +1489,7 @@ mod mobile {
         match result {
             Ok(()) => {
                 runtime_state.phase = ClientRuntimePhase::Stopped;
-                runtime_state.last_error = Some("mobile client runtime exited".to_string());
+                runtime_state.last_error = Some("Sprechstelle wurde beendet".to_string());
             }
             Err(err) => {
                 runtime_state.phase = ClientRuntimePhase::Failed;
@@ -1547,7 +1547,7 @@ mod mobile {
         let name = existing
             .map(|profile| profile.name.clone())
             .filter(|name| !name.trim().is_empty())
-            .unwrap_or_else(|| "Manual server".to_string());
+            .unwrap_or_else(|| "Manueller Server".to_string());
         let id = existing
             .map(|profile| profile.id.clone())
             .filter(|id| !id.trim().is_empty())
@@ -2041,13 +2041,13 @@ mod mobile {
                         let _ = shutdown_tx.send(());
                         let _ = join.join();
                         match result {
-                            Ok(()) => bail!("mobile client runtime exited before becoming ready"),
-                            Err(err) => bail!("mobile client runtime failed before ready: {err}"),
+                            Ok(()) => bail!("Sprechstelle wurde beim Start beendet"),
+                            Err(err) => bail!("Sprechstelle startet nicht: {err}"),
                         }
                     }
                     if std::time::Instant::now() >= ready_deadline {
                         let _ = shutdown_tx.send(());
-                        bail!("mobile client runtime did not become ready within 15 seconds");
+                        bail!("Keine Verbindung innerhalb von 15 Sekunden. Läuft der Server, und stimmt die Adresse?");
                     }
                 }
                 Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
@@ -2059,14 +2059,14 @@ mod mobile {
                     let runtime_result = result_rx.try_recv().ok();
                     match runtime_result {
                         Some(Ok(())) => {
-                            bail!("mobile client runtime exited before becoming ready")
+                            bail!("Sprechstelle wurde beim Start beendet")
                         }
                         Some(Err(err)) => {
-                            bail!("mobile client runtime failed before ready: {err}")
+                            bail!("Sprechstelle startet nicht: {err}")
                         }
                         None => match joined {
-                            Ok(()) => bail!("mobile client runtime exited before becoming ready"),
-                            Err(err) => bail!("mobile client runtime failed before ready: {err}"),
+                            Ok(()) => bail!("Sprechstelle wurde beim Start beendet"),
+                            Err(err) => bail!("Sprechstelle startet nicht: {err}"),
                         },
                     }
                 }
@@ -2787,8 +2787,8 @@ mod tests {
         assert!(settings_html.contains("button_count"));
         assert!(settings_html.contains("server_host"));
         assert!(settings_html.contains(">Audio<"));
-        assert!(settings_html.contains(">Connect</button>"));
-        assert!(settings_html.contains("Quality"));
+        assert!(settings_html.contains(">Verbinden</button>"));
+        assert!(settings_html.contains("Qualität"));
         assert!(!settings_html.contains("User ID"));
         assert!(!settings_html.contains("Default TX Channel"));
         assert!(!settings_html.contains("Default Listen Channel"));
@@ -2824,12 +2824,12 @@ mod tests {
         assert!(mobile_html.contains("button_count"));
         assert!(mobile_html.contains("server_host"));
         assert!(mobile_html.contains(">Audio<"));
-        assert!(mobile_html.contains(">Connect</button>"));
-        assert!(mobile_html.contains("Quality"));
-        assert!(mobile_html.contains(">Low</option>"));
+        assert!(mobile_html.contains(">Verbinden</button>"));
+        assert!(mobile_html.contains("Qualität"));
+        assert!(mobile_html.contains(">Niedrig</option>"));
         assert!(mobile_html.contains(">Standard</option>"));
-        assert!(mobile_html.contains(">High</option>"));
-        assert!(mobile_html.contains(">Music</option>"));
+        assert!(mobile_html.contains(">Hoch</option>"));
+        assert!(mobile_html.contains(">Musik</option>"));
         assert!(mobile_html.contains("manual-server-row"));
         assert!(!mobile_html.contains(">Codec"));
         assert!(!mobile_html.contains("PCM"));
@@ -2876,7 +2876,7 @@ mod tests {
         assert!(!mobile_js.contains("mobile_select_server"));
         assert!(!mobile_js.contains("mobile_forget_server"));
         assert!(mobile_js.contains("server_profiles"));
-        assert!(mobile_js.contains("Choose a server"));
+        assert!(mobile_js.contains("Server wählen"));
         assert!(!mobile_js.contains("applyServerProfileToForm"));
         assert!(mobile_js.contains("status.phase"));
         assert!(!mobile_js.contains("fetch("));
@@ -2894,7 +2894,7 @@ mod tests {
         assert!(controls_html.contains("client-controls.js"));
         assert!(controls_html.contains("id=\"client-title\" hidden"));
         assert!(controls_html.contains("mobile-shell-controls"));
-        assert!(controls_html.contains(">Runtime</button>"));
+        assert!(controls_html.contains(">Einstellungen</button>"));
         assert!(controls_js.contains("function bindPressHold"));
         assert!(controls_js.contains("document.addEventListener('pointerup', finish, true)"));
         assert!(controls_js.contains("SYNTHETIC_TOUCH_POINTER_IGNORE_MS"));
@@ -2908,7 +2908,7 @@ mod tests {
         assert!(controls_css.contains("padding-bottom: var(--shell-x-pad)"));
         assert!(controls_css.contains(".mobile-shell-controls .channel-row"));
         assert!(controls_css.contains(".mobile-shell-controls .dock-status"));
-        assert!(controls_html.contains("Runtime Controls"));
+        assert!(controls_html.contains("Einstellungen übernehmen"));
         assert!(controls_html.contains("show-all-channels"));
         assert!(controls_html.contains("channel-view-toggle"));
         assert!(controls_html.contains("identity-card"));
@@ -2916,7 +2916,7 @@ mod tests {
         assert!(controls_html.contains("max=\"2\""));
         assert!(!controls_html.contains("Client Settings"));
         assert!(controls_html.contains("dock-status"));
-        assert!(controls_js.contains("Server connected"));
+        assert!(controls_js.contains("Server verbunden"));
         assert!(controls_js.contains("runtimeSettings"));
         assert!(controls_api.contains("runtimeSettings: false"));
         assert!(controls_css.contains(".tag.connected"));
@@ -2934,7 +2934,7 @@ mod tests {
         assert!(controls_js.contains("function allConfiguredChannels()"));
         assert!(controls_js.contains("function setShowAllChannels"));
         assert!(controls_js.contains("function assignedClientLabel()"));
-        assert!(controls_js.contains("User ID"));
+        assert!(controls_js.contains("Sprechstelle ${userId}"));
         assert!(controls_js.contains("function channelIconTag"));
         assert!(controls_js.contains("function channelStatusTags"));
         assert!(controls_css.contains(".tag.icon-tag"));
@@ -2943,7 +2943,7 @@ mod tests {
         assert!(!controls_js.contains(">regular tx<"));
         assert!(!controls_js.contains(">talking<"));
         assert!(!controls_js.contains("clientApi?.name || 'client'} controls"));
-        assert!(controls_js.contains("Hold a talk tile"));
+        assert!(controls_js.contains("Sprechtaste halten"));
         assert!(!controls_js.contains("fetch("));
         assert!(!controls_api.contains("fetch("));
         assert!(controls_css.contains(".phone-shell"));
@@ -3023,7 +3023,7 @@ mod tests {
         let mobile_js = fs::read_to_string(root.join("tauri-assets/mobile.js")).unwrap();
 
         assert!(mobile_js.contains("mobile_status"));
-        assert!(mobile_js.contains("Client connected. Close to return to controls."));
+        assert!(mobile_js.contains("Verbunden. „Schließen“ führt zurück zur Bedienung."));
         assert!(mobile_js.contains("close-config"));
         assert!(mobile_js.contains("async function openControls"));
         assert!(mobile_js.contains("await invoke('mobile_open_controls')"));

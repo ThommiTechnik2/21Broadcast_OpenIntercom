@@ -79,7 +79,7 @@ function baseClientState(overrides = {}) {
     server_connection: 'connected',
     user_id: 10,
     client_uid: 'docs-client',
-    name: 'Director',
+    name: 'Regie',
     listen: [1, 2, 4],
     tx: [2, 4],
     own_channel: 4,
@@ -98,27 +98,27 @@ function baseClientState(overrides = {}) {
     channel_rosters: [
       {
         channel_id: 1,
-        name: 'Program',
+        name: 'Programm',
         members: [
-          { user_id: 10, name: 'Director', present: true, transmitting: false },
-          { user_id: 30, name: 'Program Bridge', present: true, transmitting: true }
+          { user_id: 10, name: 'Regie', present: true, transmitting: false },
+          { user_id: 30, name: 'Programm-Bridge', present: true, transmitting: true }
         ]
       },
       {
         channel_id: 2,
-        name: 'Production PL',
+        name: 'Produktion',
         members: [
-          { user_id: 10, name: 'Director', present: true, transmitting: false },
-          { user_id: 20, name: 'Referee A', present: true, transmitting: false }
+          { user_id: 10, name: 'Regie', present: true, transmitting: false },
+          { user_id: 20, name: 'Bildtechnik', present: true, transmitting: false }
         ]
       },
       {
         channel_id: 4,
-        name: 'Director IFB',
+        name: 'Regie',
         members: [
-          { user_id: 10, name: 'Director', present: true, transmitting: false },
-          { user_id: 11, name: 'Producer', present: true, transmitting: false },
-          { user_id: 20, name: 'Referee A', present: true, transmitting: true, keyed: true, own_channel: 2 }
+          { user_id: 10, name: 'Regie', present: true, transmitting: false },
+          { user_id: 11, name: 'AL', present: true, transmitting: false },
+          { user_id: 20, name: 'Bildtechnik', present: true, transmitting: true, keyed: true, own_channel: 2 }
         ]
       }
     ],
@@ -127,21 +127,21 @@ function baseClientState(overrides = {}) {
     buttons: [
       {
         id: '1',
-        label: 'Director',
+        label: 'Regie',
         color: '#215fd1',
         mode: 'momentary',
         actions: [{ type: 'transmit', channels: [4], users: [] }]
       },
       {
         id: '2',
-        label: 'Producer',
+        label: 'AL',
         color: '#137a45',
         mode: 'momentary',
         actions: [{ type: 'transmit', channels: [2], users: [] }]
       },
       {
         id: '3',
-        label: 'Program',
+        label: 'Programm',
         color: '#6f42c1',
         mode: 'latching',
         actions: [{ type: 'transmit', channels: [1], users: [] }]
@@ -155,14 +155,14 @@ function baseClientState(overrides = {}) {
       },
       {
         id: '5',
-        label: 'Replay',
+        label: 'SloMo',
         color: '#8a5a00',
         mode: 'momentary',
         actions: [{ type: 'alert', targets: [{ kind: 'channel', id: 2 }] }]
       },
       {
         id: '6',
-        label: 'Medic',
+        label: 'Technik',
         color: '#006d77',
         mode: 'momentary',
         actions: [{ type: 'alert', targets: [{ kind: 'user', id: 40 }] }]
@@ -172,9 +172,9 @@ function baseClientState(overrides = {}) {
     active_direct_calls: [
       {
         caller: 20,
-        caller_name: 'Referee A',
+        caller_name: 'Bildtechnik',
         target: 10,
-        target_name: 'Director',
+        target_name: 'Regie',
         active: true,
         duck: true
       }
@@ -185,9 +185,9 @@ function baseClientState(overrides = {}) {
       {
         id: 42,
         sender: 20,
-        sender_name: 'Referee A',
+        sender_name: 'Bildtechnik',
         target: { kind: 'user', id: 10 },
-        message: 'Ready for restart.',
+        message: 'Bildtechnik ist bereit.',
         active: true,
         acknowledged_by: [],
         created_at_ms: 1710000000000
@@ -228,12 +228,12 @@ function baseClientState(overrides = {}) {
 const controlStates = {
   tauri: baseClientState({
     user_id: 10,
-    name: 'Director',
+    name: 'Regie',
     regular_talk_active: false
   }),
   desktop: baseClientState({
     user_id: 11,
-    name: 'Producer',
+    name: 'AL',
     regular_talk_active: false,
     latched_channels: [4],
     active_buttons: [],
@@ -243,7 +243,7 @@ const controlStates = {
   }),
   pi: baseClientState({
     user_id: 20,
-    name: 'Ref Box',
+    name: 'Kamera 2',
     listen: [2, 4],
     tx: [2],
     regular_talk_active: false,
@@ -293,7 +293,7 @@ const mobileSettings = {
   server_profiles: [
     {
       id: 'studio',
-      name: 'Studio Intercom',
+      name: 'Studio',
       server_host: '192.0.2.84',
       server: '192.0.2.84:40000',
       control: 'ws://192.0.2.84:40001',
@@ -304,7 +304,7 @@ const mobileSettings = {
     },
     {
       id: 'truck',
-      name: 'Production Truck',
+      name: 'Ü-Wagen',
       server_host: '192.0.2.120',
       server: '192.0.2.120:40000',
       control: 'ws://192.0.2.120:40001',
@@ -328,7 +328,7 @@ const bridgeState = {
     routes: [
       {
         id: 'program-in',
-        name: 'Program Input',
+        name: 'Programmton',
         user_id: 90,
         mode: 'input',
         tx_channels: [1],
@@ -341,11 +341,11 @@ const bridgeState = {
         input_gain: 1,
         output_gain: 1,
         enabled: true,
-        note: 'vMix program bus into IFB'
+        note: 'Programmton aus dem Bildmischer'
       },
       {
         id: 'pa-out',
-        name: 'PA Output',
+        name: 'PA-Ausgang',
         user_id: 91,
         mode: 'output',
         tx_channels: [],
@@ -358,7 +358,7 @@ const bridgeState = {
         input_gain: 1,
         output_gain: 0.85,
         enabled: true,
-        note: 'Arena PA feed'
+        note: 'Ton für die Hallen-PA'
       }
     ]
   },
@@ -367,12 +367,12 @@ const bridgeState = {
     { id: 'program-in', running: true, pid: 4242, started_at_ms: 1710000000000, exit: null },
     { id: 'pa-out', running: false, pid: null, started_at_ms: null, exit: null }
   ],
-  input_devices: ['System default input', 'BlackHole 2ch', 'USB Audio Interface'],
-  output_devices: ['System default output', 'USB Audio Interface', 'Headphones'],
+  input_devices: ['Standardeingang des Systems', 'BlackHole 2ch', 'USB Audio Interface'],
+  output_devices: ['Standardausgang des Systems', 'USB Audio Interface', 'Kopfhörer'],
   channels: [
-    { id: 1, name: 'Program' },
-    { id: 2, name: 'Production PL' },
-    { id: 4, name: 'Director' },
+    { id: 1, name: 'Programm' },
+    { id: 2, name: 'Produktion' },
+    { id: 4, name: 'Regie' },
     { id: 6, name: 'PA' }
   ],
   discovery_warnings: []

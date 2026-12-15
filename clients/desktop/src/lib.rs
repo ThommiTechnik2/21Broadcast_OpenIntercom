@@ -1036,12 +1036,12 @@ impl LocalClientApi {
     }
 
     pub async fn set_talk_mode(&self, mode: TalkMode) -> Result<OkResponse, ApiError> {
-        ensure_control_allowed(self, |lockout| lockout.allow_talk_mode, "talk mode")?;
+        ensure_control_allowed(self, |lockout| lockout.allow_talk_mode, "Sprechmodus")?;
         send_talk_mode(self, mode).await
     }
 
     pub async fn mute(&self) -> Result<OkResponse, ApiError> {
-        ensure_control_allowed(self, |lockout| lockout.allow_talk_mode, "talk mode")?;
+        ensure_control_allowed(self, |lockout| lockout.allow_talk_mode, "Sprechmodus")?;
         send_talk_mode(self, TalkMode::Muted).await
     }
 
@@ -1051,19 +1051,19 @@ impl LocalClientApi {
         ensure_policy_allowed(
             &snapshot.lockout,
             |lockout| lockout.allow_talk_mode,
-            "talk mode",
+            "Sprechmodus",
         )?;
         let talk_mode = snapshot.restored_unmute_talk_mode();
         send_talk_mode(self, talk_mode).await
     }
 
     pub async fn talk_down(&self) -> Result<OkResponse, ApiError> {
-        ensure_control_allowed(self, |_| true, "talk")?;
+        ensure_control_allowed(self, |_| true, "Sprechen")?;
         send_regular_talk(self, true).await
     }
 
     pub async fn talk_up(&self) -> Result<OkResponse, ApiError> {
-        ensure_control_allowed(self, |_| true, "talk")?;
+        ensure_control_allowed(self, |_| true, "Sprechen")?;
         send_regular_talk(self, false).await
     }
 
@@ -1077,7 +1077,7 @@ impl LocalClientApi {
     pub async fn set_codec(&self, codec: Codec) -> Result<OkResponse, ApiError> {
         let snapshot = self.config.lock().unwrap().clone();
         ensure_local_api_allowed(&snapshot)?;
-        ensure_policy_allowed(&snapshot.lockout, |lockout| lockout.allow_codec, "codec")?;
+        ensure_policy_allowed(&snapshot.lockout, |lockout| lockout.allow_codec, "Codec")?;
         forward_control_message(
             &self.control_tx,
             ControlMessage::AudioCodec {
@@ -1108,7 +1108,7 @@ impl LocalClientApi {
             ensure_policy_allowed(
                 &snapshot.lockout,
                 |lockout| lockout.allow_talk_mode,
-                "talk mode",
+                "Sprechmodus",
             )?;
             snapshot.set_talk_mode(mode);
             if mode == TalkMode::Muted {
@@ -1130,7 +1130,7 @@ impl LocalClientApi {
             ensure_policy_allowed(
                 &snapshot.lockout,
                 |lockout| lockout.allow_talk_mode,
-                "talk mode",
+                "Sprechmodus",
             )?;
             let mode = snapshot.restored_unmute_talk_mode();
             snapshot.set_talk_mode(mode);
@@ -1162,7 +1162,7 @@ impl LocalClientApi {
         let user_id = {
             let mut snapshot = self.config.lock().unwrap();
             ensure_local_api_allowed(&snapshot)?;
-            ensure_policy_allowed(&snapshot.lockout, |lockout| lockout.allow_codec, "codec")?;
+            ensure_policy_allowed(&snapshot.lockout, |lockout| lockout.allow_codec, "Codec")?;
             snapshot.codec = codec;
             snapshot.user_id
         };
@@ -1173,13 +1173,9 @@ impl LocalClientApi {
         let (user_id, button_id) = {
             let mut snapshot = self.config.lock().unwrap();
             ensure_local_api_allowed(&snapshot)?;
-            ensure_policy_allowed(
-                &snapshot.lockout,
-                |lockout| lockout.allow_buttons,
-                "buttons",
-            )?;
+            ensure_policy_allowed(&snapshot.lockout, |lockout| lockout.allow_buttons, "Tasten")?;
             let Some(button) = snapshot.buttons.iter().find(|button| button.id == id) else {
-                return Err(ApiError::BadRequest(format!("unknown button `{id}`")));
+                return Err(ApiError::BadRequest(format!("Taste `{id}` gibt es nicht")));
             };
             let was_active = snapshot.active_buttons.contains(&id);
             let now_active = match button.mode {
@@ -1282,7 +1278,7 @@ impl LocalClientApi {
             ensure_local_api_allowed(&snapshot)?;
             let Some(target_user_id) = snapshot.last_direct_caller else {
                 return Err(ApiError::BadRequest(
-                    "no last direct caller to reply to".to_string(),
+                    "Es gibt keinen letzten Rufer zum Antworten".to_string(),
                 ));
             };
             set_active_direct_call(&mut snapshot, target_user_id, active, duck);
@@ -1301,7 +1297,7 @@ impl LocalClientApi {
             ensure_local_api_allowed(&snapshot)?;
             let Some(target) = snapshot.last_direct_caller else {
                 return Err(ApiError::BadRequest(
-                    "no last direct caller to reply to".to_string(),
+                    "Es gibt keinen letzten Rufer zum Antworten".to_string(),
                 ));
             };
             !snapshot
@@ -1405,7 +1401,7 @@ impl LocalClientApi {
         ensure_local_api_allowed(&snapshot)?;
         let Some(target) = snapshot.last_direct_caller else {
             return Err(ApiError::BadRequest(
-                "no last direct caller to reply to".to_string(),
+                "Es gibt keinen letzten Rufer zum Antworten".to_string(),
             ));
         };
         let active = !snapshot
@@ -1696,7 +1692,7 @@ async fn macos_microphone_modes_handler() -> Result<Json<OkResponse>, ApiError> 
     #[cfg(not(target_os = "macos"))]
     {
         Err(ApiError::BadRequest(
-            "macOS microphone modes are only available on macOS".to_string(),
+            "Die Mikrofonmodi gibt es nur auf macOS".to_string(),
         ))
     }
 }
@@ -1803,11 +1799,7 @@ async fn send_button(
 ) -> Result<OkResponse, ApiError> {
     let snapshot = state.config.lock().unwrap().clone();
     ensure_local_api_allowed(&snapshot)?;
-    ensure_policy_allowed(
-        &snapshot.lockout,
-        |lockout| lockout.allow_buttons,
-        "buttons",
-    )?;
+    ensure_policy_allowed(&snapshot.lockout, |lockout| lockout.allow_buttons, "Tasten")?;
     let user_id = snapshot.user_id;
     forward_control_message(
         &state.control_tx,
@@ -1830,7 +1822,7 @@ fn apply_channel_talk_locally(
 ) -> Result<(), ApiError> {
     if !config.tx.contains(&channel) {
         return Err(ApiError::BadRequest(format!(
-            "channel {channel} is not one of your talk channels"
+            "Kanal {channel} ist keiner Deiner Sprechkanäle"
         )));
     }
     let set = |list: &mut Vec<u16>, on: bool| {
@@ -1990,7 +1982,7 @@ fn ensure_local_api_allowed(config: &ClientConfig) -> Result<(), ApiError> {
     ensure_policy_allowed(
         &config.lockout,
         |lockout| lockout.allow_local_api,
-        "local API controls",
+        "Bedienung vor Ort",
     )
 }
 
@@ -2002,7 +1994,7 @@ fn ensure_policy_allowed(
     if allowed(lockout) {
         Ok(())
     } else {
-        Err(ApiError::BadRequest(format!("{label} locked by admin")))
+        Err(ApiError::BadRequest(format!("{label}: vom Admin gesperrt")))
     }
 }
 
@@ -2015,29 +2007,37 @@ fn validate_full_config_allowed(
         && (!same_channels(&request.listen, &config.listen)
             || !same_channels(&request.tx, &config.tx))
     {
-        return Err(ApiError::BadRequest("channels locked by admin".to_string()));
+        return Err(ApiError::BadRequest(
+            "Kanäle: vom Admin gesperrt".to_string(),
+        ));
     }
     if !lockout.allow_volumes
         && (request.vol != config.vol || request.talker_vol != config.talker_vol)
     {
-        return Err(ApiError::BadRequest("volumes locked by admin".to_string()));
+        return Err(ApiError::BadRequest(
+            "Lautstärken: vom Admin gesperrt".to_string(),
+        ));
     }
     if !lockout.allow_codec && request.codec != config.codec {
-        return Err(ApiError::BadRequest("codec locked by admin".to_string()));
+        return Err(ApiError::BadRequest(
+            "Codec: vom Admin gesperrt".to_string(),
+        ));
     }
     if !lockout.allow_talk_mode && request.talk_mode != config.talk_mode {
         return Err(ApiError::BadRequest(
-            "talk mode locked by admin".to_string(),
+            "Sprechmodus: vom Admin gesperrt".to_string(),
         ));
     }
     if !lockout.allow_priority
         && (request.priority != config.priority
             || !same_channels(&request.priority_channels, &config.priority_channels))
     {
-        return Err(ApiError::BadRequest("priority locked by admin".to_string()));
+        return Err(ApiError::BadRequest(
+            "Priorität: vom Admin gesperrt".to_string(),
+        ));
     }
     if !lockout.allow_ifb && request.ifb != config.ifb {
-        return Err(ApiError::BadRequest("IFB locked by admin".to_string()));
+        return Err(ApiError::BadRequest("IFB: vom Admin gesperrt".to_string()));
     }
     Ok(())
 }
@@ -4330,7 +4330,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(ApiError::BadRequest(message)) if message.contains("codec")
+            Err(ApiError::BadRequest(message)) if message.contains("Codec")
         ));
         assert!(control_rx.try_recv().is_err());
     }
@@ -4595,11 +4595,11 @@ mod tests {
 
     #[test]
     fn local_ui_contains_full_config_controls() {
-        assert!(LOCAL_UI_HTML.contains("Operator Console"));
+        assert!(LOCAL_UI_HTML.contains("GreenLine Sprechstelle"));
         assert!(LOCAL_UI_HTML.contains("client-api.js"));
         assert!(LOCAL_UI_HTML.contains("id=\"client-title\" hidden"));
-        assert!(LOCAL_UI_HTML.contains(">Runtime</button>"));
-        assert!(LOCAL_UI_HTML.contains("Runtime Controls"));
+        assert!(LOCAL_UI_HTML.contains(">Einstellungen</button>"));
+        assert!(LOCAL_UI_HTML.contains("Einstellungen übernehmen"));
         assert!(LOCAL_UI_HTML.contains("show-all-channels"));
         assert!(LOCAL_UI_HTML.contains("channel-view-toggle"));
         assert!(LOCAL_UI_HTML.contains("identity-card"));
@@ -4611,8 +4611,8 @@ mod tests {
         assert!(!LOCAL_UI_JS.contains("fetch("));
         assert!(!LOCAL_UI_JS.contains("clientApi?.name || 'client'} controls"));
         assert!(LOCAL_UI_HTML.contains("dock-status"));
-        assert!(LOCAL_UI_JS.contains("Server connected"));
-        assert!(LOCAL_UI_JS.contains("Hold a talk tile"));
+        assert!(LOCAL_UI_JS.contains("Server verbunden"));
+        assert!(LOCAL_UI_JS.contains("Sprechtaste halten"));
         assert!(LOCAL_UI_CSS.contains(".tag.connected"));
         assert!(LOCAL_UI_HTML.contains("route-editor"));
         assert!(LOCAL_UI_HTML.contains("talker-gain-editor"));
@@ -4625,7 +4625,7 @@ mod tests {
         assert!(LOCAL_UI_JS.contains("function saveConfig()"));
         assert!(LOCAL_UI_JS.contains("const buttons = state.buttons || []"));
         assert!(LOCAL_UI_JS.contains("mode === 'latching'"));
-        assert!(LOCAL_UI_JS.contains("Hold to run this action; release to stop transmit actions."));
+        assert!(LOCAL_UI_JS.contains("Halten löst die Aktion aus, Loslassen beendet das Senden."));
         assert!(LOCAL_UI_HTML.contains("id=\"opus-profile-field\""));
         assert!(LOCAL_UI_JS.contains("function updateOpusProfileVisibility()"));
         assert!(LOCAL_UI_JS.contains("addEventListener('change', updateOpusProfileVisibility)"));
@@ -4637,8 +4637,8 @@ mod tests {
         assert!(LOCAL_UI_JS.contains("function activeIfbSources()"));
         assert!(LOCAL_UI_JS.contains("function renderCuePanel()"));
         assert!(LOCAL_UI_JS.contains("data-reply-direct-call"));
-        assert!(LOCAL_UI_JS.contains("Call from"));
-        assert!(LOCAL_UI_JS.contains("Alert from"));
+        assert!(LOCAL_UI_JS.contains("Ruf von"));
+        assert!(LOCAL_UI_JS.contains("Meldung von"));
         assert!(LOCAL_UI_HTML.contains("bottom-special"));
         assert!(
             LOCAL_UI_HTML.find("id=\"buttons\"").unwrap()
@@ -4656,7 +4656,7 @@ mod tests {
         assert!(LOCAL_UI_JS.contains("function allConfiguredChannels()"));
         assert!(LOCAL_UI_JS.contains("function setShowAllChannels"));
         assert!(LOCAL_UI_JS.contains("function assignedClientLabel()"));
-        assert!(LOCAL_UI_JS.contains("User ID"));
+        assert!(LOCAL_UI_JS.contains("Sprechstelle ${userId}"));
         assert!(LOCAL_UI_JS.contains("function channelIconTag"));
         assert!(LOCAL_UI_JS.contains("function channelStatusTags"));
         assert!(LOCAL_UI_CSS.contains(".tag.icon-tag"));

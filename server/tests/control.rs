@@ -644,7 +644,7 @@ async fn admin_api_serves_state_assets_and_channel_crud() {
 
     let (status, html) = http_request(admin_addr, "GET", "/admin/presets/", None).await;
     assert_eq!(status, 200);
-    assert!(html.contains("Presets &amp; Templates"));
+    assert!(html.contains("Presets &amp; Vorlagen"));
 
     for path in [
         "/admin/clients/",
@@ -994,7 +994,7 @@ async fn admin_api_saves_unsupported_live_codec_as_desired_with_live_fallback() 
             && warning["message"]
                 .as_str()
                 .unwrap()
-                .contains("not supported")));
+                .contains("nicht unterstützt")));
 
     server_task.abort();
 }

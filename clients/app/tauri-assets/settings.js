@@ -7,6 +7,7 @@ const CONTROL_PORT = 40001;
 const ADMIN_PORT = 40002;
 const MANUAL_SERVER_VALUE = '__manual__';
 
+const STATUS_TEXT = { stopped: 'gestoppt', starting: 'startet', running: 'verbunden', failed: 'fehlgeschlagen', error: 'Fehler' };
 let current = null;
 let currentLocalUiUrl = null;
 let runtimeRunning = false;
@@ -20,7 +21,7 @@ function setMessage(text, kind = '') {
 
 function setStatus(text, kind = 'offline') {
   const status = $('status');
-  status.textContent = text;
+  status.textContent = STATUS_TEXT[text] || text;
   status.className = `tag ${kind}`;
 }
 
@@ -32,7 +33,7 @@ function setControlsUrl(url) {
 function setRuntimeRunning(running) {
   runtimeRunning = !!running;
   const button = $('start');
-  button.textContent = runtimeRunning ? 'Disconnect' : 'Connect';
+  button.textContent = runtimeRunning ? 'Trennen' : 'Verbinden';
   button.classList.toggle('talk-button-main', !runtimeRunning);
   button.classList.toggle('disconnect-button', runtimeRunning);
   button.setAttribute('aria-pressed', runtimeRunning ? 'true' : 'false');
@@ -41,8 +42,8 @@ function setRuntimeRunning(running) {
 function serverProfileLabel(profile) {
   const badges = [];
   if (profile.discovered) badges.push('LAN');
-  if (profile.last_connected_ms) badges.push('Recent');
-  if (profile.auth === 'required') badges.push('Auth');
+  if (profile.last_connected_ms) badges.push('zuletzt');
+  if (profile.auth === 'required') badges.push('Passwort');
   return `${profile.name || profile.server_host || profile.control} - ${profile.server_host || profile.server}${badges.length ? ` (${badges.join(', ')})` : ''}`;
 }
 
@@ -69,9 +70,9 @@ function syncServerSelection() {
     const profile = selectedServerProfile();
     const host = normalizeHost(profile?.server_host);
     if (host) $('server_host').value = host;
-    $('server-list-status').textContent = `Selected ${profile.name || host || profile.control}.`;
+    $('server-list-status').textContent = `${profile.name || host || profile.control} gewählt.`;
   } else {
-    $('server-list-status').textContent = 'Manual server host will be used when you connect.';
+    $('server-list-status').textContent = 'Beim Verbinden wird die eingetragene Server-Adresse benutzt.';
   }
 }
 
@@ -95,7 +96,7 @@ function setServerProfiles(profiles = [], opts = {}) {
 
   const manual = document.createElement('option');
   manual.value = MANUAL_SERVER_VALUE;
-  manual.textContent = 'Manual';
+  manual.textContent = 'Manuell';
   picker.appendChild(manual);
 
   const currentHost = normalizeHost($('server_host').value || current?.server_host || DEFAULT_HOST);
@@ -119,7 +120,7 @@ async function openControls() {
     try {
       await invoke('native_open_controls');
     } catch (err) {
-      setMessage(`Could not open controls. ${err}`, 'error');
+      setMessage(`Bedienung lässt sich nicht öffnen. ${err}`, 'error');
       return;
     }
   }
@@ -199,7 +200,7 @@ function collect() {
 
 async function load() {
   if (!invoke) {
-    setMessage('This page must be opened inside the GreenLine macOS app.', 'error');
+    setMessage('Diese Seite muss in der GreenLine-App für macOS geöffnet werden.', 'error');
     return;
   }
   try {
@@ -211,7 +212,7 @@ async function load() {
     const phase = status.phase || (status.running ? 'running' : 'stopped');
     setRuntimeRunning(status.running);
     setStatus(phase, phase === 'running' ? 'talk' : phase === 'failed' ? 'error' : phase === 'starting' ? 'starting' : 'offline');
-    setMessage(status.last_error || (status.running ? 'Client connected. Close to return to controls.' : 'Choose a server, configure audio, and connect.'), status.last_error ? 'error' : status.running ? 'running' : '');
+    setMessage(status.last_error || (status.running ? 'Verbunden. „Schließen“ führt zurück zur Bedienung.' : 'Server wählen, Audio einstellen und verbinden.'), status.last_error ? 'error' : status.running ? 'running' : '');
   } catch (err) {
     try {
       fill(await invoke('default_native_settings'));
@@ -233,14 +234,14 @@ $('scan-servers').addEventListener('click', async event => {
   event.preventDefault();
   if (!invoke) return;
   $('scan-servers').disabled = true;
-  $('server-list-status').textContent = 'Scanning local network...';
+  $('server-list-status').textContent = 'Suche im Netzwerk …';
   try {
     const profiles = await invoke('native_discover_servers');
     setServerProfiles(profiles, { preferFirst: true });
-    setMessage(profiles.length ? 'Scan refreshed servers. Select one or choose Manual.' : 'No GreenLine servers found. Manual entry is still available.', profiles.length ? 'running' : '');
+    setMessage(profiles.length ? 'Suche fertig. Wähle einen Server oder „Manuell“.' : 'Kein GreenLine-Server gefunden. Du kannst die Adresse von Hand eingeben.', profiles.length ? 'running' : '');
   } catch (err) {
     setMessage(String(err), 'error');
-    $('server-list-status').textContent = 'Server scan failed.';
+    $('server-list-status').textContent = 'Serversuche fehlgeschlagen.';
   } finally {
     $('scan-servers').disabled = false;
   }
@@ -259,7 +260,7 @@ async function disconnectClient() {
     setControlsUrl(null);
     setRuntimeRunning(false);
     setStatus('stopped', 'offline');
-    setMessage('Client disconnected.');
+    setMessage('Verbindung getrennt.');
   } catch (err) {
     setStatus('error', 'error');
     setMessage(String(err), 'error');
@@ -284,12 +285,12 @@ $('mobile-form').addEventListener('submit', async event => {
     $('start').disabled = true;
     setControlsUrl(null);
     setStatus('starting', 'starting');
-    setMessage('Connecting audio client...');
+    setMessage('Verbinde …');
     const response = await invoke('native_start_client', { settings: collect() });
     setControlsUrl(response.local_ui_url);
     setRuntimeRunning(response.running);
     setStatus(response.phase || 'running', 'talk');
-    setMessage(response.last_error || 'Connected. Opening controls.', response.last_error ? 'error' : 'running');
+    setMessage(response.last_error || 'Verbunden. Bedienung wird geöffnet.', response.last_error ? 'error' : 'running');
     await openControls();
   } catch (err) {
     setRuntimeRunning(false);

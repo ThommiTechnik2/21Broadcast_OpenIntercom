@@ -14,7 +14,7 @@ entspricht den Kacheln der App, siehe [Bedienung](../../docs/operation.md#deutsc
 | Element | Funktion |
 | --- | --- |
 | 8 Tasten | Talk-Tasten in der Kachel-Reihenfolge aus dem Admin. **Halten** = sprechen, **doppeltippen** = rastend, rastende Taste antippen = schließen. |
-| Tastenfarben | Grau = bereit, **rot** = spricht („TALK“/„LATCHED“), **gelb** = Ruf auf dem eigenen Kanal, die Taste des Rufers leuchtet; **gelb blinkend** = der Rufer spricht. Halten = antworten. |
+| Tastenfarben | Grau = bereit, **rot** = spricht („SPRICHT“/„GERASTET“), **gelb** = Ruf auf dem eigenen Kanal, die Taste des Rufers leuchtet; **gelb blinkend** = der Rufer spricht. Halten = antworten. |
 | Mehr als 8 Kanäle | Die letzte Taste wird zu „more“ und blättert weiter. |
 | 4 Drehregler | Hörlautstärke des Kanals darüber (0–200 %, gelbe Marke = 100 %). **Drücken** = Listen an/aus. |
 | Touch-Leiste | Kanalname, Zustand und Pegel pro Regler; blau = wird gehört, gelber Rahmen = dort spricht jemand. **Wischen** = nächste vier Kanäle, **Antippen** = Listen an/aus. Ein gelbes Band unten meldet Rufe, die keiner Taste zugeordnet werden können. |
@@ -38,7 +38,7 @@ Der eigene Kanal wird immer gehört und lässt sich nicht abschalten.
    ```sh
    sudo systemctl restart greenline-pi greenline-deck
    ```
-5. Im Admin die neue Sprechstelle einrichten (Talk/Listen, Own Channel,
+5. Im Admin die neue Sprechstelle einrichten (Sprechen/Hören, eigener Kanal,
    Kachel-Reihenfolge).
 
 `install.sh` legt die Programme nach `/opt/greenline`, installiert die
@@ -63,8 +63,8 @@ local API (`http://127.0.0.1:41001`). Operation matches the app's tiles, see
 | Element | Function |
 | --- | --- |
 | 8 keys | Talk keys in the admin tile order. **Hold** to talk, **double-tap** to latch, tap a latched key to close it. |
-| Key colors | Gray = ready, **red** = talking ("TALK"/"LATCHED"), **yellow** = a call on the own channel lights the caller's key; **blinking yellow** = the caller is speaking. Hold to reply. |
-| More than 8 channels | The last key becomes "more" and pages on. |
+| Key colors | Gray = ready, **red** = talking ("SPRICHT"/"GERASTET"), **yellow** = a call on the own channel lights the caller's key; **blinking yellow** = the caller is speaking. Hold to reply. |
+| More than 8 channels | The last key becomes "mehr" (more) and pages on. |
 | 4 encoders | Listen level of the channel above (0–200 %, yellow tick = 100 %). **Press** = listen on/off. |
 | Touch strip | Channel name, state and level per encoder; blue = listening, yellow frame = someone is talking there. **Swipe** = next four channels, **tap** = listen on/off. A yellow band at the bottom reports calls no key can show. |
 

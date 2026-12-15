@@ -53,13 +53,13 @@ Für native App, Mobil-Builds, Pi und ESP32 den Anleitungen unten folgen.
 
 ### Bedienung auf einen Blick
 
-- **Talk-Kachel halten** = sprechen, **doppeltippen** = rastend,
+- **Sprechen-Kachel halten** = sprechen, **doppeltippen** = rastend,
   rastende Kachel antippen = schließen.
-- **Listen-Kachel antippen** = mithören an/aus. Der **eigene Kanal** steht
+- **Hören-Kachel antippen** = mithören an/aus. Der **eigene Kanal** steht
   vorn und wird immer gehört.
 - **Gelb** = jemand ruft auf diesem Kanal, **blinkend** = er spricht.
-- Ruft Dich jemand, leuchtet **seine Talk-Kachel** gelb: halten = antworten.
-- Im Admin zeigt die **Live Talk Matrix**, wer wohin spricht und wer zuhört.
+- Ruft Dich jemand, leuchtet **die Sprechen-Kachel des Rufers** gelb: halten = antworten.
+- Im Admin zeigt die **Live-Sprechmatrix**, wer wohin spricht und wer zuhört.
 
 Ausführlich: [Bedienung](docs/operation.md#deutsch).
 
@@ -68,12 +68,12 @@ Ausführlich: [Bedienung](docs/operation.md#deutsch).
 - Talk direkt auf den Kanal-Kacheln (halten / doppeltippen), ohne separate
   Talk-Taste.
 - Eigener Kanal pro Sprechstelle, immer gehört. Ein Ruf darauf lässt die
-  Talk-Kachel des Rufers leuchten; halten = antworten (Rückfall:
+  Sprechen-Kachel des Rufers leuchten; halten = antworten (Rückfall:
   Auto-Reverse per Direktruf).
 - Kachel-Reihenfolge pro Client im Admin festlegbar.
 - Ruf-Anzeige auf allen Sprechstellen, auch ohne Stimme (Taste gedrückt
   genügt).
-- Live Talk Matrix für EIC/Kommando im Admin.
+- Live-Sprechmatrix für EIC/Kommando im Admin.
 - Stream-Deck+-Bridge für den Raspberry Pi, fertige Pi-Pakete per GitHub Actions.
 - Exklusive Buttons.
 - Admin: neue Clients lassen sich sofort speichern; gelöschte Offline-Clients

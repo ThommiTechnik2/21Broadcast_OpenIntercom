@@ -134,7 +134,7 @@ impl BridgeAppConfig {
 
     fn validate(&self) -> anyhow::Result<()> {
         if self.app_title.trim().is_empty() {
-            bail!("app_title cannot be empty");
+            bail!("app_title darf nicht leer sein");
         }
         self.endpoint_overrides().validate()?;
         let mut ids = std::collections::HashSet::new();
@@ -142,10 +142,10 @@ impl BridgeAppConfig {
         for route in &self.routes {
             route.validate()?;
             if !ids.insert(route.id.as_str()) {
-                bail!("duplicate bridge route id `{}`", route.id);
+                bail!("Strecken-ID `{}` ist doppelt", route.id);
             }
             if !users.insert(route.user_id) {
-                bail!("duplicate bridge route user_id `{}`", route.user_id);
+                bail!("Sprechstellen-ID `{}` ist doppelt vergeben", route.user_id);
             }
         }
         Ok(())
@@ -201,22 +201,28 @@ impl Default for BridgeRouteConfig {
 impl BridgeRouteConfig {
     fn validate(&self) -> anyhow::Result<()> {
         if self.id.trim().is_empty() {
-            bail!("route id cannot be empty");
+            bail!("Strecken-ID darf nicht leer sein");
         }
         if self.user_id == 0 {
-            bail!("route `{}` user_id must be 1..65535", self.id);
+            bail!(
+                "Strecke `{}`: Die ID muss zwischen 1 und 65535 liegen",
+                self.id
+            );
         }
         validate_gain("input_gain", self.input_gain)?;
         validate_gain("output_gain", self.output_gain)?;
         if matches!(self.mode, BridgeMode::Input | BridgeMode::Duplex)
             && self.tx_channels.is_empty()
         {
-            bail!("route `{}` captures audio but has no TX channels", self.id);
+            bail!(
+                "Strecke `{}` nimmt Ton auf, sendet aber auf keinem Kanal",
+                self.id
+            );
         }
         if matches!(self.mode, BridgeMode::Output | BridgeMode::Duplex)
             && self.listen_channels.is_empty()
         {
-            bail!("route `{}` plays audio but has no listen channels", self.id);
+            bail!("Strecke `{}` gibt Ton aus, hört aber keinen Kanal", self.id);
         }
         if self
             .tx_channels
@@ -224,12 +230,15 @@ impl BridgeRouteConfig {
             .any(|channel| self.listen_channels.contains(channel))
         {
             bail!(
-                "route `{}` listens and transmits on the same channel; split routes to avoid feedback",
+                "Strecke `{}` hört und sendet auf demselben Kanal; aufteilen, sonst droht Rückkopplung",
                 self.id
             );
         }
         if self.codec == Codec::Adpcm {
-            bail!("route `{}` uses unsupported ADPCM codec", self.id);
+            bail!(
+                "Strecke `{}` benutzt den nicht unterstützten Codec ADPCM",
+                self.id
+            );
         }
         Ok(())
     }
@@ -475,21 +484,21 @@ async fn state_snapshot(state: &AppState) -> BridgeAppStateResponse {
     let input_devices = match audio_device_names(AudioDeviceKind::Input) {
         Ok(devices) => devices,
         Err(err) => {
-            discovery_warnings.push(format!("input device discovery failed: {err}"));
+            discovery_warnings.push(format!("Eingangsgeräte nicht gefunden: {err}"));
             Vec::new()
         }
     };
     let output_devices = match audio_device_names(AudioDeviceKind::Output) {
         Ok(devices) => devices,
         Err(err) => {
-            discovery_warnings.push(format!("output device discovery failed: {err}"));
+            discovery_warnings.push(format!("Ausgangsgeräte nicht gefunden: {err}"));
             Vec::new()
         }
     };
     let channels = match channel_options_for_config(&config).await {
         Ok(channels) => channels,
         Err(err) => {
-            discovery_warnings.push(format!("server channel discovery failed: {err}"));
+            discovery_warnings.push(format!("Kanäle vom Server nicht abrufbar: {err}"));
             fallback_channel_options(&config)
         }
     };
@@ -514,7 +523,7 @@ async fn state_snapshot(state: &AppState) -> BridgeAppStateResponse {
                     status.started_at_ms = Some(running.started_at_ms);
                 }
                 Err(err) => {
-                    status.exit = Some(format!("status error: {err}"));
+                    status.exit = Some(format!("Statusfehler: {err}"));
                 }
             }
         }
@@ -541,7 +550,9 @@ async fn start_route(state: &AppState, route_id: &str) -> Result<(), BridgeAppEr
         .iter()
         .find(|route| route.id == route_id)
         .cloned()
-        .ok_or_else(|| BridgeAppError::bad_request(format!("unknown bridge route `{route_id}`")))?;
+        .ok_or_else(|| {
+            BridgeAppError::bad_request(format!("Strecke `{route_id}` gibt es nicht"))
+        })?;
     route.validate().map_err(BridgeAppError::bad_request)?;
     let bridge_bin = bridge_bin_path(state, &config);
     let args = bridge_args(&config, &route);
@@ -965,7 +976,7 @@ fn opus_profile_arg(profile: OpusProfile) -> &'static str {
 
 fn validate_gain(name: &str, gain: f32) -> anyhow::Result<()> {
     if !gain.is_finite() || !(0.0..=2.0).contains(&gain) {
-        bail!("{name} must be a finite value between 0 and 2");
+        bail!("{name} muss zwischen 0 und 2 liegen");
     }
     Ok(())
 }
@@ -1074,7 +1085,7 @@ impl IntoResponse for BridgeAppError {
 }
 
 const INDEX_HTML: &str = r#"<!doctype html>
-<html lang="en">
+<html lang="de">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1083,27 +1094,27 @@ const INDEX_HTML: &str = r#"<!doctype html>
 </head>
 <body>
   <header class="topbar">
-    <div><strong>Bridge App</strong><span id="summary"></span></div>
-    <div class="actions"><button id="refresh" type="button">Refresh</button><button id="start-all" type="button">Start Enabled</button><button id="stop-all" type="button">Stop All</button></div>
+    <div><strong>Bridge-App</strong><span id="summary"></span></div>
+    <div class="actions"><button id="refresh" type="button">Aktualisieren</button><button id="start-all" type="button">Aktivierte starten</button><button id="stop-all" type="button">Alle stoppen</button></div>
   </header>
   <main>
     <section class="panel connection-panel">
-      <h1>Connection</h1>
-      <p class="muted">Use one server host for standard GreenLine deployments. Custom ports and URLs stay in Advanced.</p>
+      <h1>Verbindung</h1>
+      <p class="muted">Normalerweise genügt die Server-Adresse. Eigene Ports und URLs lassen sich unter „Eigene Adressen“ einstellen.</p>
       <div class="grid">
-        <label>Server Host<input id="server-host" autocomplete="off" placeholder="192.168.1.10"></label>
-        <label class="check"><input id="advanced-endpoints" type="checkbox"> Advanced endpoints</label>
-        <label>Audio Address<input id="server" autocomplete="off" placeholder="192.168.1.10:40000"></label>
-        <label>Control WebSocket<input id="control" autocomplete="off" placeholder="ws://192.168.1.10:40001"></label>
-        <label>Admin URL<input id="admin" autocomplete="off" placeholder="http://192.168.1.10:40002"></label>
+        <label>Server-Adresse<input id="server-host" autocomplete="off" placeholder="192.168.1.10"></label>
+        <label class="check"><input id="advanced-endpoints" type="checkbox"> Eigene Adressen</label>
+        <label>Audio-Adresse<input id="server" autocomplete="off" placeholder="192.168.1.10:40000"></label>
+        <label>Steuerung (WebSocket)<input id="control" autocomplete="off" placeholder="ws://192.168.1.10:40001"></label>
+        <label>Admin-URL<input id="admin" autocomplete="off" placeholder="http://192.168.1.10:40002"></label>
       </div>
       <p id="connection-summary" class="hint"></p>
     </section>
     <section class="panel">
-      <h1>Routes</h1>
-      <p id="message" class="muted">Create one route per vMix bus, PA output, program input, or recorder feed.</p>
+      <h1>Strecken</h1>
+      <p id="message" class="muted">Lege pro vMix-Bus, PA-Ausgang, Programmeingang oder Recorder-Zuspielung eine Strecke an.</p>
       <div id="routes"></div>
-      <div class="actions"><button id="add-route" type="button">Add Route</button><button id="save" class="primary" type="button">Save Configuration</button></div>
+      <div class="actions"><button id="add-route" type="button">Strecke hinzufügen</button><button id="save" class="primary" type="button">Einstellungen speichern</button></div>
     </section>
   </main>
   <script src="/app.js"></script>
@@ -1128,48 +1139,48 @@ function hostForUrl(host){const normalized=normalizeHost(host);return normalized
 function audioForHost(host){const normalized=normalizeHost(host)||DEFAULT_HOST;return `${hostForUrl(normalized)}:${AUDIO_PORT}`;}
 function controlForHost(host){const normalized=normalizeHost(host)||DEFAULT_HOST;return `ws://${hostForUrl(normalized)}:${CONTROL_PORT}`;}
 function adminForHost(host){const normalized=normalizeHost(host)||DEFAULT_HOST;return `http://${hostForUrl(normalized)}:${ADMIN_PORT}`;}
-function syncConnectionFields(){const advanced=$('advanced-endpoints').checked;for(const id of ['server','control','admin']){$(id).disabled=!advanced;}if(!advanced){const host=$('server-host').value.trim()||DEFAULT_HOST;$('server').value=audioForHost(host);$('control').value=controlForHost(host);$('admin').value=adminForHost(host);}$('connection-summary').textContent=`audio ${$('server').value} | control ${$('control').value} | admin ${$('admin').value || adminForHost($('server-host').value)}`;}
+function syncConnectionFields(){const advanced=$('advanced-endpoints').checked;for(const id of ['server','control','admin']){$(id).disabled=!advanced;}if(!advanced){const host=$('server-host').value.trim()||DEFAULT_HOST;$('server').value=audioForHost(host);$('control').value=controlForHost(host);$('admin').value=adminForHost(host);}$('connection-summary').textContent=`Audio ${$('server').value} | Steuerung ${$('control').value} | Admin ${$('admin').value || adminForHost($('server-host').value)}`;}
 function bindConnection(){const config=state.config||{};$('server-host').value=config.server_host||DEFAULT_HOST;$('advanced-endpoints').checked=!!config.advanced_endpoints;$('server').value=config.server||audioForHost($('server-host').value);$('control').value=config.control||controlForHost($('server-host').value);$('admin').value=config.admin||adminForHost($('server-host').value);$('server-host').oninput=syncConnectionFields;$('advanced-endpoints').onchange=syncConnectionFields;syncConnectionFields();}
 function routeStatus(id){return (state.routes || []).find(route=>route.id===id) || {};}
 function setMessage(text, kind='muted'){$('message').className=kind;$('message').textContent=text;}
 async function api(path, opts={}){const res=await fetch('/api'+path,{headers:{'content-type':'application/json'},...opts});if(!res.ok){let msg=res.statusText;try{msg=(await res.json()).error||msg;}catch{}throw new Error(msg);}return res.json();}
 function option(value,label,selected=false){return `<option value="${esc(value)}" ${selected?'selected':''}>${esc(label)}</option>`;}
-function deviceSelect(field,label,devices,current,placeholder){let values=[...(devices||[])];if(current&&!values.includes(current)){values.unshift(current);}const opts=[option('',`System default ${placeholder}`,!current),...values.map(name=>option(name,name,name===current))].join('');return `<label>${esc(label)}<select data-field="${field}" data-device-select="true">${opts}</select></label>`;}
-function channelLabel(channel){return channel.name ? `${channel.id} - ${channel.name}` : `Channel ${channel.id}`;}
-function channelsFor(selected){const byId=new Map((state.channels||[]).map(ch=>[Number(ch.id),ch]));for(const id of selected||[]){if(!byId.has(Number(id))){byId.set(Number(id),{id:Number(id),name:`Channel ${id}`});}}return [...byId.values()].sort((a,b)=>Number(a.id)-Number(b.id));}
-function channelDropdown(field,label,selected){const picked=new Set((selected||[]).map(Number));const checks=channelsFor(selected).map(ch=>`<label><input type="checkbox" value="${ch.id}" ${picked.has(Number(ch.id))?'checked':''}> ${esc(channelLabel(ch))}</label>`).join('');return `<div class="field"><span>${esc(label)}</span><div class="multi" data-field="${field}" data-channel-dropdown="true"><button class="multi-button" type="button"></button><div class="multi-menu">${checks}</div></div><span class="hint">Select one or more configured server channels.</span></div>`;}
+function deviceSelect(field,label,devices,current,placeholder){let values=[...(devices||[])];if(current&&!values.includes(current)){values.unshift(current);}const opts=[option('',`Systemstandard (${placeholder})`,!current),...values.map(name=>option(name,name,name===current))].join('');return `<label>${esc(label)}<select data-field="${field}" data-device-select="true">${opts}</select></label>`;}
+function channelLabel(channel){return channel.name ? `${channel.id} - ${channel.name}` : `Kanal ${channel.id}`;}
+function channelsFor(selected){const byId=new Map((state.channels||[]).map(ch=>[Number(ch.id),ch]));for(const id of selected||[]){if(!byId.has(Number(id))){byId.set(Number(id),{id:Number(id),name:`Kanal ${id}`});}}return [...byId.values()].sort((a,b)=>Number(a.id)-Number(b.id));}
+function channelDropdown(field,label,selected){const picked=new Set((selected||[]).map(Number));const checks=channelsFor(selected).map(ch=>`<label><input type="checkbox" value="${ch.id}" ${picked.has(Number(ch.id))?'checked':''}> ${esc(channelLabel(ch))}</label>`).join('');return `<div class="field"><span>${esc(label)}</span><div class="multi" data-field="${field}" data-channel-dropdown="true"><button class="multi-button" type="button"></button><div class="multi-menu">${checks}</div></div><span class="hint">Einen oder mehrere Kanäle des Servers wählen.</span></div>`;}
 function selectedChannels(card,field){return [...card.querySelectorAll(`[data-field="${field}"] input:checked`)].map(input=>Number(input.value)).filter(value=>Number.isInteger(value)&&value>=0);}
-function channelSummary(values){if(!values.length){return 'No channels selected';}const byId=new Map((state.channels||[]).map(ch=>[Number(ch.id),ch]));return values.map(id=>channelLabel(byId.get(Number(id))||{id,name:''})).join(', ');}
+function channelSummary(values){if(!values.length){return 'Keine Kanäle gewählt';}const byId=new Map((state.channels||[]).map(ch=>[Number(ch.id),ch]));return values.map(id=>channelLabel(byId.get(Number(id))||{id,name:''})).join(', ');}
 function refreshChannelButtons(scope=document){scope.querySelectorAll('[data-channel-dropdown]').forEach(dropdown=>{const values=[...dropdown.querySelectorAll('input:checked')].map(input=>Number(input.value));dropdown.querySelector('.multi-button').textContent=channelSummary(values);});}
 function routeHtml(route,index){const status=routeStatus(route.id);const running=!!status.running;return `<div class="route" data-index="${index}">
-  <div class="route-head"><h2>${esc(route.name || route.id || 'Bridge Route')} ${running?'<span class="badge">running</span>':status.exit?`<span class="badge err">${esc(status.exit)}</span>`:'<span class="badge off">stopped</span>'}</h2><div class="actions"><button data-start="${index}" type="button">Start</button><button data-stop="${index}" type="button">Stop</button><button data-remove="${index}" class="danger" type="button">Remove</button></div></div>
+  <div class="route-head"><h2>${esc(route.name || route.id || 'Strecke')} ${running?'<span class="badge">läuft</span>':status.exit?`<span class="badge err">${esc(status.exit)}</span>`:'<span class="badge off">gestoppt</span>'}</h2><div class="actions"><button data-start="${index}" type="button">Starten</button><button data-stop="${index}" type="button">Stoppen</button><button data-remove="${index}" class="danger" type="button">Entfernen</button></div></div>
   <div class="grid">
     <label>ID<input data-field="id" value="${esc(route.id)}"></label>
     <label>Name<input data-field="name" value="${esc(route.name)}"></label>
-    <label>User ID<input data-field="user_id" type="number" min="1" max="65535" value="${route.user_id || 90}"></label>
-    <label>Mode<select data-field="mode"><option value="input">Input</option><option value="output">Output</option><option value="duplex">Duplex</option></select></label>
-    ${channelDropdown('tx_channels','TX Channels',route.tx_channels)}
-    ${channelDropdown('listen_channels','Listen Channels',route.listen_channels)}
-    ${deviceSelect('input_device','Input Device',state.input_devices,route.input_device,'input')}
-    ${deviceSelect('output_device','Output Device',state.output_devices,route.output_device,'output')}
+    <label>ID der Sprechstelle<input data-field="user_id" type="number" min="1" max="65535" value="${route.user_id || 90}"></label>
+    <label>Richtung<select data-field="mode"><option value="input">Eingang</option><option value="output">Ausgang</option><option value="duplex">Beide Richtungen</option></select></label>
+    ${channelDropdown('tx_channels','Sendet auf Kanälen',route.tx_channels)}
+    ${channelDropdown('listen_channels','Hört Kanäle',route.listen_channels)}
+    ${deviceSelect('input_device','Eingangsgerät',state.input_devices,route.input_device,'Eingang')}
+    ${deviceSelect('output_device','Ausgangsgerät',state.output_devices,route.output_device,'Ausgang')}
     <label>Codec<select data-field="codec"><option value="pcm16">PCM16</option><option value="pcm24">PCM24</option><option value="pcm48">PCM48</option><option value="opus">Opus</option></select></label>
-    <label>Opus Profile<select data-field="opus_profile"><option value="speech_16_low">Speech 16 Low</option><option value="speech_24_standard">Speech 24 Standard</option><option value="speech_48_high">Speech 48 High</option><option value="music_48">Music 48</option></select></label>
-    <label>Input Gain<input data-field="input_gain" type="number" min="0" max="2" step="0.05" value="${route.input_gain ?? 1}"></label>
-    <label>Output Gain<input data-field="output_gain" type="number" min="0" max="2" step="0.05" value="${route.output_gain ?? 1}"></label>
-    <label class="check"><input data-field="stereo" type="checkbox" ${route.stereo ? 'checked' : ''}> Stereo receive</label>
-    <label class="check"><input data-field="enabled" type="checkbox" ${route.enabled !== false ? 'checked' : ''}> Start with Start Enabled</label>
-    <label class="wide">Note<input data-field="note" value="${esc(route.note || '')}" placeholder="vMix bus A into Program"></label>
+    <label>Opus-Profil<select data-field="opus_profile"><option value="speech_16_low">Sprache 16 niedrig</option><option value="speech_24_standard">Sprache 24 Standard</option><option value="speech_48_high">Sprache 48 hoch</option><option value="music_48">Musik 48</option></select></label>
+    <label>Eingangs-Gain<input data-field="input_gain" type="number" min="0" max="2" step="0.05" value="${route.input_gain ?? 1}"></label>
+    <label>Ausgangs-Gain<input data-field="output_gain" type="number" min="0" max="2" step="0.05" value="${route.output_gain ?? 1}"></label>
+    <label class="check"><input data-field="stereo" type="checkbox" ${route.stereo ? 'checked' : ''}> Stereo hören</label>
+    <label class="check"><input data-field="enabled" type="checkbox" ${route.enabled !== false ? 'checked' : ''}> Bei „Aktivierte starten“ mitstarten</label>
+    <label class="wide">Notiz<input data-field="note" value="${esc(route.note || '')}" placeholder="vMix-Bus A in den Kanal Program"></label>
   </div>
 </div>`;}
 function bindRoutes(){document.querySelectorAll('.route').forEach(card=>{const index=Number(card.dataset.index);const route=state.config.routes[index];card.querySelector('[data-field="mode"]').value=route.mode||'duplex';card.querySelector('[data-field="codec"]').value=route.codec||'pcm48';card.querySelector('[data-field="opus_profile"]').value=route.opus_profile||'speech_48_high';});document.querySelectorAll('[data-start]').forEach(button=>button.onclick=()=>startRoute(Number(button.dataset.start)));document.querySelectorAll('[data-stop]').forEach(button=>button.onclick=()=>stopRoute(Number(button.dataset.stop)));document.querySelectorAll('[data-remove]').forEach(button=>button.onclick=()=>removeRoute(Number(button.dataset.remove)));document.querySelectorAll('.multi-button').forEach(button=>button.onclick=event=>{event.stopPropagation();const dropdown=button.closest('.multi');document.querySelectorAll('.multi.open').forEach(open=>{if(open!==dropdown)open.classList.remove('open');});dropdown.classList.toggle('open');});document.querySelectorAll('[data-channel-dropdown] input').forEach(input=>input.onchange=()=>refreshChannelButtons(input.closest('.route')));refreshChannelButtons();}
-function render(){const running=(state.routes||[]).filter(route=>route.running).length;const warnings=(state.discovery_warnings||[]).length?` | ${(state.discovery_warnings||[]).length} discovery warning(s)`:'';$('summary').textContent=`${running}/${(state.config.routes||[]).length} routes running | bridge ${state.bridge_bin}${warnings}`;$('routes').innerHTML=(state.config.routes||[]).map(routeHtml).join('')||'<p class="muted">No routes configured.</p>';if((state.discovery_warnings||[]).length){setMessage(state.discovery_warnings.join(' | '),'muted');}bindConnection();bindRoutes();}
+function render(){const running=(state.routes||[]).filter(route=>route.running).length;const warnings=(state.discovery_warnings||[]).length?` | ${(state.discovery_warnings||[]).length} Warnung(en) bei der Gerätesuche`:'';$('summary').textContent=`${running}/${(state.config.routes||[]).length} Strecken laufen | Bridge ${state.bridge_bin}${warnings}`;$('routes').innerHTML=(state.config.routes||[]).map(routeHtml).join('')||'<p class="muted">Keine Strecken eingerichtet.</p>';if((state.discovery_warnings||[]).length){setMessage(state.discovery_warnings.join(' | '),'muted');}bindConnection();bindRoutes();}
 function collect(){syncConnectionFields();const routes=[...document.querySelectorAll('.route')].map(card=>{const field=name=>card.querySelector(`[data-field="${name}"]`);return {id:field('id').value.trim(),name:field('name').value.trim(),user_id:Number(field('user_id').value),mode:field('mode').value,tx_channels:selectedChannels(card,'tx_channels'),listen_channels:selectedChannels(card,'listen_channels'),input_device:field('input_device').value.trim()||null,output_device:field('output_device').value.trim()||null,codec:field('codec').value,opus_profile:field('opus_profile').value,input_gain:Number(field('input_gain').value)||1,output_gain:Number(field('output_gain').value)||1,stereo:field('stereo').checked,enabled:field('enabled').checked,note:field('note').value.trim()};});return {...state.config,server_host:normalizeHost($('server-host').value)||DEFAULT_HOST,server:$('server').value.trim(),control:$('control').value.trim(),admin:$('admin').value.trim()||null,advanced_endpoints:$('advanced-endpoints').checked,routes};}
 async function load(){state=await api('/state');render();}
-async function save(){try{state.config=collect();await api('/config',{method:'PUT',body:JSON.stringify(state.config)});setMessage('Configuration saved.','ok');await load();}catch(err){setMessage(err.message,'error');}}
+async function save(){try{state.config=collect();await api('/config',{method:'PUT',body:JSON.stringify(state.config)});setMessage('Einstellungen gespeichert.','ok');await load();}catch(err){setMessage(err.message,'error');}}
 async function startRoute(index){try{await save();await api(`/routes/${encodeURIComponent(state.config.routes[index].id)}/start`,{method:'POST'});await load();}catch(err){setMessage(err.message,'error');}}
 async function stopRoute(index){try{const id=state.config.routes[index].id;await api(`/routes/${encodeURIComponent(id)}/stop`,{method:'POST'});await load();}catch(err){setMessage(err.message,'error');}}
-function removeRoute(index){state.config=collect();state.config.routes.splice(index,1);render();setMessage('Route removed. Save configuration to persist.','muted');}
-$('add-route').onclick=()=>{state.config=collect();const n=(state.config.routes||[]).length+1;state.config.routes.push({id:`route-${n}`,name:`Bridge Route ${n}`,user_id:90+n,mode:'input',tx_channels:[1],listen_channels:[],codec:'pcm48',opus_profile:'speech_48_high',input_gain:1,output_gain:1,enabled:true,note:''});render();};
+function removeRoute(index){state.config=collect();state.config.routes.splice(index,1);render();setMessage('Strecke entfernt. Zum Übernehmen die Einstellungen speichern.','muted');}
+$('add-route').onclick=()=>{state.config=collect();const n=(state.config.routes||[]).length+1;state.config.routes.push({id:`route-${n}`,name:`Strecke ${n}`,user_id:90+n,mode:'input',tx_channels:[1],listen_channels:[],codec:'pcm48',opus_profile:'speech_48_high',input_gain:1,output_gain:1,enabled:true,note:''});render();};
 $('save').onclick=save;$('refresh').onclick=load;$('start-all').onclick=async()=>{try{await save();await api('/routes/start-all',{method:'POST'});await load();}catch(err){setMessage(err.message,'error');}};$('stop-all').onclick=async()=>{try{await api('/routes/stop-all',{method:'POST'});await load();}catch(err){setMessage(err.message,'error');}};
 document.addEventListener('click',()=>document.querySelectorAll('.multi.open').forEach(dropdown=>dropdown.classList.remove('open')));
 load().catch(err=>setMessage(err.message,'error'));"#;
@@ -1251,7 +1262,7 @@ mod tests {
             .validate()
             .unwrap_err()
             .to_string()
-            .contains("feedback"));
+            .contains("Rückkopplung"));
     }
 
     #[test]

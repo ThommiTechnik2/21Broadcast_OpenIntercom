@@ -13,6 +13,21 @@ const root = () => $('page-root');
 const modalRoot = () => $('modal-root');
 const editorRoot = () => $('client-detail') || modalRoot();
 
+// German wording for values that the server and clients report in English.
+const GERMAN = {
+  client: 'Sprechstelle', bridge: 'Bridge', desktop: 'Desktop', mobile: 'Mobilgerät', pi: 'Pi', esp32: 'ESP32', unknown: 'unbekannt',
+  ptt: 'PTT', open: 'offen', muted: 'stumm', input: 'Eingang', output: 'Ausgang', duplex: 'beide Richtungen',
+  active: 'aktiv', inactive: 'nicht aktiv', talking: 'spricht', stereo: 'Stereo', configured: 'eingerichtet',
+  enrolled: 'angemeldet', pending: 'wartet', rejected: 'abgelehnt', auto: 'automatisch', approval: 'mit Freigabe', 'preconfigured-only': 'nur vorbereitete',
+  disabled: 'aus', enabled: 'ein', off: 'aus', running: 'läuft', starting: 'startet', stopped: 'gestoppt', failed: 'fehlgeschlagen',
+  fast: 'schnell', balanced: 'ausgewogen', reliable: 'zuverlässig', accuracy_first: 'hohe Genauigkeit', low_accuracy: 'geringe Genauigkeit',
+  gate_closed: 'Gate zu', peak_limited: 'durch Spitzen begrenzt', below_noise_floor: 'unter der Rauschgrenze',
+  installed: 'installiert', missing: 'fehlt', downloading: 'wird geladen', unavailable: 'nicht verfügbar',
+  recording: 'Aufnahme', live: 'live', manual: 'manuell', mixed: 'gemischt', direct: 'direkt', channel: 'Kanal', user: 'Teilnehmer',
+  left: 'links', right: 'rechts', average: 'Mittelwert',
+};
+function de(value) { return Object.hasOwn(GERMAN, value) ? GERMAN[value] : value; }
+
 async function api(path, opts = {}) {
   const res = await fetch('/admin/api' + path, {
     headers: { 'content-type': 'application/json' },
@@ -53,7 +68,7 @@ function dbfs(value) {
 }
 function dbfsText(value) {
   const number = finite(value);
-  if (number <= 0) return '-inf dBFS';
+  if (number <= 0) return '−∞ dBFS';
   return `${dbfs(number).toFixed(0)} dBFS`;
 }
 function meterPercent(value) {
@@ -65,10 +80,10 @@ function levelText(value) {
 function meter(value, cls = '', peakValue = null) {
   const fill = meterPercent(value);
   const peak = peakValue == null ? null : meterPercent(peakValue);
-  const title = peak == null ? `RMS ${levelText(value)}` : `RMS ${levelText(value)}; peak ${levelText(peakValue)}`;
+  const title = peak == null ? `RMS ${levelText(value)}` : `RMS ${levelText(value)}; Spitze ${levelText(peakValue)}`;
   return `<span class="meter ${cls}" title="${esc(title)}" aria-label="${esc(title)}"><span class="fill" style="width:${fill}%"></span>${peak == null ? '' : `<span class="peak" style="left:${peak}%"></span>`}</span>`;
 }
-function badge(text, cls = '') { return `<span class="badge ${cls}">${esc(text)}</span>`; }
+function badge(text, cls = '') { return `<span class="badge ${cls}">${esc(de(text))}</span>`; }
 function pct(value) { return `${Math.round((Number(value) || 0) * 100)}%`; }
 function desired(userId) { return (state.clients || []).find((client) => client.user_id === userId); }
 function session(userId) { return (state.sessions || []).find((item) => item.user_id === userId); }
@@ -133,10 +148,10 @@ function fallbackClientType(userId, cfg = {}, live = {}, device = {}) {
   return 'desktop';
 }
 function capabilityContext(userId, cfg = {}, live = {}, device = {}) {
-  if (live.capabilities?.advertised) return { capabilities: live.capabilities, source: 'live advertisement', fallback: false };
-  if (device.capabilities?.advertised) return { capabilities: device.capabilities, source: 'last-known advertisement', fallback: false };
+  if (live.capabilities?.advertised) return { capabilities: live.capabilities, source: 'live gemeldet', fallback: false };
+  if (device.capabilities?.advertised) return { capabilities: device.capabilities, source: 'zuletzt gemeldet', fallback: false };
   const type = fallbackClientType(userId, cfg, live, device);
-  return { capabilities: defaultCapabilitiesForType(type), source: `${type} default`, fallback: true };
+  return { capabilities: defaultCapabilitiesForType(type), source: `Standard für ${de(type)}`, fallback: true };
 }
 function clientSupportedCodecs(userId, cfg = {}, live = {}, device = {}, capabilities = {}) {
   const liveCodecs = live.supported_codecs || [];
@@ -224,7 +239,7 @@ function processingStageText(status) {
   return stages.map(stage => {
     const backend = stage.backend ? `/${stage.backend}` : '';
     const time = Number.isFinite(stage.inference_ms) ? ` ${Number(stage.inference_ms).toFixed(1)}ms` : '';
-    return `${stage.engine}${backend}${stage.available === false ? ' unavailable' : ''}${stage.bypassed ? ' bypassed' : ''}${time}`;
+    return `${stage.engine}${backend}${stage.available === false ? ' nicht verfügbar' : ''}${stage.bypassed ? ' umgangen' : ''}${time}`;
   }).join(' -> ');
 }
 function normalizationStatusText(status) {
@@ -234,29 +249,29 @@ function normalizationStatusText(status) {
   const output = meterPercent(status.output_rms);
   const target = meterPercent(status.target_rms);
   if (status.active) {
-    return `${gain}x input ${input}% -> ${output}% target ${target}%${status.reason && status.reason !== 'active' ? ` (${status.reason})` : ''}`;
+    return `${gain}x Eingang ${input}% -> ${output}% Ziel ${target}%${status.reason && status.reason !== 'active' ? ` (${status.reason})` : ''}`;
   }
-  return `bypassed: ${status.reason || 'inactive'} input ${input}% target ${target}%`;
+  return `umgangen: ${de(status.reason || 'inactive')} Eingang ${input}% Ziel ${target}%`;
 }
 function pipelineStatusHtml(live = {}) {
   const rows = [];
   const processing = live.processing_status || {};
-  if (processing.engine) rows.push(`<span>Active engine ${esc(processing.engine)}</span>`);
+  if (processing.engine) rows.push(`<span>Aktive Engine ${esc(processing.engine)}</span>`);
   const stageText = processingStageText(processing);
-  if (stageText) rows.push(`<span>Stages ${esc(stageText)}</span>`);
+  if (stageText) rows.push(`<span>Stufen ${esc(stageText)}</span>`);
   const normalization = normalizationStatusText(processing.normalization);
-  if (normalization) rows.push(`<span>Leveler ${esc(normalization)}</span>`);
+  if (normalization) rows.push(`<span>Pegelautomatik ${esc(normalization)}</span>`);
   if (processing.engine_detail) rows.push(`<span>${esc(processing.engine_detail)}</span>`);
   if (state.deepfilternet?.detail) rows.push(`<span>${esc(state.deepfilternet.detail)}</span>`);
-  if (!rows.length) rows.push('<span>No live processing status from this client yet.</span>');
+  if (!rows.length) rows.push('<span>Diese Sprechstelle hat noch keinen Bearbeitungsstatus gemeldet.</span>');
   return `<div class="pipeline-status wide">${rows.join('')}</div>`;
 }
 function deepFilterNetModelOptions(selected) {
   const models = state.deepfilternet?.models || [];
   const values = new Set(models.map((model) => model.path));
-  const options = [`<option value="">No DeepFilterNet model selected</option>`];
+  const options = [`<option value="">Kein DeepFilterNet-Modell gewählt</option>`];
   if (selected && !values.has(selected)) {
-    options.push(`<option value="${esc(selected)}" selected>Current custom path - ${esc(selected)}</option>`);
+    options.push(`<option value="${esc(selected)}" selected>Aktueller eigener Pfad -  ${esc(selected)}</option>`);
   }
   for (const model of models) {
     const selectedAttr = selected && selected === model.path ? ' selected' : '';
@@ -264,7 +279,7 @@ function deepFilterNetModelOptions(selected) {
     options.push(`<option value="${esc(model.path)}"${selectedAttr}>${esc(model.name)}${esc(runtime)}</option>`);
   }
   if (!models.length) {
-    options.push(`<option value="" disabled>No models found in ${esc(state.deepfilternet?.model_dir || 'deepfilternet-models')}</option>`);
+    options.push(`<option value="" disabled>Keine Modelle gefunden in ${esc(state.deepfilternet?.model_dir || 'deepfilternet-models')}</option>`);
   }
   return options.join('');
 }
@@ -273,15 +288,15 @@ function deepFilterNetCoreMlStatusHtml() {
   const packages = deepFilter.coreml_packages || [];
   if (!deepFilter.coreml_compiled && !packages.length) return '';
   const support = deepFilter.coreml_compiled
-    ? 'Core ML runtime support is compiled into this macOS build. Select a complete Core ML package and the Core ML backend to use Apple acceleration; ONNX archives use Tract.'
-    : 'Core ML package support is not compiled into this server build.';
+    ? 'Dieser macOS-Build unterstützt Core ML. Für die Apple-Beschleunigung ein vollständiges Core-ML-Paket und das Core-ML-Backend wählen; ONNX-Archive laufen über Tract.'
+    : 'Dieser Server-Build enthält keine Unterstützung für Core-ML-Pakete.';
   const packageText = packages.length
-    ? ` Packages: ${packages.map((pkg) => `${pkg.name}${pkg.complete ? '' : ' incomplete'}`).join(', ')}.`
+    ? ` Pakete: ${packages.map((pkg) => `${pkg.name}${pkg.complete ? '' : ' unvollständig'}`).join(', ')}.`
     : '';
   return `<p class="muted wide">${esc(support + packageText)}</p>`;
 }
 function deepFilterNetBackendOptions() {
-  const coremlLabel = state.deepfilternet?.coreml_runtime_available ? 'Apple Core ML' : 'Apple Core ML (planned)';
+  const coremlLabel = state.deepfilternet?.coreml_runtime_available ? 'Apple Core ML' : 'Apple Core ML (geplant)';
   return `<option value="auto">Auto</option><option value="tract">Tract CPU</option><option value="coreml">${esc(coremlLabel)}</option>`;
 }
 function defaultEsp32Audio() {
@@ -322,11 +337,11 @@ function normalizeOpusProfile(profile) {
 }
 function opusProfileName(profile) {
   return {
-    speech_16_low: 'Speech 16 Low',
-    speech_24_standard: 'Speech 24 Standard',
-    speech_48_high: 'Speech 48 High',
-    music_48: 'Music 48',
-  }[normalizeOpusProfile(profile)] || profile || 'Speech 24 Standard';
+    speech_16_low: 'Sprache 16 niedrig',
+    speech_24_standard: 'Sprache 24 Standard',
+    speech_48_high: 'Sprache 48 hoch',
+    music_48: 'Musik 48',
+  }[normalizeOpusProfile(profile)] || profile || 'Sprache 24 Standard';
 }
 function audioLabel(item) {
   const codec = codecName(item.codec);
@@ -337,44 +352,44 @@ function codecOptionsHtml(live = {}, cfg = {}, supportedCodecs = null) {
   const canValidate = supported.size > 0;
   const current = cfg.codec || 'pcm16';
   const options = [
-    ['pcm16', 'PCM Low CPU (16 kHz)'],
-    ['pcm24', 'PCM Balanced (24 kHz)'],
-    ['pcm48', 'PCM High Quality (48 kHz)'],
+    ['pcm16', 'PCM wenig CPU-Last (16 kHz)'],
+    ['pcm24', 'PCM ausgewogen (24 kHz)'],
+    ['pcm48', 'PCM hohe Qualität (48 kHz)'],
     ['opus', 'Opus'],
   ].filter(([value]) => !supported.size || supported.has(value));
   if (current && !options.some(([value]) => value === current)) {
-    options.unshift([current, `${codecName(current)} (currently saved)`]);
+    options.unshift([current, `${codecName(current)} (aktuell gespeichert)`]);
   }
   return options.map(([value, label]) => {
     const unsupported = canValidate && !supported.has(value);
     const selected = current === value;
-    const suffix = unsupported ? ' (unsupported by connected client)' : '';
+    const suffix = unsupported ? ' (von der verbundenen Sprechstelle nicht unterstützt)' : '';
     return `<option value="${value}" ${selected ? 'selected' : ''} ${unsupported && !selected ? 'disabled' : ''} ${unsupported && selected ? 'hidden' : ''}>${label}${suffix}</option>`;
   }).join('');
 }
-function liveCodecNoteHtml(live = {}, cfg = {}, supportedCodecs = null, source = 'client advertisement') {
+function liveCodecNoteHtml(live = {}, cfg = {}, supportedCodecs = null, source = 'Meldung der Sprechstelle') {
   const codecs = supportedCodecs || live.supported_codecs || [];
   if (!codecs.length) return '';
   const supported = new Set(codecs);
   if (!supported.has(cfg.codec || 'pcm16')) {
-    return `<p class="muted wide">Desired codec ${esc(codecName(cfg.codec))} is not advertised by this connected client. The server will save it as desired state, but live audio falls back to ${esc(codecName(live.codec))} until the client supports it.</p>`;
+    return `<p class="muted wide">Die verbundene Sprechstelle meldet den gewünschten Codec ${esc(codecName(cfg.codec))} nicht. Der Server speichert ihn, überträgt aber mit ${esc(codecName(live.codec))}, bis die Sprechstelle ihn unterstützt.</p>`;
   }
-  return `<p class="muted wide">Codecs from ${esc(source)}: ${codecs.map(codecName).join(', ')}</p>`;
+  return `<p class="muted wide">Codecs (${esc(source)}): ${codecs.map(codecName).join(', ')}</p>`;
 }
-function alertTargetLabel(target) { return !target ? '-' : `${target.kind} ${target.id || ''}`; }
+function alertTargetLabel(target) { return !target ? '-' : `${de(target.kind)} ${target.id ?? ''}`; }
 function directCallSummary(calls) {
   const active = (calls || []).filter((call) => call.active);
-  return active.length ? active.map((call) => `${call.caller}->${call.target}${call.duck ? ' duck' : ''}`).join(', ') : '-';
+  return active.length ? active.map((call) => `${call.caller}->${call.target}${call.duck ? ' (absenken)' : ''}`).join(', ') : '-';
 }
 function buttonActionSummary(button) {
   const actions = button.actions || [];
-  if (!actions.length) return 'no actions';
+  if (!actions.length) return 'keine Aktionen';
   return actions.map((action) => {
-    if (action.type === 'transmit') return `TX ch ${csv(action.channels)} users ${csv(action.users)}${action.duck ? ' duck' : ''}`;
-    if (action.type === 'alert') return `alert ${(action.targets || []).map(alertTargetLabel).join(', ')}`;
-    if (action.type === 'apply_preset') return `apply ${action.preset_id}`;
-    if (action.type === 'set_talk_mode') return `talk ${action.mode}`;
-    if (action.type === 'route_edit') return 'route edit';
+    if (action.type === 'transmit') return `Sprechen Kanal ${csv(action.channels)} Teilnehmer ${csv(action.users)}${action.duck ? ' (absenken)' : ''}`;
+    if (action.type === 'alert') return `Meldung ${(action.targets || []).map(alertTargetLabel).join(', ')}`;
+    if (action.type === 'apply_preset') return `Preset ${action.preset_id}`;
+    if (action.type === 'set_talk_mode') return `Sprechmodus ${de(action.mode)}`;
+    if (action.type === 'route_edit') return 'Routing ändern';
     return action.type;
   }).join(' | ');
 }
@@ -387,12 +402,12 @@ function userRows() {
     const output = s.output || {};
     return `<tr class="clickable" data-open-client="${id}">
       <td><strong>${esc(clientLabel(id))}</strong></td>
-      <td>${esc(item.role || 'client')}</td>
+      <td>${esc(de(item.role || 'client'))}</td>
       <td>${bridgeText(item)}</td>
       <td>${s.addr ? badge('online') : badge('offline', 'offline')}</td>
       <td>${esc(audioLabel(item))}</td>
       <td>${item.stereo?.enabled ? badge(item.stereo_status?.active ? 'stereo' : 'configured', item.stereo_status?.active ? '' : 'warn') : '-'}</td>
-      <td>${esc(item.talk_mode || 'ptt')}</td>
+      <td>${esc(de(item.talk_mode || 'ptt'))}</td>
       <td>${s.regular_talk_active ? badge('active', 'talk') : '-'}</td>
       <td>${input.active ? badge('talking', 'talk') : '-'}</td>
       <td>${meter(input.rms, '', input.peak)}</td>
@@ -418,69 +433,69 @@ function clientCards() {
     const bridge = bridgeText(item);
     return `<article class="client-card clickable ${selectedUser === id ? 'active' : ''}" data-open-client="${id}" role="button" tabindex="0">
       <div class="client-card-head">
-        <div class="client-title"><strong>${esc(clientLabel(id))}</strong><span>${esc(item.role || 'client')} · ${esc(audioLabel(item))}</span></div>
-        <div class="client-badges">${online ? badge('online') : badge('offline', 'offline')}${item.stereo?.enabled ? badge(item.stereo_status?.active ? 'stereo' : 'stereo configured', item.stereo_status?.active ? '' : 'warn') : ''}</div>
+        <div class="client-title"><strong>${esc(clientLabel(id))}</strong><span>${esc(de(item.role || 'client'))} · ${esc(audioLabel(item))}</span></div>
+        <div class="client-badges">${online ? badge('online') : badge('offline', 'offline')}${item.stereo?.enabled ? badge(item.stereo_status?.active ? 'stereo' : 'Stereo eingestellt', item.stereo_status?.active ? '' : 'warn') : ''}</div>
       </div>
       ${(item.role || '') === 'bridge' ? `<div class="client-card-bridge">${bridge}</div>` : ''}
       <dl class="client-card-grid">
-        ${clientField('Talk Mode', esc(item.talk_mode || 'ptt'))}
-        ${clientField('Regular Talk', s.regular_talk_active ? badge('active', 'talk') : '-')}
-        ${clientField('Talk', input.active ? badge('talking', 'talk') : '-')}
-        ${clientField('Input', meter(input.rms, '', input.peak), 'meter-field')}
-        ${clientField('Output', meter(output.rms, 'out', output.peak), 'meter-field')}
-        ${clientField('Listen', esc(csv(item.listen) || '-'))}
-        ${clientField('Regular TX', esc(csv(item.tx) || '-'))}
-        ${clientField('Queue', esc(s.queue_depth ?? '-'))}
-        ${clientField('Health', healthText(s), 'wide-field')}
+        ${clientField('Sprechmodus', esc(de(item.talk_mode || 'ptt')))}
+        ${clientField('Sprechtaste', s.regular_talk_active ? badge('active', 'talk') : '-')}
+        ${clientField('Spricht', input.active ? badge('talking', 'talk') : '-')}
+        ${clientField('Eingang', meter(input.rms, '', input.peak), 'meter-field')}
+        ${clientField('Ausgang', meter(output.rms, 'out', output.peak), 'meter-field')}
+        ${clientField('Hört', esc(csv(item.listen) || '-'))}
+        ${clientField('Spricht auf', esc(csv(item.tx) || '-'))}
+        ${clientField('Puffer', esc(s.queue_depth ?? '-'))}
+        ${clientField('Zustand', healthText(s), 'wide-field')}
       </dl>
     </article>`;
   }).join('');
-  return cards ? `<div class="client-card-list">${cards}</div>` : '<p class="muted">No clients.</p>';
+  return cards ? `<div class="client-card-list">${cards}</div>` : '<p class="muted">Keine Sprechstellen.</p>';
 }
 function healthText(s) {
   const parts = [];
-  if (s.transport?.source_frames_dropped) parts.push(`${s.transport.source_frames_dropped} drops`);
-  if (s.transport?.malformed_packets) parts.push(`${s.transport.malformed_packets} malformed`);
-  if ((s.role || '') === 'bridge' && !s.bridge) parts.push('bridge status not reported');
+  if (s.transport?.source_frames_dropped) parts.push(`${s.transport.source_frames_dropped} verworfen`);
+  if (s.transport?.malformed_packets) parts.push(`${s.transport.malformed_packets} fehlerhaft`);
+  if ((s.role || '') === 'bridge' && !s.bridge) parts.push('Bridge meldet keinen Status');
   if (s.processing_status?.active) {
     const engine = s.processing_status.engine || s.processing?.engine || 'built_in';
-    const engineWarn = s.processing_status.engine_available === false ? ' unavailable' : '';
-    const stageCount = s.processing_status.stages?.length ? ` ${s.processing_status.stages.length} stages` : '';
-    parts.push(`DSP ${engine}${engineWarn}${stageCount} ${s.processing_status.gate_open ? 'open' : 'gated'}`);
+    const engineWarn = s.processing_status.engine_available === false ? ' nicht verfügbar' : '';
+    const stageCount = s.processing_status.stages?.length ? ` ${s.processing_status.stages.length} Stufen` : '';
+    parts.push(`DSP ${engine}${engineWarn}${stageCount} ${s.processing_status.gate_open ? 'Gate offen' : 'Gate zu'}`);
     if (s.processing_status.normalization?.active) {
-      parts.push(`level ${Number(s.processing_status.normalization.applied_gain || 1).toFixed(2)}x`);
+      parts.push(`Pegel ${Number(s.processing_status.normalization.applied_gain || 1).toFixed(2)}x`);
     }
   } else if (s.processing_status?.engine_available === false) {
-    parts.push(`DSP ${(s.processing_status.engine || 'engine')} unavailable`);
+    parts.push(`DSP ${(s.processing_status.engine || 'Engine')} nicht verfügbar`);
   }
-  if (s.output?.limiter_reduction_db > 0.1) parts.push(`limiter ${s.output.limiter_reduction_db.toFixed(1)} dB`);
+  if (s.output?.limiter_reduction_db > 0.1) parts.push(`Limiter ${s.output.limiter_reduction_db.toFixed(1)} dB`);
   const telemetry = s.capture?.client_transport || {};
   const playback = s.capture?.playback || {};
-  if (telemetry.malformed_packets || telemetry.decode_errors) parts.push(`rx drops ${telemetry.malformed_packets || 0}/${telemetry.decode_errors || 0}`);
-  if (telemetry.packet_encode_errors || telemetry.tx_queue_drops || telemetry.tx_send_failures) parts.push(`tx drops ${telemetry.packet_encode_errors || 0}/${telemetry.tx_queue_drops || 0}/${telemetry.tx_send_failures || 0}`);
-  if (playback.underflows || playback.overflows) parts.push(`playback U/O ${playback.underflows || 0}/${playback.overflows || 0}`);
-  if (s.capture?.desktop?.post_gain_clipped_samples) parts.push(`desktop clip ${s.capture.desktop.post_gain_clipped_samples}`);
-  if (s.capture?.desktop?.post_gain) parts.push(`mic ${dbfsText(s.capture.desktop.post_gain.rms)} rms`);
-  if (s.capture?.audio?.post_gain_clipped_samples && !s.capture?.desktop) parts.push(`clip ${s.capture.audio.post_gain_clipped_samples}`);
-  if (s.capture?.audio?.input && !s.capture?.desktop && !s.capture?.selected) parts.push(`mic ${dbfsText(s.capture.audio.input.rms)} rms`);
-  if (!s.capture?.desktop && (s.capture?.raw_clipped_samples || s.capture?.software_clipped_samples)) parts.push(`capture clip ${s.capture.raw_clipped_samples || 0}/${s.capture.software_clipped_samples || 0}`);
-  if (!s.capture?.desktop && s.capture?.selected?.dc_offset && Math.abs(s.capture.selected.dc_offset) > 0.08) parts.push(`capture DC ${pct(s.capture.selected.dc_offset)}`);
-  if (s.capture?.selected && !s.capture?.desktop) parts.push(`mic ${dbfsText(s.capture.selected.rms)} rms`);
+  if (telemetry.malformed_packets || telemetry.decode_errors) parts.push(`RX verworfen ${telemetry.malformed_packets || 0}/${telemetry.decode_errors || 0}`);
+  if (telemetry.packet_encode_errors || telemetry.tx_queue_drops || telemetry.tx_send_failures) parts.push(`TX verworfen ${telemetry.packet_encode_errors || 0}/${telemetry.tx_queue_drops || 0}/${telemetry.tx_send_failures || 0}`);
+  if (playback.underflows || playback.overflows) parts.push(`Wiedergabe U/O ${playback.underflows || 0}/${playback.overflows || 0}`);
+  if (s.capture?.desktop?.post_gain_clipped_samples) parts.push(`Desktop übersteuert ${s.capture.desktop.post_gain_clipped_samples}`);
+  if (s.capture?.desktop?.post_gain) parts.push(`Mikrofon ${dbfsText(s.capture.desktop.post_gain.rms)} RMS`);
+  if (s.capture?.audio?.post_gain_clipped_samples && !s.capture?.desktop) parts.push(`übersteuert ${s.capture.audio.post_gain_clipped_samples}`);
+  if (s.capture?.audio?.input && !s.capture?.desktop && !s.capture?.selected) parts.push(`Mikrofon ${dbfsText(s.capture.audio.input.rms)} RMS`);
+  if (!s.capture?.desktop && (s.capture?.raw_clipped_samples || s.capture?.software_clipped_samples)) parts.push(`Aufnahme übersteuert ${s.capture.raw_clipped_samples || 0}/${s.capture.software_clipped_samples || 0}`);
+  if (!s.capture?.desktop && s.capture?.selected?.dc_offset && Math.abs(s.capture.selected.dc_offset) > 0.08) parts.push(`Aufnahme DC ${pct(s.capture.selected.dc_offset)}`);
+  if (s.capture?.selected && !s.capture?.desktop) parts.push(`Mikrofon ${dbfsText(s.capture.selected.rms)} RMS`);
   return parts.length ? `<span class="health-warn">${esc(parts.join(', '))}</span>` : '-';
 }
 function bridgeText(item = {}) {
   if ((item.role || '') !== 'bridge') return '-';
   const bridge = item.bridge;
-  if (!bridge) return '<span class="muted">not reported</span>';
-  const parts = [bridge.mode || 'duplex'];
-  if (bridge.input_device) parts.push(`in ${bridge.input_device}`);
-  if (bridge.output_device) parts.push(`out ${bridge.output_device}`);
-  if ((bridge.tx || []).length) parts.push(`TX ${csv(bridge.tx)}`);
-  if ((bridge.listen || []).length) parts.push(`listen ${csv(bridge.listen)}`);
+  if (!bridge) return '<span class="muted">nicht gemeldet</span>';
+  const parts = [de(bridge.mode || 'duplex')];
+  if (bridge.input_device) parts.push(`Eingang ${bridge.input_device}`);
+  if (bridge.output_device) parts.push(`Ausgang ${bridge.output_device}`);
+  if ((bridge.tx || []).length) parts.push(`sendet auf ${csv(bridge.tx)}`);
+  if ((bridge.listen || []).length) parts.push(`hört ${csv(bridge.listen)}`);
   const gains = [];
-  if (Number.isFinite(Number(bridge.input_gain)) && Number(bridge.input_gain) !== 1) gains.push(`in ${Number(bridge.input_gain).toFixed(2)}x`);
-  if (Number.isFinite(Number(bridge.output_gain)) && Number(bridge.output_gain) !== 1) gains.push(`out ${Number(bridge.output_gain).toFixed(2)}x`);
-  if (gains.length) parts.push(`gain ${gains.join('/')}`);
+  if (Number.isFinite(Number(bridge.input_gain)) && Number(bridge.input_gain) !== 1) gains.push(`Eingang ${Number(bridge.input_gain).toFixed(2)}x`);
+  if (Number.isFinite(Number(bridge.output_gain)) && Number(bridge.output_gain) !== 1) gains.push(`Ausgang ${Number(bridge.output_gain).toFixed(2)}x`);
+  if (gains.length) parts.push(`Gain ${gains.join('/')}`);
   if (bridge.note) parts.push(bridge.note);
   return `<span class="bridge-detail" title="${esc(parts.join(' | '))}">${esc(parts.join(' | '))}</span>`;
 }
@@ -488,7 +503,7 @@ function bridgeText(item = {}) {
 function renderShell() {
   document.querySelectorAll('[data-nav]').forEach((link) => link.classList.toggle('active', link.dataset.nav === page));
   const online = (state.sessions || []).filter((s) => s.addr).length;
-  $('summary').textContent = `${online}/${mergedUsers().length} online | ${(state.channels || []).length} channels | ${(state.active_alerts || []).length} alerts`;
+  $('summary').textContent = `${online}/${mergedUsers().length} online | ${(state.channels || []).length} Kanäle | ${(state.active_alerts || []).length} Meldungen`;
 }
 async function refresh() {
   state = await api('/state');
@@ -511,17 +526,17 @@ function renderWarnings(limit = 8) {
     ...antennaWarnings(),
     ...(state.warnings || []).map((warn) => ({ label: clientLabel(warn.user_id), message: warn.message })),
   ];
-  if (!warnings.length) return '<div class="muted">No warnings.</div>';
+  if (!warnings.length) return '<div class="muted">Keine Warnungen.</div>';
   return warnings.slice(0, limit).map((warn) => `<div class="warn-box"><strong>${esc(warn.label)}</strong>: ${esc(warn.message)}</div>`).join('');
 }
 function renderAlertTable(alerts = state.active_alerts || [], actions = false) {
   const rows = alerts.map((alert) => `<tr>
     <td>${alert.id}</td><td>${esc(clientLabel(alert.sender))}</td><td>${esc(alertTargetLabel(alert.target))}</td>
     <td>${esc(alert.message || '')}</td>
-    <td>${(alert.recipients || []).map((r) => `${esc(clientLabel(r.user_id))}${r.acked_at_ms ? ' ack' : ''}`).join(', ')}</td>
-    ${actions ? `<td><button data-cancel-alert="${alert.id}" type="button">Cancel</button></td>` : ''}
+    <td>${(alert.recipients || []).map((r) => `${esc(clientLabel(r.user_id))}${r.acked_at_ms ? ' (quittiert)' : ''}`).join(', ')}</td>
+    ${actions ? `<td><button data-cancel-alert="${alert.id}" type="button">Aufheben</button></td>` : ''}
   </tr>`).join('');
-  return `<div class="table-wrap"><table><thead><tr><th>ID</th><th>Sender</th><th>Target</th><th>Message</th><th>Recipients</th>${actions ? '<th></th>' : ''}</tr></thead><tbody>${rows || `<tr><td colspan="${actions ? 6 : 5}" class="muted">No active alerts</td></tr>`}</tbody></table></div>`;
+  return `<div class="table-wrap"><table><thead><tr><th>ID</th><th>Absender</th><th>Ziel</th><th>Text</th><th>Empfänger</th>${actions ? '<th></th>' : ''}</tr></thead><tbody>${rows || `<tr><td colspan="${actions ? 6 : 5}" class="muted">Keine aktiven Meldungen</td></tr>`}</tbody></table></div>`;
 }
 
 function renderDashboardPage() {
@@ -530,19 +545,19 @@ function renderDashboardPage() {
   const rec = state.recording || {};
   root().innerHTML = `
     <div class="grid five">
-      <section class="card metric"><span class="muted">Online clients</span><strong>${online}</strong><span>${mergedUsers().length} configured or live</span></section>
-      <section class="card metric"><span class="muted">Active talkers</span><strong>${talking}</strong><span>based on input RMS</span></section>
+      <section class="card metric"><span class="muted">Sprechstellen online</span><strong>${online}</strong><span>${mergedUsers().length} eingerichtet oder verbunden</span></section>
+      <section class="card metric"><span class="muted">Sprechen gerade</span><strong>${talking}</strong><span>nach Eingangspegel (RMS)</span></section>
       ${antennaMetricHtml()}
-      <section class="card metric"><span class="muted">Alerts</span><strong>${(state.active_alerts || []).length}</strong><span>${(state.recent_alerts || []).length} recent</span></section>
-      <section class="card metric"><span class="muted">Recording</span><strong>${rec.active ? 'On' : 'Off'}</strong><span>${rec.active ? esc(rec.session_id || '') : 'inactive'}</span></section>
+      <section class="card metric"><span class="muted">Meldungen</span><strong>${(state.active_alerts || []).length}</strong><span>${(state.recent_alerts || []).length} kürzlich</span></section>
+      <section class="card metric"><span class="muted">Aufnahme</span><strong>${rec.active ? 'An' : 'Aus'}</strong><span>${rec.active ? esc(rec.session_id || '') : 'nicht aktiv'}</span></section>
     </div>
-    ${state.emergency?.active ? `<section class="card">${badge('Emergency active', 'danger')} Source ${esc(clientLabel(state.emergency.source))}; recipients ${csv(state.emergency.recipients)}</section>` : ''}
-    <section class="card"><div class="card-head"><h2>Live Talk Matrix</h2><a href="/admin/routing/">Routing</a></div>${liveTalkMatrixHtml()}</section>
+    ${state.emergency?.active ? `<section class="card">${badge('Notruf aktiv', 'danger')} Quelle ${esc(clientLabel(state.emergency.source))}; Empfänger ${csv(state.emergency.recipients)}</section>` : ''}
+    <section class="card"><div class="card-head"><h2>Live-Sprechmatrix</h2><a href="/admin/routing/">Routing</a></div>${liveTalkMatrixHtml()}</section>
     <div class="grid two">
-      <section class="card"><div class="card-head"><h2>Clients</h2><a href="/admin/clients/">Open Clients</a></div>${clientTable(['User','Role','Status','Codec','Talk Mode','Talk','Input','Output'], userRowsForDashboard())}</section>
-      <section class="card"><div class="card-head"><h2>Warnings</h2><a href="/admin/system/">System</a></div>${renderWarnings()}</section>
-      <section class="card"><div class="card-head"><h2>Active Alerts</h2><a href="/admin/calls/">Calls & Alerts</a></div>${renderAlertTable()}</section>
-      <section class="card"><div class="card-head"><h2>Recording</h2><a href="/admin/recording/">Recording</a></div>${recordingSummary()}</section>
+      <section class="card"><div class="card-head"><h2>Sprechstellen</h2><a href="/admin/clients/">Sprechstellen öffnen</a></div>${clientTable(['Teilnehmer','Rolle','Status','Codec','Sprechmodus','Spricht','Eingang','Ausgang'], userRowsForDashboard())}</section>
+      <section class="card"><div class="card-head"><h2>Warnungen</h2><a href="/admin/system/">System</a></div>${renderWarnings()}</section>
+      <section class="card"><div class="card-head"><h2>Aktive Meldungen</h2><a href="/admin/calls/">Rufe &amp; Meldungen</a></div>${renderAlertTable()}</section>
+      <section class="card"><div class="card-head"><h2>Aufnahme</h2><a href="/admin/recording/">Aufnahme</a></div>${recordingSummary()}</section>
     </div>`;
 }
 function userRowsForDashboard() {
@@ -550,35 +565,35 @@ function userRowsForDashboard() {
     const d = desired(id) || {};
     const s = session(id) || {};
     const item = { ...d, ...s };
-    return `<tr><td>${esc(clientLabel(id))}</td><td>${esc(item.role || 'client')}</td><td>${s.addr ? badge('online') : badge('offline', 'offline')}</td><td>${esc(audioLabel(item))}</td><td>${esc(item.talk_mode || 'ptt')}</td><td>${s.input?.active ? badge('talking', 'talk') : '-'}</td><td>${meter(s.input?.rms, '', s.input?.peak)}</td><td>${meter(s.output?.rms, 'out', s.output?.peak)}</td></tr>`;
+    return `<tr><td>${esc(clientLabel(id))}</td><td>${esc(de(item.role || 'client'))}</td><td>${s.addr ? badge('online') : badge('offline', 'offline')}</td><td>${esc(audioLabel(item))}</td><td>${esc(de(item.talk_mode || 'ptt'))}</td><td>${s.input?.active ? badge('talking', 'talk') : '-'}</td><td>${meter(s.input?.rms, '', s.input?.peak)}</td><td>${meter(s.output?.rms, 'out', s.output?.peak)}</td></tr>`;
   }).join('');
 }
 function clientTable(headers, rows) {
-  return `<div class="table-wrap"><table><thead><tr>${headers.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows || `<tr><td colspan="${headers.length}" class="muted">No clients.</td></tr>`}</tbody></table></div>`;
+  return `<div class="table-wrap"><table><thead><tr>${headers.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows || `<tr><td colspan="${headers.length}" class="muted">Keine Sprechstellen.</td></tr>`}</tbody></table></div>`;
 }
 function recordingSummary() {
   const rec = state.recording || {};
   const live = state.transcription || {};
   const accel = live.acceleration?.active_backend || rec.engine?.acceleration?.active_backend || 'cpu';
-  return `<div class="status-line">${rec.active ? badge('active') : badge('inactive', 'offline')}<span>Users ${csv(rec.recorded_users || []) || '-'}</span><span>Frames ${rec.frames_recorded || 0}</span><span>Transcripts ${rec.transcript_segments || 0}</span></div>
-    <div class="status-line">${live.active ? badge('live transcription') : badge('live off', 'offline')}<span>Engine ${esc(live.engine || rec.engine?.mode || 'disabled')}</span><span>Mode ${esc(live.mode || 'balanced')}</span><span>Quality ${esc(live.model_quality || rec.engine?.model_quality || 'unknown')}</span><span>Accel ${esc(accel)}</span><span>Queued ${live.queued_jobs || 0}</span><span>Dropped ${live.dropped_jobs || 0}</span></div>
-    <p class="muted">Whisper ${rec.engine?.available || live.available ? 'configured' : 'not configured'}${(live.model_recommendation || rec.engine?.model_recommendation) ? `: ${esc(live.model_recommendation || rec.engine.model_recommendation)}` : ''}${(live.last_error || rec.engine?.last_error) ? `: ${esc(live.last_error || rec.engine.last_error)}` : ''}</p>`;
+  return `<div class="status-line">${rec.active ? badge('active') : badge('inactive', 'offline')}<span>Teilnehmer ${csv(rec.recorded_users || []) || '-'}</span><span>Frames ${rec.frames_recorded || 0}</span><span>Transkripte ${rec.transcript_segments || 0}</span></div>
+    <div class="status-line">${live.active ? badge('Live-Transkription') : badge('Live aus', 'offline')}<span>Engine ${esc(de(live.engine || rec.engine?.mode || 'disabled'))}</span><span>Modus ${esc(de(live.mode || 'balanced'))}</span><span>Qualität ${esc(de(live.model_quality || rec.engine?.model_quality || 'unknown'))}</span><span>Beschleunigung ${esc(accel)}</span><span>Wartend ${live.queued_jobs || 0}</span><span>Verworfen ${live.dropped_jobs || 0}</span></div>
+    <p class="muted">Whisper ${rec.engine?.available || live.available ? 'eingerichtet' : 'nicht eingerichtet'}${(live.model_recommendation || rec.engine?.model_recommendation) ? `: ${esc(live.model_recommendation || rec.engine.model_recommendation)}` : ''}${(live.last_error || rec.engine?.last_error) ? `: ${esc(live.last_error || rec.engine.last_error)}` : ''}</p>`;
 }
 
 function renderClientsPage() {
   root().innerHTML = `
     <div class="clients-page">
       <section class="card clients-enrollment">
-        <div class="card-head"><h2>Device Enrollment</h2><span class="muted">Policy: ${esc(state.enrollment_policy || 'auto')}</span></div>
-        <div class="table-wrap device-table"><table><thead><tr><th>UID</th><th>User</th><th>Status</th><th>Role</th><th>Last Seen</th><th>Warnings</th><th></th></tr></thead><tbody>${deviceRows() || '<tr><td colspan="7" class="muted">No enrolled or pending devices.</td></tr>'}</tbody></table></div>
+        <div class="card-head"><h2>Geräte-Anmeldung</h2><span class="muted">Regel: ${esc(de(state.enrollment_policy || 'auto'))}</span></div>
+        <div class="table-wrap device-table"><table><thead><tr><th>UID</th><th>Teilnehmer</th><th>Status</th><th>Rolle</th><th>Zuletzt gesehen</th><th>Warnungen</th><th></th></tr></thead><tbody>${deviceRows() || '<tr><td colspan="7" class="muted">Keine angemeldeten oder wartenden Geräte.</td></tr>'}</tbody></table></div>
       </section>
       <div class="clients-layout">
         <section class="card client-selection">
-          <div class="card-head"><h2>Clients</h2><button id="add-client" class="primary" type="button">Add Client</button></div>
+          <div class="card-head"><h2>Sprechstellen</h2><button id="add-client" class="primary" type="button">Sprechstelle hinzufügen</button></div>
           ${clientCards()}
         </section>
         <section id="client-detail" class="card client-detail">
-          ${selectedUser ? clientDetailHtml(selectedUser) : '<div class="empty-panel"><h2>Select a client</h2><p class="muted">Choose a client or add a new one to edit setup, routing, and the server audio pipeline.</p></div>'}
+          ${selectedUser ? clientDetailHtml(selectedUser) : '<div class="empty-panel"><h2>Sprechstelle wählen</h2><p class="muted">Wähle eine Sprechstelle oder füge eine neue hinzu, um Einrichtung, Routing und Audiobearbeitung auf dem Server einzustellen.</p></div>'}
         </section>
       </div>
     </div>`;
@@ -600,12 +615,12 @@ function deviceRows() {
   return (state.devices || []).map((device) => {
     const uid = device.client_uid || '';
     const statusActions = device.status === 'pending'
-      ? `<button type="button" data-approve-device="${esc(uid)}">Approve</button><button type="button" data-reject-device="${esc(uid)}">Reject</button>`
+      ? `<button type="button" data-approve-device="${esc(uid)}">Freigeben</button><button type="button" data-reject-device="${esc(uid)}">Ablehnen</button>`
       : device.status === 'rejected'
-        ? `<button type="button" data-approve-device="${esc(uid)}">Approve</button>`
+        ? `<button type="button" data-approve-device="${esc(uid)}">Freigeben</button>`
         : '';
-    const actions = `${statusActions}<button type="button" class="danger" data-delete-device="${esc(uid)}">Delete</button>`;
-    return `<tr><td><code>${esc(uid)}</code></td><td>${esc(clientLabel(device.user_id))}</td><td>${badge(device.status || 'enrolled', device.status === 'rejected' ? 'danger' : device.status === 'pending' ? 'warn' : '')}</td><td>${esc(device.role || 'client')}</td><td>${device.last_seen_ms || '-'}</td><td>${(device.warnings || []).map(esc).join(', ') || '-'}</td><td class="actions">${actions}</td></tr>`;
+    const actions = `${statusActions}<button type="button" class="danger" data-delete-device="${esc(uid)}">Löschen</button>`;
+    return `<tr><td><code>${esc(uid)}</code></td><td>${esc(clientLabel(device.user_id))}</td><td>${badge(device.status || 'enrolled', device.status === 'rejected' ? 'danger' : device.status === 'pending' ? 'warn' : '')}</td><td>${esc(de(device.role || 'client'))}</td><td>${device.last_seen_ms || '-'}</td><td>${(device.warnings || []).map(esc).join(', ') || '-'}</td><td class="actions">${actions}</td></tr>`;
   }).join('');
 }
 
@@ -618,7 +633,7 @@ async function updateDevice(uid, action) {
   }
 }
 async function deleteDevice(uid) {
-  if (!window.confirm(`Delete device enrollment ${uid}? The client configuration stays, but this device will need to enroll again.`)) return;
+  if (!window.confirm(`Geräte-Anmeldung ${uid} löschen? Die Einstellungen der Sprechstelle bleiben erhalten, das Gerät muss sich aber neu anmelden.`)) return;
   try {
     await api(`/devices/${encodeURIComponent(uid)}`, { method: 'DELETE' });
     await refresh();
@@ -630,14 +645,14 @@ async function deleteDevice(uid) {
 function antennaLabel(antenna) { return antenna.name || antenna.antenna_uid; }
 function enrolledAntennas() { return (state.antennas || []).filter((item) => item.enrollment === 'enrolled'); }
 const ANTENNA_STATES = {
-  connected: ['connected', ''],
-  radio_fault: ['radio fault', 'warn'],
-  no_radio: ['no radio module', 'warn'],
+  connected: ['verbunden', ''],
+  radio_fault: ['Funkmodul gestört', 'warn'],
+  no_radio: ['kein Funkmodul', 'warn'],
   offline: ['offline', 'danger'],
-  pending: ['waiting for approval', 'warn'],
-  rejected: ['rejected', 'offline'],
+  pending: ['wartet auf Freigabe', 'warn'],
+  rejected: ['abgelehnt', 'offline'],
 };
-const ANTENNA_RADIO = { ok: 'OK', fault: 'not responding', not_installed: 'not installed', unknown: 'unknown' };
+const ANTENNA_RADIO = { ok: 'OK', fault: 'antwortet nicht', not_installed: 'nicht eingebaut', unknown: 'unbekannt' };
 function antennaBadge(antenna) {
   const [text, cls] = ANTENNA_STATES[antenna.state] || [antenna.state, 'warn'];
   return badge(text, cls);
@@ -646,7 +661,7 @@ function antennaWarnings() {
   return (state.antennas || [])
     .filter((item) => item.state !== 'connected' && item.state !== 'rejected')
     .sort((a, b) => (a.state === 'pending') - (b.state === 'pending'))
-    .map((item) => ({ label: `Antenna ${antennaLabel(item)}`, message: (ANTENNA_STATES[item.state] || [item.state])[0] }));
+    .map((item) => ({ label: `Antenne ${antennaLabel(item)}`, message: (ANTENNA_STATES[item.state] || [item.state])[0] }));
 }
 function antennaMetricHtml() {
   const enrolled = enrolledAntennas();
@@ -654,19 +669,19 @@ function antennaMetricHtml() {
   const faults = enrolled.filter((item) => item.state === 'radio_fault').length;
   const pending = (state.antennas || []).filter((item) => item.enrollment === 'pending').length;
   const notes = [];
-  if (faults) notes.push(`${faults} radio fault`);
-  if (pending) notes.push(`${pending} waiting for approval`);
-  const detail = notes.join(', ') || (enrolled.length ? 'online' : 'none set up');
-  return `<section class="card metric"><span class="muted">Antennas</span><strong>${online} / ${enrolled.length}</strong><span><a href="/admin/antennas/">${esc(detail)}</a></span></section>`;
+  if (faults) notes.push(`${faults} mit gestörtem Funkmodul`);
+  if (pending) notes.push(`${pending} warten auf Freigabe`);
+  const detail = notes.join(', ') || (enrolled.length ? 'online' : 'keine eingerichtet');
+  return `<section class="card metric"><span class="muted">Antennen</span><strong>${online} / ${enrolled.length}</strong><span><a href="/admin/antennas/">${esc(detail)}</a></span></section>`;
 }
 function agoText(ms) {
   if (ms == null) return '-';
   const seconds = Math.round(ms / 1000);
-  if (seconds < 5) return 'just now';
-  if (seconds < 60) return `${seconds} s ago`;
-  if (seconds < 3600) return `${Math.floor(seconds / 60)} min ago`;
-  if (seconds < 86400) return `${Math.floor(seconds / 3600)} h ago`;
-  return `${Math.floor(seconds / 86400)} d ago`;
+  if (seconds < 5) return 'gerade eben';
+  if (seconds < 60) return `vor ${seconds} s`;
+  if (seconds < 3600) return `vor ${Math.floor(seconds / 60)} min`;
+  if (seconds < 86400) return `vor ${Math.floor(seconds / 3600)} Std.`;
+  return `vor ${Math.floor(seconds / 86400)} Tg.`;
 }
 function antennaBeltpacksHtml(antenna) {
   const links = antenna.report?.beltpacks || [];
@@ -675,7 +690,7 @@ function antennaBeltpacksHtml(antenna) {
     const device = deviceByUid(link.client_uid);
     const parts = [device ? clientLabel(device.user_id) : link.client_uid];
     if (link.rssi_dbm != null) parts.push(`${link.rssi_dbm} dBm`);
-    if (link.loss_percent != null) parts.push(`${Number(link.loss_percent).toFixed(1)}% loss`);
+    if (link.loss_percent != null) parts.push(`${Number(link.loss_percent).toFixed(1)} % Verlust`);
     return parts.join(', ');
   }).join(' | ');
   return `<span title="${esc(title)}">${links.length}</span>`;
@@ -685,22 +700,22 @@ function antennaRow(antenna) {
   const editing = editingAntenna === antenna.antenna_uid;
   const report = antenna.report;
   const radio = report
-    ? `${ANTENNA_RADIO[report.radio?.state] || 'unknown'}${report.radio?.temperature_c != null ? `, ${Number(report.radio.temperature_c).toFixed(0)} °C` : ''}`
+    ? `${ANTENNA_RADIO[report.radio?.state] || 'unbekannt'}${report.radio?.temperature_c != null ? `, ${Number(report.radio.temperature_c).toFixed(0)} °C` : ''}`
     : '-';
   const buttons = [];
   if (editing) {
-    buttons.push(`<button type="button" class="primary" data-antenna-save="${uid}">Save</button>`, '<button type="button" data-antenna-cancel>Cancel</button>');
+    buttons.push(`<button type="button" class="primary" data-antenna-save="${uid}">Speichern</button>`, '<button type="button" data-antenna-cancel>Abbrechen</button>');
   } else {
-    if (antenna.enrollment !== 'enrolled') buttons.push(`<button type="button" class="primary" data-antenna-approve="${uid}">Approve</button>`);
-    if (antenna.enrollment === 'pending') buttons.push(`<button type="button" data-antenna-reject="${uid}">Reject</button>`);
-    if (antenna.online) buttons.push(`<button type="button" data-antenna-identify="${uid}">${antenna.identify ? 'Blinking…' : 'Identify'}</button>`);
-    buttons.push(`<button type="button" data-antenna-edit="${uid}">Edit</button>`, `<button type="button" class="danger" data-antenna-delete="${uid}">Delete</button>`);
+    if (antenna.enrollment !== 'enrolled') buttons.push(`<button type="button" class="primary" data-antenna-approve="${uid}">Freigeben</button>`);
+    if (antenna.enrollment === 'pending') buttons.push(`<button type="button" data-antenna-reject="${uid}">Ablehnen</button>`);
+    if (antenna.online) buttons.push(`<button type="button" data-antenna-identify="${uid}">${antenna.identify ? 'Blinkt …' : 'Blinken lassen'}</button>`);
+    buttons.push(`<button type="button" data-antenna-edit="${uid}">Bearbeiten</button>`, `<button type="button" class="danger" data-antenna-delete="${uid}">Löschen</button>`);
   }
   const name = editing
-    ? `<input id="antenna-name" type="text" maxlength="48" aria-label="Antenna name" value="${esc(antenna.name)}">`
+    ? `<input id="antenna-name" type="text" maxlength="48" aria-label="Name der Antenne" value="${esc(antenna.name)}">`
     : `<strong>${esc(antennaLabel(antenna))}</strong>${antenna.name ? `<br><code>${uid}</code>` : ''}`;
   const location = editing
-    ? `<input id="antenna-location" type="text" maxlength="80" aria-label="Antenna location" value="${esc(antenna.location)}">`
+    ? `<input id="antenna-location" type="text" maxlength="80" aria-label="Standort der Antenne" value="${esc(antenna.location)}">`
     : esc(antenna.location || '-');
   return `<tr><td>${name}</td><td>${location}</td><td>${antennaBadge(antenna)}</td><td>${esc(radio)}</td><td>${antennaBeltpacksHtml(antenna)}</td><td>${esc(report?.ip || '-')}</td><td>${agoText(antenna.last_seen_age_ms)}</td><td>${esc(report?.firmware || '-')}</td><td class="actions">${buttons.join('')}</td></tr>`;
 }
@@ -708,9 +723,9 @@ function renderAntennasPage() {
   const rows = (state.antennas || []).map(antennaRow).join('');
   root().innerHTML = `
     <section class="card">
-      <div class="card-head"><h2>Antennas</h2><span class="muted">${enrolledAntennas().filter((item) => item.online).length} / ${enrolledAntennas().length} online</span></div>
-      <div class="table-wrap"><table><thead><tr><th>Name</th><th>Location</th><th>Status</th><th>Radio</th><th>Beltpacks</th><th>IP</th><th>Last Seen</th><th>Firmware</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="9" class="muted">No antennas yet. A new antenna appears here as soon as it reaches the server.</td></tr>'}</tbody></table></div>
-      <p class="muted">Radio and beltpack values come from the last report of each antenna. "OK" means the radio module reports that it runs; only a linked beltpack proves reception.</p>
+      <div class="card-head"><h2>Antennen</h2><span class="muted">${enrolledAntennas().filter((item) => item.online).length} / ${enrolledAntennas().length} online</span></div>
+      <div class="table-wrap"><table><thead><tr><th>Name</th><th>Standort</th><th>Status</th><th>Funkmodul</th><th>Beltpacks</th><th>IP</th><th>Zuletzt gesehen</th><th>Firmware</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="9" class="muted">Noch keine Antennen. Eine neue Antenne erscheint hier, sobald sie den Server erreicht.</td></tr>'}</tbody></table></div>
+      <p class="muted">Die Werte zu Funkmodul und Beltpacks stammen aus der letzten Meldung der Antenne. „OK“ heißt: Das Funkmodul meldet, dass es läuft. Ob der Empfang klappt, zeigt erst ein verbundenes Beltpack.</p>
     </section>`;
   const on = (name, handler) => root().querySelectorAll(`[data-antenna-${name}]`).forEach((button) => {
     button.onclick = () => handler(button.getAttribute(`data-antenna-${name}`));
@@ -719,7 +734,7 @@ function renderAntennasPage() {
   on('reject', (uid) => antennaRequest(uid, 'PATCH', { status: 'rejected' }));
   on('identify', (uid) => antennaRequest(`${uid}/identify`, 'POST', {}));
   on('delete', (uid) => {
-    if (window.confirm(`Delete antenna ${uid}? If it is still running, it will show up again and wait for approval.`)) antennaRequest(uid, 'DELETE');
+    if (window.confirm(`Antenne ${uid} löschen? Läuft sie noch, erscheint sie wieder und wartet auf Freigabe.`)) antennaRequest(uid, 'DELETE');
   });
   on('edit', (uid) => { editingAntenna = uid; renderAntennasPage(); $('antenna-name')?.focus(); });
   on('cancel', () => { editingAntenna = null; renderAntennasPage(); });
@@ -739,24 +754,24 @@ async function antennaRequest(path, method, body) {
 function renderRoutingPage() {
   root().innerHTML = `
     <div class="grid">
-      <section class="card"><div class="card-head"><h2>Live Talk Matrix</h2><span class="muted">who talks where, who hears it</span></div>${liveTalkMatrixHtml()}</section>
+      <section class="card"><div class="card-head"><h2>Live-Sprechmatrix</h2><span class="muted">wer spricht wohin, wer hört es</span></div>${liveTalkMatrixHtml()}</section>
       <section class="card">${channelManagerHtml()}</section>
-      <section class="card"><div class="card-head"><h2>Mix Matrix</h2><span class="muted">listen, regular TX, priority, gain</span></div>${mixMatrixHtml()}</section>
-      <section class="card"><div class="card-head"><h2>Per-Talker Gains</h2><span class="muted">listener rows, talker columns</span></div>${talkerMatrixHtml()}</section>
+      <section class="card"><div class="card-head"><h2>Misch-Matrix</h2><span class="muted">Hören, Sprechen, Priorität, Gain</span></div>${mixMatrixHtml()}</section>
+      <section class="card"><div class="card-head"><h2>Gain pro Sprecher</h2><span class="muted">Zeilen: wer hört, Spalten: wer spricht</span></div>${talkerMatrixHtml()}</section>
     </div>`;
   bindChannelManager();
   bindMixMatrix();
   bindTalkerMatrix();
 }
 function channelManagerHtml() {
-  const rows = (state.channels || []).map((ch) => `<tr><td>${ch.id}</td><td>${esc(ch.name)}</td><td><button data-edit-channel="${ch.id}" type="button">Edit</button> <button data-delete-channel="${ch.id}" type="button" class="danger">Delete Name</button></td></tr>`).join('');
-  return `<div class="card-head"><h2>Channels</h2></div>
+  const rows = (state.channels || []).map((ch) => `<tr><td>${ch.id}</td><td>${esc(ch.name)}</td><td><button data-edit-channel="${ch.id}" type="button">Bearbeiten</button> <button data-delete-channel="${ch.id}" type="button" class="danger">Name löschen</button></td></tr>`).join('');
+  return `<div class="card-head"><h2>Kanäle</h2></div>
     <form id="channel-form" class="form-grid">
-      <label>Channel ID<input id="channel-id" type="number" min="0" max="65535" required></label>
+      <label>Kanal-ID<input id="channel-id" type="number" min="0" max="65535" required></label>
       <label>Name<input id="channel-name" type="text" required></label>
-      <button class="primary" type="submit">Save Channel</button>
+      <button class="primary" type="submit">Kanal speichern</button>
     </form>
-    <div class="table-wrap"><table><thead><tr><th>ID</th><th>Name</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="3" class="muted">No named channels yet.</td></tr>'}</tbody></table></div>`;
+    <div class="table-wrap"><table><thead><tr><th>ID</th><th>Name</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="3" class="muted">Noch keine benannten Kanäle.</td></tr>'}</tbody></table></div>`;
 }
 function bindChannelManager() {
   $('channel-form').onsubmit = async (e) => {
@@ -778,14 +793,14 @@ function bindChannelManager() {
 // station listens (L) / may talk (T) and lights up while it talks there.
 function channelShortName(id) {
   const ch = (state.channels || []).find((item) => item.id === Number(id));
-  return ch?.name || `Ch ${id}`;
+  return ch?.name || `Kanal ${id}`;
 }
 function channelListeners(ch, exceptUser) {
   return (state.sessions || []).filter((s) => s.addr && s.user_id !== exceptUser && (s.listen || []).includes(ch));
 }
 function liveTalkMatrixHtml() {
   const users = mergedUsers();
-  if (!users.length) return '<p class="muted">No clients yet.</p>';
+  if (!users.length) return '<p class="muted">Noch keine Sprechstellen.</p>';
   const channels = allChannelIds();
   const talkingOn = new Set();
   for (const s of state.sessions || []) for (const ch of s.talking_channels || []) talkingOn.add(ch);
@@ -803,15 +818,15 @@ function liveTalkMatrixHtml() {
       const cls = ['xp'];
       if (talking.has(ch)) cls.push('talk', voice ? 'voice' : '');
       if (own === ch) cls.push('own');
-      const marks = `${tx.has(ch) ? 'T' : ''}${listen.has(ch) ? 'L' : ''}`;
-      const tip = `${clientLabel(id)} / ${channelLabel(ch)}${own === ch ? ' (own channel)' : ''}: ${talking.has(ch) ? 'TALKING' : (marks ? `${tx.has(ch) ? 'may talk' : ''}${marks.length === 2 ? ', ' : ''}${listen.has(ch) ? 'listens' : ''}` : 'not routed')}`;
+      const marks = `${tx.has(ch) ? 'S' : ''}${listen.has(ch) ? 'H' : ''}`;
+      const tip = `${clientLabel(id)} / ${channelLabel(ch)}${own === ch ? ' (eigener Kanal)' : ''}: ${talking.has(ch) ? 'SPRICHT' : (marks ? `${tx.has(ch) ? 'darf sprechen' : ''}${marks.length === 2 ? ', ' : ''}${listen.has(ch) ? 'hört' : ''}` : 'nicht geroutet')}`;
       return `<td class="${cls.join(' ')}" title="${esc(tip)}">${talking.has(ch) ? '▶' : esc(marks)}</td>`;
     }).join('');
     const direct = (s.talking_users || []).map((u) => clientLabel(u)).join(', ');
     return `<tr class="${online ? '' : 'offline'}"><th class="xp-name">${online ? '●' : '○'} ${esc(clientLabel(id))}</th>${cells}<td class="xp-direct">${direct ? `▶ ${esc(direct)}` : ''}</td></tr>`;
   }).join('');
-  return `<div class="table-wrap talk-matrix"><table><thead><tr><th>Station</th>${head}<th>Direct</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <p class="muted xp-legend">T = may talk · L = listens · <span class="xp-sample talk">▶</span> talking now · <span class="xp-sample own">own</span> own channel</p>
+  return `<div class="table-wrap talk-matrix"><table><thead><tr><th>Sprechstelle</th>${head}<th>Direkt</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="muted xp-legend">S = darf sprechen · H = hört · <span class="xp-sample talk">▶</span> spricht gerade · <span class="xp-sample own">eigen</span> eigener Kanal</p>
     ${activeTalkListHtml()}`;
 }
 // Who is talking to whom right now, and who actually hears it.
@@ -820,27 +835,27 @@ function activeTalkListHtml() {
   for (const s of state.sessions || []) {
     for (const ch of s.talking_channels || []) {
       const heard = channelListeners(ch, s.user_id);
-      items.push(`<li><strong>${esc(clientLabel(s.user_id))}</strong> → ${esc(channelShortName(ch))} ${heard.length ? `<span class="muted">heard by ${esc(heard.map((h) => clientLabel(h.user_id)).join(', '))}</span>` : badge('nobody listening', 'warn')}</li>`);
+      items.push(`<li><strong>${esc(clientLabel(s.user_id))}</strong> → ${esc(channelShortName(ch))} ${heard.length ? `<span class="muted">gehört von ${esc(heard.map((h) => clientLabel(h.user_id)).join(', '))}</span>` : badge('niemand hört zu', 'warn')}</li>`);
     }
     for (const u of s.talking_users || []) {
-      items.push(`<li><strong>${esc(clientLabel(s.user_id))}</strong> → ${esc(clientLabel(u))} <span class="muted">direct</span></li>`);
+      items.push(`<li><strong>${esc(clientLabel(s.user_id))}</strong> → ${esc(clientLabel(u))} <span class="muted">direkt</span></li>`);
     }
   }
-  return items.length ? `<ul class="active-talk-list">${items.join('')}</ul>` : '<p class="muted">Nobody is talking.</p>';
+  return items.length ? `<ul class="active-talk-list">${items.join('')}</ul>` : '<p class="muted">Niemand spricht.</p>';
 }
 
 function mixMatrixHtml() {
   const channels = allChannelIds();
   const users = mergedUsers();
-  if (!users.length) return '<p class="muted">Add clients to edit routing.</p>';
-  let html = `<div class="table-wrap matrix"><table><thead><tr><th>Client</th>${channels.map((ch) => `<th>${esc(channelLabel(ch))}</th>`).join('')}</tr></thead><tbody>`;
+  if (!users.length) return '<p class="muted">Füge Sprechstellen hinzu, um das Routing zu bearbeiten.</p>';
+  let html = `<div class="table-wrap matrix"><table><thead><tr><th>Sprechstelle</th>${channels.map((ch) => `<th>${esc(channelLabel(ch))}</th>`).join('')}</tr></thead><tbody>`;
   for (const id of users) {
     const item = shownClient(id);
     html += `<tr><td><strong>${esc(clientLabel(id))}</strong></td>${channels.map((ch) => `<td><div class="cell-stack">
-      <label class="check"><input type="checkbox" data-listen-user="${id}" data-ch="${ch}" ${(item.listen || []).includes(ch) ? 'checked' : ''}> listen</label>
-      <label class="check"><input type="checkbox" data-tx-user="${id}" data-ch="${ch}" ${(item.tx || []).includes(ch) ? 'checked' : ''}> regular TX</label>
-      <label class="check"><input type="checkbox" data-priority-user="${id}" data-ch="${ch}" ${(item.priority_channels || []).includes(ch) ? 'checked' : ''}> priority</label>
-      <label>gain<input type="number" min="0" max="4" step="0.05" data-gain-user="${id}" data-ch="${ch}" value="${item.vol?.[ch] ?? 1}"></label>
+      <label class="check"><input type="checkbox" data-listen-user="${id}" data-ch="${ch}" ${(item.listen || []).includes(ch) ? 'checked' : ''}> Hören</label>
+      <label class="check"><input type="checkbox" data-tx-user="${id}" data-ch="${ch}" ${(item.tx || []).includes(ch) ? 'checked' : ''}> Sprechen</label>
+      <label class="check"><input type="checkbox" data-priority-user="${id}" data-ch="${ch}" ${(item.priority_channels || []).includes(ch) ? 'checked' : ''}> Priorität</label>
+      <label>Gain<input type="number" min="0" max="4" step="0.05" data-gain-user="${id}" data-ch="${ch}" value="${item.vol?.[ch] ?? 1}"></label>
     </div></td>`).join('')}</tr>`;
   }
   return html + '</tbody></table></div>';
@@ -863,11 +878,11 @@ async function saveMixCell(e) {
 }
 function talkerMatrixHtml() {
   const users = mergedUsers();
-  if (users.length < 2) return '<p class="muted">Add at least two clients to edit per-talker gains.</p>';
-  let html = `<div class="table-wrap matrix"><table><thead><tr><th>Listener</th>${users.map((id) => `<th>${esc(clientLabel(id))}</th>`).join('')}</tr></thead><tbody>`;
+  if (users.length < 2) return '<p class="muted">Für den Gain pro Sprecher braucht es mindestens zwei Sprechstellen.</p>';
+  let html = `<div class="table-wrap matrix"><table><thead><tr><th>Hört</th>${users.map((id) => `<th>${esc(clientLabel(id))}</th>`).join('')}</tr></thead><tbody>`;
   for (const listener of users) {
     const item = shownClient(listener);
-    html += `<tr><td><strong>${esc(clientLabel(listener))}</strong></td>${users.map((talker) => listener === talker ? '<td class="muted">mix-minus</td>' : `<td><input type="number" min="0" max="4" step="0.05" data-listener="${listener}" data-talker="${talker}" value="${item.talker_vol?.[talker] ?? 1}"></td>`).join('')}</tr>`;
+    html += `<tr><td><strong>${esc(clientLabel(listener))}</strong></td>${users.map((talker) => listener === talker ? '<td class="muted">Mix-Minus</td>' : `<td><input type="number" min="0" max="4" step="0.05" data-listener="${listener}" data-talker="${talker}" value="${item.talker_vol?.[talker] ?? 1}"></td>`).join('')}</tr>`;
   }
   return html + '</tbody></table></div>';
 }
@@ -891,40 +906,40 @@ function renderCallsPage() {
   }
   root().innerHTML = `
     <div id="calls-page" class="grid two">
-      <section class="card"><div class="card-head"><h2>Direct Call</h2></div>
+      <section class="card"><div class="card-head"><h2>Direktruf</h2></div>
         <form id="direct-call-form" class="form-grid">
-          <label>Caller<input id="direct-caller" type="number" min="1" placeholder="1"></label>
-          <label>Target<input id="direct-target" type="number" min="1" placeholder="2"></label>
-          <label class="check"><input id="direct-duck" type="checkbox"> Duck target audio</label>
-          <div class="actions wide"><button id="direct-call-start" type="button" class="primary">Start Direct Call</button><button id="direct-call-stop" type="button">Stop Direct Call</button></div>
+          <label>Rufer<input id="direct-caller" type="number" min="1" placeholder="1"></label>
+          <label>Ziel<input id="direct-target" type="number" min="1" placeholder="2"></label>
+          <label class="check"><input id="direct-duck" type="checkbox"> Ton beim Ziel absenken</label>
+          <div class="actions wide"><button id="direct-call-start" type="button" class="primary">Direktruf starten</button><button id="direct-call-stop" type="button">Direktruf beenden</button></div>
         </form>
       </section>
-      <section class="card"><div class="card-head"><h2>Emergency Override</h2></div>
+      <section class="card"><div class="card-head"><h2>Notruf</h2></div>
         <form id="emergency-form" class="form-grid">
-          <label>Source<input id="emergency-source" type="number" min="1" placeholder="1"></label>
-          <label>Target<select id="emergency-target-type"><option value="all">All</option><option value="users">Users</option><option value="channels">Channels</option></select></label>
-          <label>Target IDs<input id="emergency-target-ids" type="text" placeholder="2,3"></label>
-          <label>Duck Gain<input id="emergency-duck-gain" type="number" min="0" max="1" step="any" value="0.125"></label>
-          <label class="check"><input id="emergency-mute" type="checkbox"> Mute normal audio</label>
-          <div class="actions wide"><button id="emergency-start" type="button" class="primary">Start Emergency</button><button id="emergency-stop" type="button">Stop Emergency</button></div>
+          <label>Quelle<input id="emergency-source" type="number" min="1" placeholder="1"></label>
+          <label>Ziel<select id="emergency-target-type"><option value="all">Alle</option><option value="users">Teilnehmer</option><option value="channels">Kanäle</option></select></label>
+          <label>Ziel-IDs<input id="emergency-target-ids" type="text" placeholder="2,3"></label>
+          <label>Gain beim Absenken<input id="emergency-duck-gain" type="number" min="0" max="1" step="any" value="0.125"></label>
+          <label class="check"><input id="emergency-mute" type="checkbox"> Normalen Ton stummschalten</label>
+          <div class="actions wide"><button id="emergency-start" type="button" class="primary">Notruf starten</button><button id="emergency-stop" type="button">Notruf beenden</button></div>
         </form>
       </section>
-      <section class="card wide"><div class="card-head"><h2>Alert / Announcement</h2></div>
+      <section class="card wide"><div class="card-head"><h2>Meldung / Durchsage</h2></div>
         <form id="announcement-form" class="form-grid">
-          <label>Sender<input id="announcement-sender" type="number" min="0" placeholder="0"></label>
-          <label>Target Type<select id="announcement-target-type"><option value="user">User</option><option value="channel">Channel</option></select></label>
-          <label>Target IDs<input id="announcement-target-ids" type="text" placeholder="2,3"></label>
-          <label class="wide">Message<input id="announcement-message" type="text" maxlength="240" placeholder="Stand by for program audio"></label>
-          <label class="check"><input id="announcement-text-alert" type="checkbox" checked> Send text alert</label>
-          <label class="check"><input id="announcement-tts" type="checkbox"> Play spoken announcement</label>
-          <label class="check"><input id="announcement-priority" type="checkbox" checked> Duck same-channel traffic</label>
-          <label class="check"><input id="announcement-duck" type="checkbox"> Duck direct recipient audio</label>
-          <label>Speech Level<input id="announcement-gain" type="number" min="0.02" max="1" step="0.01" value="0.18"></label>
-          <button id="send-announcement" type="button" class="primary">Send</button>
+          <label>Absender<input id="announcement-sender" type="number" min="0" placeholder="0"></label>
+          <label>Zieltyp<select id="announcement-target-type"><option value="user">Teilnehmer</option><option value="channel">Kanal</option></select></label>
+          <label>Ziel-IDs<input id="announcement-target-ids" type="text" placeholder="2,3"></label>
+          <label class="wide">Text<input id="announcement-message" type="text" maxlength="240" placeholder="Achtung, gleich kommt der Programmton"></label>
+          <label class="check"><input id="announcement-text-alert" type="checkbox" checked> Textmeldung senden</label>
+          <label class="check"><input id="announcement-tts" type="checkbox"> Durchsage sprechen</label>
+          <label class="check"><input id="announcement-priority" type="checkbox" checked> Übrigen Ton im Kanal absenken</label>
+          <label class="check"><input id="announcement-duck" type="checkbox"> Ton bei direkten Empfängern absenken</label>
+          <label>Sprachpegel<input id="announcement-gain" type="number" min="0.02" max="1" step="0.01" value="0.18"></label>
+          <button id="send-announcement" type="button" class="primary">Senden</button>
         </form>
       </section>
-      <section class="card"><div class="card-head"><h2>Active Calls</h2></div><div id="active-calls-table">${activeCallsHtml()}</div></section>
-      <section class="card wide"><div class="card-head"><h2>Active Alerts</h2></div><div id="active-alerts-table">${renderAlertTable(state.active_alerts || [], true)}</div></section>
+      <section class="card"><div class="card-head"><h2>Aktive Rufe</h2></div><div id="active-calls-table">${activeCallsHtml()}</div></section>
+      <section class="card wide"><div class="card-head"><h2>Aktive Meldungen</h2></div><div id="active-alerts-table">${renderAlertTable(state.active_alerts || [], true)}</div></section>
     </div>`;
   bindCallControls();
 }
@@ -934,8 +949,8 @@ function updateCallsPage() {
   bindAlertCancelControls();
 }
 function activeCallsHtml() {
-  const rows = (state.sessions || []).flatMap((s) => (s.active_direct_calls || []).filter((c) => c.active).map((c) => `<tr><td>${esc(clientLabel(c.caller))}</td><td>${esc(clientLabel(c.target))}</td><td>${c.duck ? 'yes' : 'no'}</td></tr>`)).join('');
-  return `<div class="table-wrap"><table><thead><tr><th>Caller</th><th>Target</th><th>Ducking</th></tr></thead><tbody>${rows || '<tr><td colspan="3" class="muted">No active direct calls.</td></tr>'}</tbody></table></div>`;
+  const rows = (state.sessions || []).flatMap((s) => (s.active_direct_calls || []).filter((c) => c.active).map((c) => `<tr><td>${esc(clientLabel(c.caller))}</td><td>${esc(clientLabel(c.target))}</td><td>${c.duck ? 'ja' : 'nein'}</td></tr>`)).join('');
+  return `<div class="table-wrap"><table><thead><tr><th>Rufer</th><th>Ziel</th><th>Absenken</th></tr></thead><tbody>${rows || '<tr><td colspan="3" class="muted">Keine aktiven Direktrufe.</td></tr>'}</tbody></table></div>`;
 }
 function emergencyTarget() {
   const kind = $('emergency-target-type').value;
@@ -947,13 +962,13 @@ function bindCallControls() {
   async function direct(active) {
     const caller = Number($('direct-caller').value);
     const target = Number($('direct-target').value);
-    if (!caller || !target) return window.alert('Set caller and target user IDs.');
+    if (!caller || !target) return window.alert('Bitte die IDs von Rufer und Ziel eingeben.');
     await api('/direct-call', { method: 'POST', body: JSON.stringify({ caller, target, active, duck: $('direct-duck').checked }) });
     await refresh();
   }
   async function emergency(active) {
     const source = Number($('emergency-source').value);
-    if (!source) return window.alert('Set an emergency source user ID.');
+    if (!source) return window.alert('Bitte die ID der Notruf-Quelle eingeben.');
     await api('/emergency', { method: 'POST', body: JSON.stringify({ source, active, target: emergencyTarget(), duck_gain: Number($('emergency-duck-gain').value), mute_others: $('emergency-mute').checked }) });
     await refresh();
   }
@@ -967,9 +982,9 @@ function bindCallControls() {
     const message = $('announcement-message').value.trim();
     const textAlert = $('announcement-text-alert').checked;
     const tts = $('announcement-tts').checked;
-    if (!ids.length) return window.alert('Set one or more target IDs.');
-    if (!message) return window.alert('Set a message.');
-    if (!textAlert && !tts) return window.alert('Enable text alert, spoken announcement, or both.');
+    if (!ids.length) return window.alert('Bitte mindestens eine Ziel-ID eingeben.');
+    if (!message) return window.alert('Bitte einen Text eingeben.');
+    if (!textAlert && !tts) return window.alert('Bitte Textmeldung, Durchsage oder beides wählen.');
     const targets = ids.map((id) => ({ kind, id }));
     await api('/announcements', { method: 'POST', body: JSON.stringify({ sender: Number($('announcement-sender').value) || 0, targets, message, text_alert: textAlert, tts, priority: $('announcement-priority').checked, duck: $('announcement-duck').checked, gain: Number($('announcement-gain').value) || 0.18 }) });
     $('announcement-message').value = '';
@@ -992,38 +1007,38 @@ function renderRecordingPage() {
   root().innerHTML = `
     <div id="recording-page">
     <div class="grid two">
-      <section class="card"><div class="card-head"><h2>Recording Session</h2></div><div id="recording-summary"></div>
-        <div class="actions"><label class="check"><input id="record-transcribe" type="checkbox"> Transcribe with local Whisper on stop</label><button id="recording-start" type="button" class="primary">Start Recording</button><button id="recording-stop" type="button">Stop Recording</button></div>
+      <section class="card"><div class="card-head"><h2>Aufnahme</h2></div><div id="recording-summary"></div>
+        <div class="actions"><label class="check"><input id="record-transcribe" type="checkbox"> Beim Beenden mit lokalem Whisper transkribieren</label><button id="recording-start" type="button" class="primary">Aufnahme starten</button><button id="recording-stop" type="button">Aufnahme beenden</button></div>
         <div id="recording-sessions"></div>
       </section>
-      <section class="card"><div class="card-head"><h2>Live Transcription</h2></div>
+      <section class="card"><div class="card-head"><h2>Live-Transkription</h2></div>
         <div id="live-transcription-status"></div>
         <div id="live-transcription-health"></div>
         <div id="live-transcription-error"></div>
         <form id="transcription-model-form" class="form-grid">
-          <label>Whisper Model<select id="transcription-model"></select></label>
-          <button id="select-transcription-model" type="button">Use Model</button>
+          <label>Whisper-Modell<select id="transcription-model"></select></label>
+          <button id="select-transcription-model" type="button">Modell verwenden</button>
         </form>
         <form id="live-transcription-form" class="form-grid">
-          <label>Users<input id="live-transcription-users" type="text" placeholder="optional: 1,2"></label>
-          <label>Mode<select id="live-transcription-mode"><option value="fast">Fast</option><option value="balanced">Balanced</option><option value="reliable">Reliable</option></select></label>
-          <label>Max Jobs<input id="live-transcription-concurrency" type="number" min="1" max="16" step="1" value="2"></label>
-          <label>Stale Job ms<input id="live-transcription-stale-ms" type="number" min="5000" max="300000" step="1000" value="20000"></label>
-          <div class="actions"><button id="live-transcription-start" type="button" class="primary">Start Live Transcription</button><button id="live-transcription-stop" type="button">Stop Live Transcription</button></div>
+          <label>Teilnehmer<input id="live-transcription-users" type="text" placeholder="optional: 1,2"></label>
+          <label>Modus<select id="live-transcription-mode"><option value="fast">Schnell</option><option value="balanced">Ausgewogen</option><option value="reliable">Zuverlässig</option></select></label>
+          <label>Max. Aufträge<input id="live-transcription-concurrency" type="number" min="1" max="16" step="1" value="2"></label>
+          <label>Auftrag veraltet nach (ms)<input id="live-transcription-stale-ms" type="number" min="5000" max="300000" step="1000" value="20000"></label>
+          <div class="actions"><button id="live-transcription-start" type="button" class="primary">Live-Transkription starten</button><button id="live-transcription-stop" type="button">Live-Transkription beenden</button></div>
         </form>
         <div id="live-transcription-users-table"></div>
       </section>
-      <section class="card"><div class="card-head"><h2>Transcript Filters</h2></div>
+      <section class="card"><div class="card-head"><h2>Transkripte filtern</h2></div>
         <form id="transcript-filter" class="form-grid">
-          <label>User IDs<input id="transcript-users" type="text" placeholder="optional: 1,2"></label>
-          <label>Channel IDs<input id="transcript-channels" type="text" placeholder="optional: 1,2"></label>
-          <label>Direct User<input id="transcript-direct-user" type="number" min="1" placeholder="optional"></label>
-          <label>Source<select id="transcript-source"><option value="">Any</option><option value="live">Live</option><option value="recording">Recording</option><option value="manual">Manual</option></select></label>
-          <label>Search<input id="transcript-search" type="text" placeholder="optional text"></label>
-          <button type="submit">Refresh Transcripts</button>
+          <label>Teilnehmer-IDs<input id="transcript-users" type="text" placeholder="optional: 1,2"></label>
+          <label>Kanal-IDs<input id="transcript-channels" type="text" placeholder="optional: 1,2"></label>
+          <label>Direkt-Teilnehmer<input id="transcript-direct-user" type="number" min="1" placeholder="optional"></label>
+          <label>Quelle<select id="transcript-source"><option value="">Alle</option><option value="live">Live</option><option value="recording">Aufnahme</option><option value="manual">Manuell</option></select></label>
+          <label>Suche<input id="transcript-search" type="text" placeholder="optionaler Text"></label>
+          <button type="submit">Transkripte aktualisieren</button>
         </form>
       </section>
-      <section class="card wide"><div class="card-head"><h2>Transcripts</h2></div><div id="transcript-results" class="grid"></div></section>
+      <section class="card wide"><div class="card-head"><h2>Transkripte</h2></div><div id="transcript-results" class="grid"></div></section>
     </div>
     </div>`;
   $('recording-start').onclick = async () => { await api('/recording/start', { method: 'POST', body: JSON.stringify({ transcribe: $('record-transcribe').checked }) }); await refresh(); };
@@ -1031,7 +1046,7 @@ function renderRecordingPage() {
   $('transcription-model').onchange = () => { recordingModelTouched = true; };
   $('select-transcription-model').onclick = async () => {
     const model = $('transcription-model').value;
-    if (!model) return window.alert('Place .bin or .gguf Whisper models in the configured model folder first.');
+    if (!model) return window.alert('Lege zuerst Whisper-Modelle (.bin oder .gguf) in den eingestellten Modellordner.');
     await api('/transcription/model', { method: 'PUT', body: JSON.stringify({ model }) });
     recordingModelTouched = false;
     await refresh();
@@ -1059,8 +1074,8 @@ function updateRecordingPage() {
   $('recording-summary').innerHTML = recordingSummary();
   $('recording-sessions').innerHTML = recordingSessionsTable(rec.recent_sessions || []);
   syncLiveTranscriptionControls(live);
-  $('live-transcription-status').innerHTML = `<div class="status-line">${live.active ? badge('active') : badge('inactive', 'offline')}<span>Engine ${esc(live.engine || 'disabled')}</span><span>Mode ${esc(live.mode || 'balanced')}</span><span>Language ${esc(live.language || 'en')}</span><span>Quality ${esc(live.model_quality || 'unknown')}</span><span>Jobs ${live.active_jobs || 0}/${live.max_concurrent_jobs || 0}</span><span>Accel ${esc(live.acceleration?.active_backend || 'cpu')}</span><span>Model ${live.model ? esc(live.model) : '-'}</span><span>Folder ${esc(live.model_dir || '-')}</span></div>${live.model_recommendation ? `<div class="warn-box">${esc(live.model_recommendation)}</div>` : ''}`;
-  $('live-transcription-health').innerHTML = `<div class="status-line"><span>Queued ${live.queued_jobs || 0}</span><span>Dropped jobs ${live.dropped_jobs || 0}</span><span>Dropped frames ${live.dropped_frames || 0}</span><span>Stale jobs ${live.stale_jobs || 0}</span><span>Stale frames ${live.stale_frames || 0}</span><span>Stale ms ${live.stale_job_ms || 0}</span><span>Segments ${live.completed_segments || 0}</span></div>`;
+  $('live-transcription-status').innerHTML = `<div class="status-line">${live.active ? badge('active') : badge('inactive', 'offline')}<span>Engine ${esc(de(live.engine || 'disabled'))}</span><span>Modus ${esc(de(live.mode || 'balanced'))}</span><span>Sprache ${esc(live.language || 'en')}</span><span>Qualität ${esc(de(live.model_quality || 'unknown'))}</span><span>Aufträge ${live.active_jobs || 0}/${live.max_concurrent_jobs || 0}</span><span>Beschleunigung ${esc(live.acceleration?.active_backend || 'cpu')}</span><span>Modell ${live.model ? esc(live.model) : '-'}</span><span>Ordner ${esc(live.model_dir || '-')}</span></div>${live.model_recommendation ? `<div class="warn-box">${esc(live.model_recommendation)}</div>` : ''}`;
+  $('live-transcription-health').innerHTML = `<div class="status-line"><span>Wartend ${live.queued_jobs || 0}</span><span>Verworfene Aufträge ${live.dropped_jobs || 0}</span><span>Verworfene Frames ${live.dropped_frames || 0}</span><span>Veraltete Aufträge ${live.stale_jobs || 0}</span><span>Veraltete Frames ${live.stale_frames || 0}</span><span>Veraltet nach ms ${live.stale_job_ms || 0}</span><span>Segmente ${live.completed_segments || 0}</span></div>`;
   $('live-transcription-error').innerHTML = live.last_error ? `<div class="error-box">${esc(live.last_error)}</div>` : '';
   updateModelSelect(live.models || []);
   $('live-transcription-users-table').innerHTML = liveUserTable(live.users || []);
@@ -1075,8 +1090,8 @@ function syncLiveTranscriptionControls(live) {
   if (stale && document.activeElement !== stale) stale.value = live.stale_job_ms || 20000;
 }
 function recordingSessionsTable(sessions) {
-  const rows = (sessions || []).slice(-8).reverse().map((session) => `<tr><td>${esc(session.id)}</td><td>${esc(csv(session.recorded_users || [])) || '-'}</td><td>${session.frames_recorded || 0}</td><td>${session.transcribe ? 'yes' : 'no'}</td><td>${esc(session.dir || '-')}</td></tr>`).join('');
-  return `<div class="table-wrap compact"><table><thead><tr><th>Recent Session</th><th>Users</th><th>Frames</th><th>Transcribe</th><th>Folder</th></tr></thead><tbody>${rows || '<tr><td colspan="5" class="muted">No completed recording sessions yet.</td></tr>'}</tbody></table></div>`;
+  const rows = (sessions || []).slice(-8).reverse().map((session) => `<tr><td>${esc(session.id)}</td><td>${esc(csv(session.recorded_users || [])) || '-'}</td><td>${session.frames_recorded || 0}</td><td>${session.transcribe ? 'ja' : 'nein'}</td><td>${esc(session.dir || '-')}</td></tr>`).join('');
+  return `<div class="table-wrap compact"><table><thead><tr><th>Letzte Aufnahmen</th><th>Teilnehmer</th><th>Frames</th><th>Transkript</th><th>Ordner</th></tr></thead><tbody>${rows || '<tr><td colspan="5" class="muted">Noch keine abgeschlossenen Aufnahmen.</td></tr>'}</tbody></table></div>`;
 }
 function updateModelSelect(models) {
   const select = $('transcription-model');
@@ -1089,12 +1104,12 @@ function updateModelSelect(models) {
   if ([...select.options].some((option) => option.value === value)) select.value = value;
 }
 function modelOptions(models) {
-  if (!models.length) return '<option value="">No models found</option>';
-  return models.map((model) => `<option value="${esc(model.name)}" ${model.selected ? 'selected' : ''}>${esc(model.name)}${model.selected ? ' (selected)' : ''}</option>`).join('');
+  if (!models.length) return '<option value="">Keine Modelle gefunden</option>';
+  return models.map((model) => `<option value="${esc(model.name)}" ${model.selected ? 'selected' : ''}>${esc(model.name)}${model.selected ? ' (gewählt)' : ''}</option>`).join('');
 }
 function liveUserTable(users) {
-  const rows = users.map((user) => `<tr><td>${esc(clientLabel(user.user_id))}</td><td>${user.worker_running ? badge('running') : '-'}</td><td>${user.active_chunk ? badge('speech', 'talk') : '-'}</td><td>${user.queued_jobs}</td><td>${user.dropped_jobs}</td><td>${user.dropped_frames}</td><td>${user.stale_jobs || 0}</td><td>${user.stale_frames || 0}</td><td>${user.completed_segments}</td></tr>`).join('');
-  return `<div class="table-wrap"><table><thead><tr><th>User</th><th>Worker</th><th>Chunk</th><th>Queued</th><th>Dropped Jobs</th><th>Dropped Frames</th><th>Stale Jobs</th><th>Stale Frames</th><th>Segments</th></tr></thead><tbody>${rows || '<tr><td colspan="9" class="muted">No live transcription users yet.</td></tr>'}</tbody></table></div>`;
+  const rows = users.map((user) => `<tr><td>${esc(clientLabel(user.user_id))}</td><td>${user.worker_running ? badge('running') : '-'}</td><td>${user.active_chunk ? badge('Sprache', 'talk') : '-'}</td><td>${user.queued_jobs}</td><td>${user.dropped_jobs}</td><td>${user.dropped_frames}</td><td>${user.stale_jobs || 0}</td><td>${user.stale_frames || 0}</td><td>${user.completed_segments}</td></tr>`).join('');
+  return `<div class="table-wrap"><table><thead><tr><th>Teilnehmer</th><th>Worker</th><th>Abschnitt</th><th>Wartend</th><th>Verworfene Aufträge</th><th>Verworfene Frames</th><th>Veraltete Aufträge</th><th>Veraltete Frames</th><th>Segmente</th></tr></thead><tbody>${rows || '<tr><td colspan="9" class="muted">Noch keine Teilnehmer in der Live-Transkription.</td></tr>'}</tbody></table></div>`;
 }
 async function loadTranscripts() {
   const params = new URLSearchParams();
@@ -1106,26 +1121,26 @@ async function loadTranscripts() {
   const items = await api('/transcripts' + (params.toString() ? `?${params}` : ''));
   const box = $('transcript-results');
   if (!box) return;
-  box.innerHTML = (items || []).slice(-80).reverse().map((t) => `<div class="pill transcript-pill"><strong>${esc(clientLabel(t.user_id))}</strong><span>${esc(t.text)}</span><small>${esc(t.source || 'recording')} ${transcriptContextLabel(t.contexts || [])}</small></div>`).join('') || '<p class="muted">No transcript segments.</p>';
+  box.innerHTML = (items || []).slice(-80).reverse().map((t) => `<div class="pill transcript-pill"><strong>${esc(clientLabel(t.user_id))}</strong><span>${esc(t.text)}</span><small>${esc(de(t.source || 'recording'))} ${transcriptContextLabel(t.contexts || [])}</small></div>`).join('') || '<p class="muted">Keine Transkripte.</p>';
 }
 function transcriptContextLabel(contexts) {
   if (!contexts.length) return '';
   return contexts.map((context) => {
-    if (context.kind === 'channel') return `ch ${context.id}`;
-    if (context.kind === 'direct') return `direct ${context.id}`;
-    return esc(context.kind || 'mixed');
+    if (context.kind === 'channel') return `Kanal ${context.id}`;
+    if (context.kind === 'direct') return `direkt ${context.id}`;
+    return esc(de(context.kind || 'mixed'));
   }).join(', ');
 }
 
 function renderSystemPage() {
   root().innerHTML = `
     <div class="grid two">
-      <section class="card"><div class="card-head"><h2>Security</h2></div><div class="warn-box"><strong>No admin authentication is enforced unless configured.</strong> Anyone who can reach the admin bind address can control every client.</div></section>
-      <section class="card"><div class="card-head"><h2>Transcription Engine</h2></div>${recordingSummary()}</section>
-      <section class="card wide"><div class="card-head"><h2>Model Assets</h2><button id="refresh-model-assets" type="button">Refresh</button></div>${modelAssetsHtml()}</section>
-      <section class="card"><div class="card-head"><h2>Warnings</h2></div>${renderWarnings(100)}</section>
-      <section class="card"><div class="card-head"><h2>Metrics</h2></div><pre>${esc(JSON.stringify(state.metrics || {}, null, 2))}</pre></section>
-      <section class="card wide"><div class="card-head"><h2>Session Health</h2></div>${clientTable(['User','Role','Bridge','Address','Queue','Age ms','Input','Output','Health'], sessionHealthRows())}</section>
+      <section class="card"><div class="card-head"><h2>Sicherheit</h2></div><div class="warn-box"><strong>Ohne eigene Einrichtung ist der Admin nicht durch ein Passwort geschützt.</strong> Wer die Admin-Adresse erreicht, kann jede Sprechstelle steuern.</div></section>
+      <section class="card"><div class="card-head"><h2>Transkription</h2></div>${recordingSummary()}</section>
+      <section class="card wide"><div class="card-head"><h2>Modelle</h2><button id="refresh-model-assets" type="button">Aktualisieren</button></div>${modelAssetsHtml()}</section>
+      <section class="card"><div class="card-head"><h2>Warnungen</h2></div>${renderWarnings(100)}</section>
+      <section class="card"><div class="card-head"><h2>Messwerte</h2></div><pre>${esc(JSON.stringify(state.metrics || {}, null, 2))}</pre></section>
+      <section class="card wide"><div class="card-head"><h2>Zustand der Verbindungen</h2></div>${clientTable(['Teilnehmer','Rolle','Bridge','Adresse','Puffer','Alter ms','Eingang','Ausgang','Zustand'], sessionHealthRows())}</section>
     </div>`;
   bindModelAssetControls();
 }
@@ -1133,11 +1148,11 @@ function modelAssetsHtml() {
   const catalog = state.models || {};
   if (catalog.error) return `<div class="error-box">${esc(catalog.error)}</div>`;
   const models = catalog.models || [];
-  if (!models.length) return '<p class="muted">No model catalog entries are configured.</p>';
+  if (!models.length) return '<p class="muted">Im Modellkatalog ist nichts eingetragen.</p>';
   return `
     <div class="model-assets">
-      ${modelAssetGroup('Transcription', models.filter((model) => model.category === 'transcription'))}
-      ${modelAssetGroup('Audio Cleanup', models.filter((model) => model.category === 'deepfilternet_onnx' || model.category === 'deepfilternet_coreml'))}
+      ${modelAssetGroup('Transkription', models.filter((model) => model.category === 'transcription'))}
+      ${modelAssetGroup('Audio-Bereinigung', models.filter((model) => model.category === 'deepfilternet_onnx' || model.category === 'deepfilternet_coreml'))}
     </div>`;
 }
 function modelAssetGroup(title, models) {
@@ -1147,7 +1162,7 @@ function modelAssetGroup(title, models) {
 function modelAssetRow(model) {
   const downloadable = model.available && !model.installed && !model.downloading && model.url && model.sha256;
   const statusClass = model.status === 'installed' ? 'ok' : model.status === 'failed' ? 'danger' : model.status === 'downloading' ? 'talk' : 'offline';
-  const flags = [model.default ? 'default' : '', model.recommended ? 'recommended' : '', model.runtime].filter(Boolean).join(' | ');
+  const flags = [model.default ? 'Standard' : '', model.recommended ? 'empfohlen' : '', model.runtime].filter(Boolean).join(' | ');
   return `
     <div class="model-row">
       <div class="model-main">
@@ -1159,7 +1174,7 @@ function modelAssetRow(model) {
       </div>
       <div class="model-actions">
         ${badge(model.status || 'missing', statusClass)}
-        ${downloadable ? `<button type="button" data-download-model="${esc(model.id)}">Download</button>` : ''}
+        ${downloadable ? `<button type="button" data-download-model="${esc(model.id)}">Herunterladen</button>` : ''}
       </div>
     </div>`;
 }
@@ -1180,42 +1195,42 @@ function bindModelAssetControls() {
   });
 }
 function sessionHealthRows() {
-  return (state.sessions || []).map((s) => `<tr><td>${esc(clientLabel(s.user_id))}</td><td>${esc(s.role || 'client')}</td><td>${bridgeText(s)}</td><td>${esc(s.addr || '-')}</td><td>${s.queue_depth}</td><td>${s.age_ms}</td><td>${meter(s.input?.rms, '', s.input?.peak)}</td><td>${meter(s.output?.rms, 'out', s.output?.peak)}</td><td>${healthText(s)}</td></tr>`).join('');
+  return (state.sessions || []).map((s) => `<tr><td>${esc(clientLabel(s.user_id))}</td><td>${esc(de(s.role || 'client'))}</td><td>${bridgeText(s)}</td><td>${esc(s.addr || '-')}</td><td>${s.queue_depth}</td><td>${s.age_ms}</td><td>${meter(s.input?.rms, '', s.input?.peak)}</td><td>${meter(s.output?.rms, 'out', s.output?.peak)}</td><td>${healthText(s)}</td></tr>`).join('');
 }
 
 function renderPresetsPage() {
   root().innerHTML = `
     <div class="grid two">
-      <section class="card wide"><div class="card-head"><h2>Workflow Defaults</h2><span class="muted">New state includes Program, Production PL, Referee PL, Director IFB, Producer Cue, PA, and Utility channels plus IFB role templates.</span></div><p class="muted">Use <code>small-show-ifb</code> as a starting preset, then edit and save your own show-specific version. Emergency uses the server override path, not a default channel.</p></section>
-      <section class="card"><div class="card-head"><h2>Presets</h2><button id="new-preset" type="button">New Preset</button></div><div class="pill-list">${presetPills()}</div></section>
-      <section class="card"><div class="card-head"><h2>Client Templates</h2><button id="new-template" type="button">New Template</button></div><div class="pill-list">${templatePills()}</div></section>
-      <section class="card wide"><div class="card-head"><h2>Preset Editor</h2><span class="muted">Capture current desired configs for normal use; JSON remains available for advanced edits.</span></div>${presetEditorHtml()}</section>
-      <section class="card wide"><div class="card-head"><h2>Template Editor</h2><span class="muted">Build templates from existing desired clients, then apply to any user ID.</span></div>${templateEditorHtml()}</section>
+      <section class="card wide"><div class="card-head"><h2>Grundausstattung</h2><span class="muted">Ein neuer Server enthält die Kanäle Program, Production PL, Referee PL, Director IFB, Producer Cue, PA und Utility sowie IFB-Vorlagen.</span></div><p class="muted">Nimm <code>small-show-ifb</code> als Ausgangspunkt, passe es an und speichere Deine eigene Fassung für die Sendung. Der Notruf läuft über einen eigenen Weg im Server, nicht über einen Standardkanal.</p></section>
+      <section class="card"><div class="card-head"><h2>Presets</h2><button id="new-preset" type="button">Neues Preset</button></div><div class="pill-list">${presetPills()}</div></section>
+      <section class="card"><div class="card-head"><h2>Vorlagen für Sprechstellen</h2><button id="new-template" type="button">Neue Vorlage</button></div><div class="pill-list">${templatePills()}</div></section>
+      <section class="card wide"><div class="card-head"><h2>Preset bearbeiten</h2><span class="muted">Im Normalfall die aktuellen Einstellungen übernehmen; für Feinheiten gibt es das JSON.</span></div>${presetEditorHtml()}</section>
+      <section class="card wide"><div class="card-head"><h2>Vorlage bearbeiten</h2><span class="muted">Vorlage aus einer bestehenden Sprechstelle erstellen und auf beliebige IDs anwenden.</span></div>${templateEditorHtml()}</section>
     </div>`;
   bindPresetControls();
 }
 function presetPills() {
-  return (state.presets || []).map((preset) => `<button class="pill" data-load-preset="${esc(preset.id)}" type="button">${esc(preset.id)}: ${esc(preset.name)} (${(preset.clients || []).length})</button>`).join('') || '<span class="muted">No presets.</span>';
+  return (state.presets || []).map((preset) => `<button class="pill" data-load-preset="${esc(preset.id)}" type="button">${esc(preset.id)}: ${esc(preset.name)} (${(preset.clients || []).length})</button>`).join('') || '<span class="muted">Keine Presets.</span>';
 }
 function templatePills() {
-  return (state.templates || []).map((template) => `<button class="pill" data-load-template="${esc(template.id)}" type="button">${esc(template.id)}: ${esc(template.name)}</button>`).join('') || '<span class="muted">No templates.</span>';
+  return (state.templates || []).map((template) => `<button class="pill" data-load-template="${esc(template.id)}" type="button">${esc(template.id)}: ${esc(template.name)}</button>`).join('') || '<span class="muted">Keine Vorlagen.</span>';
 }
 function presetEditorHtml() {
   return `<form id="preset-form" class="form-grid">
-    <label>Preset ID<input id="preset-id" type="text" required placeholder="refs-game"></label>
-    <label>Name<input id="preset-name" type="text" required placeholder="Refs Game"></label>
-    <label class="wide">Advanced Client Configs JSON<textarea id="preset-clients" class="json-text" placeholder="[]"></textarea></label>
-    <div class="actions wide"><button type="submit" class="primary">Save Preset</button><button id="capture-preset" type="button">Capture Current Desired</button><button id="apply-preset" type="button">Apply Preset</button><button id="delete-preset" class="danger" type="button">Delete Preset</button></div>
+    <label>Preset-ID<input id="preset-id" type="text" required placeholder="spieltag"></label>
+    <label>Name<input id="preset-name" type="text" required placeholder="Spieltag"></label>
+    <label class="wide">Einstellungen der Sprechstellen (JSON)<textarea id="preset-clients" class="json-text" placeholder="[]"></textarea></label>
+    <div class="actions wide"><button type="submit" class="primary">Preset speichern</button><button id="capture-preset" type="button">Aktuelle Einstellungen übernehmen</button><button id="apply-preset" type="button">Preset anwenden</button><button id="delete-preset" class="danger" type="button">Preset löschen</button></div>
   </form>`;
 }
 function templateEditorHtml() {
   return `<form id="template-form" class="form-grid">
-    <label>Template ID<input id="template-id" type="text" required placeholder="referee"></label>
-    <label>Name<input id="template-name" type="text" required placeholder="Referee"></label>
-    <label>Source Desired Client<select id="template-source"><option value="">Choose client</option>${(state.clients || []).map((client) => `<option value="${client.user_id}">${esc(clientLabel(client.user_id))}</option>`).join('')}</select></label>
-    <label>Apply To User ID<input id="template-apply-user" type="number" min="1" placeholder="1"></label>
-    <label class="wide">Template Preview<textarea id="template-client-json" class="json-text" placeholder="{}"></textarea></label>
-    <div class="actions wide"><button type="submit" class="primary">Save Template</button><button id="capture-template" type="button">Capture Source Client</button><button id="apply-template" type="button">Apply Template</button><button id="delete-template" class="danger" type="button">Delete Template</button></div>
+    <label>Vorlagen-ID<input id="template-id" type="text" required placeholder="schiedsrichter"></label>
+    <label>Name<input id="template-name" type="text" required placeholder="Schiedsrichter"></label>
+    <label>Quell-Sprechstelle<select id="template-source"><option value="">Sprechstelle wählen</option>${(state.clients || []).map((client) => `<option value="${client.user_id}">${esc(clientLabel(client.user_id))}</option>`).join('')}</select></label>
+    <label>Anwenden auf ID<input id="template-apply-user" type="number" min="1" placeholder="1"></label>
+    <label class="wide">Vorschau der Vorlage<textarea id="template-client-json" class="json-text" placeholder="{}"></textarea></label>
+    <div class="actions wide"><button type="submit" class="primary">Vorlage speichern</button><button id="capture-template" type="button">Quell-Sprechstelle übernehmen</button><button id="apply-template" type="button">Vorlage anwenden</button><button id="delete-template" class="danger" type="button">Vorlage löschen</button></div>
   </form>`;
 }
 function bindPresetControls() {
@@ -1237,7 +1252,7 @@ function bindPresetControls() {
   $('capture-template').onclick = () => {
     const id = Number($('template-source').value);
     const client = desired(id);
-    if (!client) return window.alert('Choose an existing desired client first.');
+    if (!client) return window.alert('Bitte zuerst eine bestehende Sprechstelle wählen.');
     const { user_id, ...templateClient } = client;
     $('template-client-json').value = JSON.stringify(templateClient, null, 2);
   };
@@ -1248,7 +1263,7 @@ function bindPresetControls() {
   };
   $('apply-preset').onclick = async () => {
     const id = $('preset-id').value.trim();
-    if (id && window.confirm(`Apply preset ${id}?`)) { await api(`/presets/${encodeURIComponent(id)}`, { method: 'POST' }); await refresh(); }
+    if (id && window.confirm(`Preset ${id} anwenden?`)) { await api(`/presets/${encodeURIComponent(id)}`, { method: 'POST' }); await refresh(); }
   };
   $('delete-preset').onclick = async () => {
     const id = $('preset-id').value.trim();
@@ -1262,7 +1277,7 @@ function bindPresetControls() {
   $('apply-template').onclick = async () => {
     const id = $('template-id').value.trim();
     const user_id = Number($('template-apply-user').value);
-    if (id && user_id && window.confirm(`Apply template ${id} to client ${user_id}?`)) {
+    if (id && user_id && window.confirm(`Vorlage ${id} auf Sprechstelle ${user_id} anwenden?`)) {
       await api(`/templates/${encodeURIComponent(id)}/apply`, { method: 'POST', body: JSON.stringify({ user_id }) });
       await refresh();
     }
@@ -1299,62 +1314,62 @@ function clientDetailHtml(userId) {
   const advertisedButtons = clientAdvertisedButtons(live, device);
   const actionTypes = caps.button_action_types || [];
   return `
-    <div class="client-detail-head"><div><h2>Client Setup - ${esc(clientLabel(userId))}</h2><p class="muted">Capabilities: ${esc(capability.source)}</p></div><button id="close-client-panel" type="button">Close</button></div>
+    <div class="client-detail-head"><div><h2>Sprechstelle ${esc(clientLabel(userId))}</h2><p class="muted">Fähigkeiten: ${esc(capability.source)}</p></div><button id="close-client-panel" type="button">Schließen</button></div>
     <form id="client-form" class="config-form">
-      <fieldset><legend>Setup</legend>
-        <label>User ID<input id="user-id" type="number" min="1" max="65535" value="${cfg.user_id}" required title="Unique numeric client ID."></label>
-        <label>Stable Device UID<span class="readonly-value" title="${esc(deviceUid || 'No linked device UID')}">${esc(deviceUid || 'No linked device UID')}</span><input id="client-uid" type="hidden" value="${esc(deviceUid || '')}"></label>
-        <label>Display Name<input id="client-name" type="text" value="${esc(cfg.name)}" placeholder="Optional" autocomplete="off"></label>
-        <label title="The station's own channel (its address). It is always listened and cannot be deselected on the client.">Own Channel<select id="own-channel"><option value="">None</option>${allChannelIds([cfg]).map((ch) => `<option value="${ch}" ${cfg.own_channel === ch ? 'selected' : ''}>${esc(channelLabel(ch))}</option>`).join('')}</select></label>
-        <label>Role<select id="client-role"><option value="client">Client</option><option value="bridge">Bridge</option></select></label>
-        ${capability.fallback ? `<label>Client Type<select id="client-type-default"><option value="desktop">Desktop</option><option value="mobile">Mobile</option><option value="pi">Pi</option><option value="esp32">ESP32</option><option value="bridge">Bridge</option></select></label>` : `<label>Client Type<span class="readonly-value">${esc(caps.client_kind || 'unknown')}</span></label>`}
+      <fieldset><legend>Einrichtung</legend>
+        <label>ID<input id="user-id" type="number" min="1" max="65535" value="${cfg.user_id}" required title="Eindeutige Nummer der Sprechstelle."></label>
+        <label>Feste Geräte-UID<span class="readonly-value" title="${esc(deviceUid || 'Kein Gerät verknüpft')}">${esc(deviceUid || 'Kein Gerät verknüpft')}</span><input id="client-uid" type="hidden" value="${esc(deviceUid || '')}"></label>
+        <label>Anzeigename<input id="client-name" type="text" value="${esc(cfg.name)}" placeholder="Optional" autocomplete="off"></label>
+        <label title="Der eigene Kanal der Sprechstelle (ihre Adresse). Er wird immer gehört und lässt sich an der Sprechstelle nicht abwählen.">Eigener Kanal<select id="own-channel"><option value="">Keiner</option>${allChannelIds([cfg]).map((ch) => `<option value="${ch}" ${cfg.own_channel === ch ? 'selected' : ''}>${esc(channelLabel(ch))}</option>`).join('')}</select></label>
+        <label>Rolle<select id="client-role"><option value="client">Sprechstelle</option><option value="bridge">Bridge</option></select></label>
+        ${capability.fallback ? `<label>Gerätetyp<select id="client-type-default"><option value="desktop">Desktop</option><option value="mobile">Mobilgerät</option><option value="pi">Pi</option><option value="esp32">ESP32</option><option value="bridge">Bridge</option></select></label>` : `<label>Gerätetyp<span class="readonly-value">${esc(de(caps.client_kind || 'unknown'))}</span></label>`}
         <label>Codec<select id="codec">${codecOptionsHtml(live, cfg, supportedCodecs)}</select></label>
-        <label id="opus-profile-field">Quality<select id="opus-profile"><option value="speech_16_low">Speech 16 Low</option><option value="speech_24_standard">Speech 24 Standard</option><option value="speech_48_high">Speech 48 High</option><option value="music_48">Music 48</option></select></label>
+        <label id="opus-profile-field">Qualität<select id="opus-profile"><option value="speech_16_low">Sprache 16 niedrig</option><option value="speech_24_standard">Sprache 24 Standard</option><option value="speech_48_high">Sprache 48 hoch</option><option value="music_48">Musik 48</option></select></label>
         ${liveCodecNoteHtml(live, cfg, supportedCodecs, capability.source)}
-        <label>Talk Mode<select id="talk-mode"><option value="muted">Muted</option><option value="ptt">PTT</option><option value="open">Open</option></select></label>
-        <label class="check"><input id="priority" type="checkbox"> Priority enabled</label>
+        <label>Sprechmodus<select id="talk-mode"><option value="muted">Stumm</option><option value="ptt">PTT</option><option value="open">Offen</option></select></label>
+        <label class="check"><input id="priority" type="checkbox"> Priorität eingeschaltet</label>
       </fieldset>
-      <fieldset class="wide"><legend>Routing & Buttons</legend>
+      <fieldset class="wide"><legend>Routing &amp; Tasten</legend>
         ${editorRoutingHtml(cfg, { includeIfb: false })}
-        <div class="tile-order-setup"><div class="tile-order-head"><strong>Tile Order on the Client</strong><span class="muted">drag or use the arrows · applies to Talk and Listen tiles</span><button id="tile-order-reset" type="button">Reset to ID order</button></div><ol id="tile-order" class="tile-order"></ol></div>
+        <div class="tile-order-setup"><div class="tile-order-head"><strong>Reihenfolge der Tasten an der Sprechstelle</strong><span class="muted">ziehen oder Pfeile benutzen · gilt für Sprechen- und Hören-Tasten</span><button id="tile-order-reset" type="button">Nach Kanal-ID sortieren</button></div><ol id="tile-order" class="tile-order"></ol></div>
         ${buttonSetupHtml(cfg, advertisedButtons, actionTypes)}
       </fieldset>
-      <fieldset class="wide audio-pipeline-section"><legend>Audio Pipeline</legend>
-        <label>Mode<select id="processing-mode"><option value="auto">Auto</option><option value="enabled">Enabled</option><option value="disabled">Disabled</option></select></label>
-        <label>Engine<select id="processing-engine"><option value="built_in">Built-in lightweight DSP</option><option value="webrtc">WebRTC APM</option><option value="rnnoise">RNNoise</option><option value="deepfilternet">DeepFilterNet</option></select></label>
-        <label>Ordered Server Stages<select id="processing-pipeline"><option value="">Use selected engine only</option><option value="webrtc,built_in">WebRTC -> Built-in cleanup</option><option value="webrtc,rnnoise,built_in">WebRTC -> RNNoise -> Built-in cleanup</option><option value="rnnoise,built_in">RNNoise -> Built-in cleanup</option><option value="deepfilternet,built_in">DeepFilterNet -> Built-in cleanup</option></select></label>
-        <label>Profile<select id="processing-profile"><option value="raw">Raw</option><option value="voice">Voice</option><option value="voice_isolation">Voice Isolation</option><option value="broadcast">Broadcast</option></select></label>
-        <label class="check"><input id="processing-high-pass" type="checkbox"> High-pass</label>
-        <label class="check"><input id="processing-noise-gate" type="checkbox"> Noise gate</label>
-        <label class="check"><input id="processing-vad" type="checkbox"> Speech VAD gate</label>
-        <label class="check"><input id="processing-transient" type="checkbox"> Transient suppression</label>
-        <label class="check"><input id="processing-compressor" type="checkbox"> Compressor</label>
-        <label class="check"><input id="processing-presence" type="checkbox"> Presence</label>
-        <label class="check"><input id="processing-fallback" type="checkbox"> Use built-in fallback if selected engine is unavailable</label>
-        <label class="check"><input id="normalization-enabled" type="checkbox"> Loudness normalization</label>
-        <label>Target RMS<input id="normalization-target" type="number" min="0.02" max="0.4" step="0.01" title="Speech loudness target after cleanup, before mixing. 0.14 is a conservative intercom default."></label>
-        <label>Max Boost<input id="normalization-max-boost" type="number" min="1" max="16" step="0.25" title="Maximum linear gain applied to quiet speech. Higher values can make whispers clearer but may lift background noise."></label>
-        <label>Max Attenuation<input id="normalization-max-attenuation" type="number" min="1" max="32" step="0.25" title="Maximum linear reduction applied to loud speech. 8 means the leveler may reduce to 1/8 gain."></label>
-        <label>Adaptation ms<input id="normalization-adaptation-ms" type="number" min="20" max="5000" step="10" title="How quickly the leveler moves toward the target. Lower is faster but can pump."></label>
-        <label>Noise Floor RMS<input id="normalization-noise-floor" type="number" min="0" max="0.2" step="0.001" title="Do not boost frames below this RMS, so silence and room noise stay quiet."></label>
-        <label id="deep-filter-backend-field">DeepFilterNet Backend<select id="processing-deep-filter-backend">${deepFilterNetBackendOptions()}</select></label>
-        <label id="apple-compute-units-field">Apple Compute Units<select id="processing-apple-compute-units"><option value="all">All</option><option value="cpu_and_gpu">CPU + GPU</option><option value="cpu_and_neural_engine">CPU + Neural Engine</option><option value="cpu_only">CPU only</option></select></label>
-        <label id="deep-filter-model-field">DeepFilterNet Model<select id="processing-deep-filter-model">${deepFilterNetModelOptions(cfg.processing?.deep_filter_model || '')}</select></label>
-        <label>Worker Queue Frames<input id="processing-worker-queue" type="number" min="1" max="200" step="1"></label>
+      <fieldset class="wide audio-pipeline-section"><legend>Audiobearbeitung</legend>
+        <label>Modus<select id="processing-mode"><option value="auto">Automatisch</option><option value="enabled">Ein</option><option value="disabled">Aus</option></select></label>
+        <label>Engine<select id="processing-engine"><option value="built_in">Eingebauter schlanker DSP</option><option value="webrtc">WebRTC APM</option><option value="rnnoise">RNNoise</option><option value="deepfilternet">DeepFilterNet</option></select></label>
+        <label>Stufen auf dem Server (Reihenfolge)<select id="processing-pipeline"><option value="">Nur gewählte Engine</option><option value="webrtc,built_in">WebRTC -> eingebauter DSP</option><option value="webrtc,rnnoise,built_in">WebRTC -> RNNoise -> eingebauter DSP</option><option value="rnnoise,built_in">RNNoise -> eingebauter DSP</option><option value="deepfilternet,built_in">DeepFilterNet -> eingebauter DSP</option></select></label>
+        <label>Profil<select id="processing-profile"><option value="raw">Unbearbeitet</option><option value="voice">Sprache</option><option value="voice_isolation">Stimmisolierung</option><option value="broadcast">Broadcast</option></select></label>
+        <label class="check"><input id="processing-high-pass" type="checkbox"> Hochpass</label>
+        <label class="check"><input id="processing-noise-gate" type="checkbox"> Noise-Gate</label>
+        <label class="check"><input id="processing-vad" type="checkbox"> Gate nach Spracherkennung (VAD)</label>
+        <label class="check"><input id="processing-transient" type="checkbox"> Transienten unterdrücken</label>
+        <label class="check"><input id="processing-compressor" type="checkbox"> Kompressor</label>
+        <label class="check"><input id="processing-presence" type="checkbox"> Präsenz</label>
+        <label class="check"><input id="processing-fallback" type="checkbox"> Eingebauten DSP nutzen, wenn die Engine nicht verfügbar ist</label>
+        <label class="check"><input id="normalization-enabled" type="checkbox"> Lautheit angleichen</label>
+        <label>Ziel-RMS<input id="normalization-target" type="number" min="0.02" max="0.4" step="0.01" title="Ziel für die Sprachlautheit nach der Bereinigung, vor dem Mischen. 0,14 ist ein vorsichtiger Wert für Intercom."></label>
+        <label>Max. Anhebung<input id="normalization-max-boost" type="number" min="1" max="16" step="0.25" title="Höchste lineare Verstärkung für leise Sprache. Höhere Werte machen Flüstern verständlicher, heben aber auch Nebengeräusche an."></label>
+        <label>Max. Absenkung<input id="normalization-max-attenuation" type="number" min="1" max="32" step="0.25" title="Höchste lineare Absenkung für laute Sprache. 8 heißt: Die Automatik darf bis auf 1/8 absenken."></label>
+        <label>Regelzeit ms<input id="normalization-adaptation-ms" type="number" min="20" max="5000" step="10" title="Wie schnell die Automatik den Zielwert ansteuert. Kleiner ist schneller, kann aber pumpen."></label>
+        <label>Rauschgrenze RMS<input id="normalization-noise-floor" type="number" min="0" max="0.2" step="0.001" title="Unterhalb dieses RMS-Werts wird nicht angehoben, damit Stille und Raumgeräusche leise bleiben."></label>
+        <label id="deep-filter-backend-field">DeepFilterNet-Backend<select id="processing-deep-filter-backend">${deepFilterNetBackendOptions()}</select></label>
+        <label id="apple-compute-units-field">Apple-Recheneinheiten<select id="processing-apple-compute-units"><option value="all">Alle</option><option value="cpu_and_gpu">CPU + GPU</option><option value="cpu_and_neural_engine">CPU + Neural Engine</option><option value="cpu_only">Nur CPU</option></select></label>
+        <label id="deep-filter-model-field">DeepFilterNet-Modell<select id="processing-deep-filter-model">${deepFilterNetModelOptions(cfg.processing?.deep_filter_model || '')}</select></label>
+        <label>Frames in der Warteschlange<input id="processing-worker-queue" type="number" min="1" max="200" step="1"></label>
         ${deepFilterNetCoreMlStatusHtml()}
         ${pipelineStatusHtml(live)}
       </fieldset>
-      <details class="wide advanced-client-features"><summary>Advanced Client Features</summary>
+      <details class="wide advanced-client-features"><summary>Weitere Einstellungen</summary>
         <div class="advanced-grid">
-          <fieldset class="wide"><legend>Client Telemetry</legend>${captureHealthHtml(live)}</fieldset>
-          ${(caps.supports_processing || caps.supports_native_voice_processing) ? `<fieldset><legend>Client-Local Processing</legend><label class="check"><input id="processing-native" type="checkbox"> Use native OS voice processing when available</label></fieldset>` : ''}
-          ${caps.supports_esp32_audio ? `<fieldset class="wide"><legend>ESP32 Audio Hardware</legend>${esp32AudioEditorHtml()}</fieldset>` : ''}
-          ${caps.supports_stereo ? `<fieldset class="wide"><legend>Stereo Receive</legend><label class="check"><input id="stereo-enabled" type="checkbox"> Stereo receive</label><div id="stereo-pan-wrap">${panEditorHtml(cfg)}</div></fieldset>` : ''}
-          ${caps.supports_ifb ? `<fieldset class="wide"><legend>IFB</legend><label class="check"><input id="ifb-enabled" type="checkbox"> IFB enabled</label><label>Duck Gain<input id="ifb-duck-gain" type="number" min="0" max="1" step="any" value="${cfg.ifb?.duck_gain ?? 0.125}"></label><div class="table-wrap">${ifbRoutingHtml(cfg)}</div></fieldset>` : ''}
-          <fieldset class="wide"><legend>Client Lockout</legend>${lockoutHtml(cfg.lockout, caps)}</fieldset>
+          <fieldset class="wide"><legend>Messwerte der Sprechstelle</legend>${captureHealthHtml(live)}</fieldset>
+          ${(caps.supports_processing || caps.supports_native_voice_processing) ? `<fieldset><legend>Bearbeitung in der Sprechstelle</legend><label class="check"><input id="processing-native" type="checkbox"> Sprachbearbeitung des Betriebssystems nutzen, wenn vorhanden</label></fieldset>` : ''}
+          ${caps.supports_esp32_audio ? `<fieldset class="wide"><legend>ESP32-Audiohardware</legend>${esp32AudioEditorHtml()}</fieldset>` : ''}
+          ${caps.supports_stereo ? `<fieldset class="wide"><legend>Stereo hören</legend><label class="check"><input id="stereo-enabled" type="checkbox"> Stereo hören</label><div id="stereo-pan-wrap">${panEditorHtml(cfg)}</div></fieldset>` : ''}
+          ${caps.supports_ifb ? `<fieldset class="wide"><legend>IFB</legend><label class="check"><input id="ifb-enabled" type="checkbox"> IFB eingeschaltet</label><label>Gain beim Absenken<input id="ifb-duck-gain" type="number" min="0" max="1" step="any" value="${cfg.ifb?.duck_gain ?? 0.125}"></label><div class="table-wrap">${ifbRoutingHtml(cfg)}</div></fieldset>` : ''}
+          <fieldset class="wide"><legend>Was darf die Sprechstelle selbst ändern?</legend>${lockoutHtml(cfg.lockout, caps)}</fieldset>
         </div>
       </details>
-      <div class="actions wide"><button type="submit" class="primary">Save Client</button><button id="delete-client" type="button" class="danger">Delete Desired Config</button></div>
+      <div class="actions wide"><button type="submit" class="primary">Sprechstelle speichern</button><button id="delete-client" type="button" class="danger">Einstellungen löschen</button></div>
     </form>`;
 }
 function openClientEditor(userId) {
@@ -1370,7 +1385,7 @@ function closeClientEditor() {
 function closeModal() { closeClientEditor(); modalRoot().innerHTML = ''; }
 function captureHealthHtml(live) {
   const capture = live.capture;
-  if (!capture) return '<p class="muted">No client telemetry reported by this client.</p>';
+  if (!capture) return '<p class="muted">Diese Sprechstelle meldet keine Messwerte.</p>';
   const runtime = capture.runtime || {};
   const audio = clientAudioTelemetry(capture);
   const playback = clientPlaybackTelemetry(capture);
@@ -1385,27 +1400,27 @@ function captureHealthHtml(live) {
   const row = (label, item) => `<tr><td>${esc(label)}</td><td>${meter(item?.rms, '', item?.peak)}</td><td>${esc(dbfsText(item?.rms))}</td><td>${esc(dbfsText(item?.peak))}</td><td>${esc(pct(item?.dc_offset))}</td></tr>`;
   const platformRows = [];
   if (capture.wifi || capture.battery) {
-    platformRows.push(`<div class="status-line"><span>RSSI ${esc(wifi.rssi_dbm ?? '-')} dBm</span><span>Wi-Fi ${wifi.connect_count || 0}/${wifi.disconnect_count || 0}</span><span>Control ${wifi.control_connect_count || 0}/${wifi.control_disconnect_count || 0}</span><span>Battery ${esc(battery.status || 'unknown')}</span></div>`);
+    platformRows.push(`<div class="status-line"><span>RSSI ${esc(wifi.rssi_dbm ?? '-')} dBm</span><span>WLAN ${wifi.connect_count || 0}/${wifi.disconnect_count || 0}</span><span>Steuerung ${wifi.control_connect_count || 0}/${wifi.control_disconnect_count || 0}</span><span>Akku ${esc(de(battery.status || 'unknown'))}</span></div>`);
   }
   if (codec) {
-    platformRows.push(`<div class="status-line"><span>Codec ${esc(codec.chip || '-')}</span><span>Active ${codecName(codec.active_codec)}</span><span>Server audio ${codec.server_control_enabled ? 'on' : 'off'}</span><span>Backend ${esc(codec.audio_backend || '-')}</span><span>HW ${esc(codec.hardware_sample_rate_hz || codec.i2s_sample_rate_hz || '-')} Hz ${esc(codec.hardware_channels || '-')}ch/${esc(codec.hardware_bits_per_sample || '-')}bit</span><span>I2S ${esc(codec.i2s_format || '-')} ${esc(codec.i2s_slot_width || '-')}</span><span>Mic SW ${esc(codec.mic_software_gain_percent ?? '-')}%</span><span>Speaker SW ${esc(codec.speaker_software_gain_percent ?? '-')}%</span><span>Notifications ${esc(codec.notification_gain_percent ?? '-')}%</span><span>ALC ${codec.alc_enabled ? 'on' : 'off'}</span><span>Gate ${codec.noise_gate_enabled ? 'on' : 'off'}</span><span>Sidetone ${esc(sidetone?.mode || 'off')}</span><span>FW monitor ${esc(sidetone?.firmware_gain_percent ?? '-')}%</span><span>Line bypass ${esc(sidetone?.codec_bypass_gain_percent ?? '-')}%</span><span>Mic bypass ${esc(sidetone?.mic_bypass_gain_percent ?? '-')}%</span><span>Bypass source ${esc(sidetone?.active_bypass_source || '-')}</span><span>Bypass keeps DAC ${sidetone?.codec_bypass_preserves_dac ? 'yes' : 'no'}</span></div>`);
+    platformRows.push(`<div class="status-line"><span>Codec ${esc(codec.chip || '-')}</span><span>Aktiv ${codecName(codec.active_codec)}</span><span>Ton vom Server gesteuert ${codec.server_control_enabled ? 'ja' : 'nein'}</span><span>Backend ${esc(codec.audio_backend || '-')}</span><span>HW ${esc(codec.hardware_sample_rate_hz || codec.i2s_sample_rate_hz || '-')} Hz ${esc(codec.hardware_channels || '-')}ch/${esc(codec.hardware_bits_per_sample || '-')}bit</span><span>I2S ${esc(codec.i2s_format || '-')} ${esc(codec.i2s_slot_width || '-')}</span><span>Mikrofon SW ${esc(codec.mic_software_gain_percent ?? '-')}%</span><span>Lautsprecher SW ${esc(codec.speaker_software_gain_percent ?? '-')}%</span><span>Hinweistöne ${esc(codec.notification_gain_percent ?? '-')}%</span><span>ALC ${codec.alc_enabled ? 'an' : 'aus'}</span><span>Gate ${codec.noise_gate_enabled ? 'an' : 'aus'}</span><span>Sidetone ${esc(de(sidetone?.mode || 'off'))}</span><span>FW-Mithören ${esc(sidetone?.firmware_gain_percent ?? '-')}%</span><span>Line-Bypass ${esc(sidetone?.codec_bypass_gain_percent ?? '-')}%</span><span>Mikrofon-Bypass ${esc(sidetone?.mic_bypass_gain_percent ?? '-')}%</span><span>Bypass-Quelle ${esc(sidetone?.active_bypass_source || '-')}</span><span>Bypass lässt DAC an ${sidetone?.codec_bypass_preserves_dac ? 'ja' : 'nein'}</span></div>`);
   }
   if (capture.memory || capture.free_heap_bytes || capture.min_free_heap_bytes) {
-    platformRows.push(`<div class="status-line"><span>Heap ${memory.free_heap_bytes || capture.free_heap_bytes || 0}</span><span>Min heap ${memory.min_free_heap_bytes || capture.min_free_heap_bytes || 0}</span><span>Internal ${memory.internal_free_heap_bytes || 0}</span><span>Internal block ${memory.internal_largest_free_block_bytes || 0}</span><span>PSRAM ${memory.spiram_free_heap_bytes || 0}</span><span>PSRAM block ${memory.spiram_largest_free_block_bytes || 0}</span></div>`);
+    platformRows.push(`<div class="status-line"><span>Heap ${memory.free_heap_bytes || capture.free_heap_bytes || 0}</span><span>Min. Heap ${memory.min_free_heap_bytes || capture.min_free_heap_bytes || 0}</span><span>Intern ${memory.internal_free_heap_bytes || 0}</span><span>Interner Block ${memory.internal_largest_free_block_bytes || 0}</span><span>PSRAM ${memory.spiram_free_heap_bytes || 0}</span><span>PSRAM-Block ${memory.spiram_largest_free_block_bytes || 0}</span></div>`);
   }
   if (capture.task_stack_high_water_bytes) {
-    platformRows.push(`<div class="status-line"><span>Stack UDP ${stack.udp || 0}</span><span>Reg ${stack.registration || 0}</span><span>Playback ${stack.playback || 0}</span><span>Capture ${stack.capture || 0}</span><span>Buttons ${stack.buttons || 0}</span><span>Display ${stack.display || 0}</span></div>`);
+    platformRows.push(`<div class="status-line"><span>Stack UDP ${stack.udp || 0}</span><span>Anmeldung ${stack.registration || 0}</span><span>Wiedergabe ${stack.playback || 0}</span><span>Aufnahme ${stack.capture || 0}</span><span>Tasten ${stack.buttons || 0}</span><span>Display ${stack.display || 0}</span></div>`);
   }
   if (capture.display) {
-    platformRows.push(`<div class="status-line"><span>Display ${display.enabled ? (display.initialized ? 'ready' : 'enabled') : 'disabled'}</span><span>FB ${display.framebuffer_bytes || 0}</span><span>FB PSRAM ${display.framebuffer_in_psram ? 'yes' : 'no'}</span></div>`);
+    platformRows.push(`<div class="status-line"><span>Display ${display.enabled ? (display.initialized ? 'bereit' : 'eingeschaltet') : 'aus'}</span><span>FB ${display.framebuffer_bytes || 0}</span><span>FB PSRAM ${display.framebuffer_in_psram ? 'ja' : 'nein'}</span></div>`);
   }
   return `
-    <div class="status-line"><span>Kind ${esc(runtime.client_kind || live.role || 'client')}</span><span>Phase ${esc(runtime.phase || 'running')}</span><span>Uptime ${Math.round((capture.uptime_ms || 0) / 1000)}s</span>${runtime.last_error ? `<span>Error ${esc(runtime.last_error)}</span>` : ''}</div>
-    <div class="status-line"><span>Audio ${esc(audio.backend || capture.adc_input || '-')}</span><span>Input ${esc(audio.input_device || '-')}</span><span>Output ${esc(audio.output_device || '-')}</span><span>Format ${esc(audio.sample_format || '-')}</span><span>Rate ${esc(audio.sample_rate_hz || '-')} Hz</span><span>Channels ${esc(audio.channels ?? '-')}</span><span>Mode ${esc(audio.channel_mode || capture.capture_channel || '-')}</span><span>Mic gain ${audio.mic_gain == null ? '-' : Number(audio.mic_gain).toFixed(2)}</span></div>
-    <div class="status-line"><span>Playback ${playback.available_samples || playback.queue_depth || capture.playback_queue_depth || 0}/${playback.capacity_samples || '-'}</span><span>Prebuffer ${playback.prebuffer_samples ?? '-'}</span><span>Channels ${playback.channels ?? '-'}</span><span>Started ${playback.started ? 'yes' : 'no'}</span><span>Underflows ${playback.underflows || capture.playback_underflows || 0}</span><span>Overflows ${playback.overflows || capture.playback_overflows || 0}</span><span>Dropped samples ${playback.dropped_samples || 0}</span></div>
-    <div class="status-line"><span>RX ${clientTransport.udp_rx_packets || 0}</span><span>Malformed ${clientTransport.malformed_packets || 0}</span><span>Decode ${clientTransport.decode_errors || 0}</span><span>Codec drops ${clientTransport.codec_drops || 0}</span><span>Payload ${clientTransport.payload_decode_errors || 0}</span><span>Packet encode ${clientTransport.packet_encode_errors || 0}</span><span>TX ${clientTransport.tx_packets || capture.tx_packets_sent || 0}</span><span>TX failures ${clientTransport.tx_send_failures || capture.tx_send_failures || 0}</span><span>Queue drops ${clientTransport.tx_queue_drops || 0}</span></div>
+    <div class="status-line"><span>Typ ${esc(de(runtime.client_kind || live.role || 'client'))}</span><span>Phase ${esc(de(runtime.phase || 'running'))}</span><span>Laufzeit ${Math.round((capture.uptime_ms || 0) / 1000)}s</span>${runtime.last_error ? `<span>Fehler ${esc(runtime.last_error)}</span>` : ''}</div>
+    <div class="status-line"><span>Audio ${esc(audio.backend || capture.adc_input || '-')}</span><span>Eingang ${esc(audio.input_device || '-')}</span><span>Ausgang ${esc(audio.output_device || '-')}</span><span>Format ${esc(audio.sample_format || '-')}</span><span>Abtastrate ${esc(audio.sample_rate_hz || '-')} Hz</span><span>Kanäle ${esc(audio.channels ?? '-')}</span><span>Modus ${esc(de(audio.channel_mode || capture.capture_channel || '-'))}</span><span>Mikrofon-Gain ${audio.mic_gain == null ? '-' : Number(audio.mic_gain).toFixed(2)}</span></div>
+    <div class="status-line"><span>Wiedergabe ${playback.available_samples || playback.queue_depth || capture.playback_queue_depth || 0}/${playback.capacity_samples || '-'}</span><span>Vorpuffer ${playback.prebuffer_samples ?? '-'}</span><span>Kanäle ${playback.channels ?? '-'}</span><span>Gestartet ${playback.started ? 'ja' : 'nein'}</span><span>Underflows ${playback.underflows || capture.playback_underflows || 0}</span><span>Overflows ${playback.overflows || capture.playback_overflows || 0}</span><span>Verworfene Samples ${playback.dropped_samples || 0}</span></div>
+    <div class="status-line"><span>RX ${clientTransport.udp_rx_packets || 0}</span><span>Fehlerhaft ${clientTransport.malformed_packets || 0}</span><span>Dekodierfehler ${clientTransport.decode_errors || 0}</span><span>Codec verworfen ${clientTransport.codec_drops || 0}</span><span>Nutzdatenfehler ${clientTransport.payload_decode_errors || 0}</span><span>Kodierfehler ${clientTransport.packet_encode_errors || 0}</span><span>TX ${clientTransport.tx_packets || capture.tx_packets_sent || 0}</span><span>TX-Fehler ${clientTransport.tx_send_failures || capture.tx_send_failures || 0}</span><span>Warteschlange verworfen ${clientTransport.tx_queue_drops || 0}</span></div>
     ${platformRows.join('')}
-    <div class="table-wrap"><table><thead><tr><th>Stage</th><th>Level</th><th>RMS</th><th>Peak</th><th>DC</th></tr></thead><tbody>${row('Input', audio.input)}${row('Pre gain', audio.pre_gain)}${row('Post gain', audio.post_gain)}${row('Left', capture.left)}${row('Right', capture.right)}${row('Selected', capture.selected)}</tbody></table></div>`;
+    <div class="table-wrap"><table><thead><tr><th>Stufe</th><th>Pegel</th><th>RMS</th><th>Spitze</th><th>DC</th></tr></thead><tbody>${row('Eingang', audio.input)}${row('Vor Gain', audio.pre_gain)}${row('Nach Gain', audio.post_gain)}${row('Links', capture.left)}${row('Rechts', capture.right)}${row('Gewählt', capture.selected)}</tbody></table></div>`;
 }
 function clientAudioTelemetry(capture) {
   if (capture.audio) return capture.audio;
@@ -1460,22 +1475,22 @@ function clientTransportTelemetry(capture) {
   };
 }
 function esp32AudioEditorHtml() {
-  return `<div class="status-line"><span>When enabled, the server overrides runtime-changeable ESP32 menuconfig audio defaults on config update.</span></div>
-    <label class="check"><input id="esp32-audio-enabled" type="checkbox"> Server controls ESP32 audio</label>
+  return `<div class="status-line"><span>Wenn eingeschaltet, überschreibt der Server die Audio-Vorgaben aus dem ESP32-menuconfig, soweit sie im Betrieb änderbar sind.</span></div>
+    <label class="check"><input id="esp32-audio-enabled" type="checkbox"> Server steuert den ESP32-Ton</label>
     <div id="esp32-audio-fields" class="config-grid">
-      <label>ADC Input<select id="esp32-adc-input"><option value="difference">Differential board mic</option><option value="mic1">Mic 1</option><option value="mic2">Mic 2</option><option value="line1">Line 1</option><option value="line2">Line 2</option></select></label>
-      <label>Mic PGA Gain dB<input id="esp32-mic-pga" type="number" min="0" max="24" step="3"></label>
-      <label>Capture Channel<select id="esp32-capture-channel"><option value="left">Left</option><option value="right">Right</option><option value="average">Average</option></select></label>
-      <label class="check"><input id="esp32-high-pass" type="checkbox"> Capture high-pass / DC blocker</label>
-      <label class="check"><input id="esp32-alc" type="checkbox"> ES8388 automatic level control</label>
-      <label class="check"><input id="esp32-noise-gate" type="checkbox"> ES8388 noise gate</label>
-      <label>Mic Software Gain %<input id="esp32-mic-sw-gain" type="number" min="0" max="400" step="1"></label>
-      <label>Speaker Software Gain %<input id="esp32-speaker-sw-gain" type="number" min="0" max="400" step="1"></label>
-      <label>Notification Gain %<input id="esp32-notification-gain" type="number" min="0" max="200" step="1"></label>
-      <label>Sidetone Mode<select id="esp32-sidetone-mode"><option value="off">Off</option><option value="firmware">Firmware monitor</option><option value="codec_bypass">ES8388 line-bypass</option></select></label>
-      <label>Firmware Sidetone Gain %<input id="esp32-sidetone-gain" type="number" min="0" max="200" step="1"></label>
-      <label>Line-Bypass Gain %<input id="esp32-codec-bypass-gain" type="number" min="0" max="200" step="1"></label>
-      <label>Mic-Bypass Gain %<input id="esp32-mic-bypass-gain" type="number" min="0" max="400" step="1"></label>
+      <label>ADC-Eingang<select id="esp32-adc-input"><option value="difference">Differenzielles Mikrofon auf dem Board</option><option value="mic1">Mikrofon 1</option><option value="mic2">Mikrofon 2</option><option value="line1">Line 1</option><option value="line2">Line 2</option></select></label>
+      <label>Mikrofon-PGA-Gain dB<input id="esp32-mic-pga" type="number" min="0" max="24" step="3"></label>
+      <label>Aufnahmekanal<select id="esp32-capture-channel"><option value="left">Links</option><option value="right">Rechts</option><option value="average">Mittelwert</option></select></label>
+      <label class="check"><input id="esp32-high-pass" type="checkbox"> Hochpass / DC-Sperre am Eingang</label>
+      <label class="check"><input id="esp32-alc" type="checkbox"> Automatische Aussteuerung im ES8388 (ALC)</label>
+      <label class="check"><input id="esp32-noise-gate" type="checkbox"> Noise-Gate im ES8388</label>
+      <label>Mikrofon-Software-Gain %<input id="esp32-mic-sw-gain" type="number" min="0" max="400" step="1"></label>
+      <label>Lautsprecher-Software-Gain %<input id="esp32-speaker-sw-gain" type="number" min="0" max="400" step="1"></label>
+      <label>Hinweiston-Gain %<input id="esp32-notification-gain" type="number" min="0" max="200" step="1"></label>
+      <label>Sidetone<select id="esp32-sidetone-mode"><option value="off">Aus</option><option value="firmware">Mithören über Firmware</option><option value="codec_bypass">ES8388-Line-Bypass</option></select></label>
+      <label>Firmware-Sidetone-Gain %<input id="esp32-sidetone-gain" type="number" min="0" max="200" step="1"></label>
+      <label>Line-Bypass-Gain %<input id="esp32-codec-bypass-gain" type="number" min="0" max="200" step="1"></label>
+      <label>Mikrofon-Bypass-Gain %<input id="esp32-mic-bypass-gain" type="number" min="0" max="400" step="1"></label>
     </div>`;
 }
 function editorRoutingHtml(cfg, { includeIfb = true } = {}) {
@@ -1484,10 +1499,10 @@ function editorRoutingHtml(cfg, { includeIfb = true } = {}) {
   const priority = new Set(cfg.priority_channels || []);
   const ifbProgram = new Set(cfg.ifb?.program || []);
   const ifbInterrupt = new Set(cfg.ifb?.interrupt || []);
-  const ifbHead = includeIfb ? '<th>IFB Program</th><th>IFB Interrupt</th>' : '';
-  return `<div class="table-wrap"><table><thead><tr><th>Channel</th><th>Listen</th><th>Regular TX</th><th>Priority</th><th>Gain</th>${ifbHead}</tr></thead><tbody>${allChannelIds([cfg]).map((ch) => `<tr>
+  const ifbHead = includeIfb ? '<th>IFB-Programm</th><th>IFB-Unterbrechung</th>' : '';
+  return `<div class="table-wrap"><table><thead><tr><th>Kanal</th><th>Hören</th><th>Sprechen</th><th>Priorität</th><th>Gain</th>${ifbHead}</tr></thead><tbody>${allChannelIds([cfg]).map((ch) => `<tr>
     <td>${esc(channelLabel(ch))}</td>
-    <td><input data-editor-listen="${ch}" type="checkbox" ${listen.has(ch) || cfg.own_channel === ch ? 'checked' : ''} ${cfg.own_channel === ch ? 'disabled title="Own channel: always listened"' : ''}></td>
+    <td><input data-editor-listen="${ch}" type="checkbox" ${listen.has(ch) || cfg.own_channel === ch ? 'checked' : ''} ${cfg.own_channel === ch ? 'disabled title="Eigener Kanal: wird immer gehört"' : ''}></td>
     <td><input data-editor-tx="${ch}" type="checkbox" ${tx.has(ch) ? 'checked' : ''}></td>
     <td><input data-editor-priority="${ch}" type="checkbox" ${priority.has(ch) ? 'checked' : ''}></td>
     <td><input data-editor-vol="${ch}" type="number" min="0" max="4" step="0.05" value="${cfg.vol?.[ch] ?? 1}"></td>
@@ -1497,7 +1512,7 @@ function editorRoutingHtml(cfg, { includeIfb = true } = {}) {
 function ifbRoutingHtml(cfg) {
   const ifbProgram = new Set(cfg.ifb?.program || []);
   const ifbInterrupt = new Set(cfg.ifb?.interrupt || []);
-  return `<table><thead><tr><th>Channel</th><th>Program</th><th>Interrupt</th></tr></thead><tbody>${allChannelIds([cfg]).map((ch) => `<tr><td>${esc(channelLabel(ch))}</td><td><input data-ifb-program="${ch}" type="checkbox" ${ifbProgram.has(ch) ? 'checked' : ''}></td><td><input data-ifb-interrupt="${ch}" type="checkbox" ${ifbInterrupt.has(ch) ? 'checked' : ''}></td></tr>`).join('')}</tbody></table>`;
+  return `<table><thead><tr><th>Kanal</th><th>Programm</th><th>Unterbrechung</th></tr></thead><tbody>${allChannelIds([cfg]).map((ch) => `<tr><td>${esc(channelLabel(ch))}</td><td><input data-ifb-program="${ch}" type="checkbox" ${ifbProgram.has(ch) ? 'checked' : ''}></td><td><input data-ifb-interrupt="${ch}" type="checkbox" ${ifbInterrupt.has(ch) ? 'checked' : ''}></td></tr>`).join('')}</tbody></table>`;
 }
 function panEditorHtml(cfg) {
   const pan = cfg.stereo?.channel_pan || {};
@@ -1509,19 +1524,19 @@ function panEditorHtml(cfg) {
 function advertisedButtonHtml(live, cfg) {
   const configured = new Set((cfg.buttons || []).map((button) => button.id));
   const buttons = live.advertised_buttons || [];
-  if (!buttons.length) return '<span class="muted">No advertised buttons from this connected client.</span>';
-  return buttons.map((button) => `<button class="pill" data-add-advertised="${esc(button.id)}" data-label="${esc(button.label || button.id)}" type="button">${esc(button.id)}: ${esc(button.label || button.id)}${configured.has(button.id) ? ' configured' : ' available'}</button>`).join('');
+  if (!buttons.length) return '<span class="muted">Die verbundene Sprechstelle meldet keine Tasten.</span>';
+  return buttons.map((button) => `<button class="pill" data-add-advertised="${esc(button.id)}" data-label="${esc(button.label || button.id)}" type="button">${esc(button.id)}: ${esc(button.label || button.id)}${configured.has(button.id) ? ' (eingerichtet)' : ' (frei)'}</button>`).join('');
 }
 function buttonSetupHtml(cfg, advertisedButtons = [], actionTypes = []) {
   const actions = actionTypes;
   const configured = new Set((cfg.buttons || []).map((button) => button.id));
   const advertised = advertisedButtons.length
-    ? advertisedButtons.map((button) => `<button class="pill" data-add-advertised="${esc(button.id)}" data-label="${esc(button.label || button.id)}" type="button">${esc(button.id)}: ${esc(button.label || button.id)}${configured.has(button.id) ? ' configured' : ' available'}</button>`).join('')
-    : '<span class="muted">No advertised physical buttons from this client.</span>';
+    ? advertisedButtons.map((button) => `<button class="pill" data-add-advertised="${esc(button.id)}" data-label="${esc(button.label || button.id)}" type="button">${esc(button.id)}: ${esc(button.label || button.id)}${configured.has(button.id) ? ' (eingerichtet)' : ' (frei)'}</button>`).join('')
+    : '<span class="muted">Diese Sprechstelle meldet keine eigenen Tasten.</span>';
   if (!advertisedButtons.length && !(cfg.buttons || []).length) {
-    return `<div class="button-setup"><h3>Advertised Buttons</h3><div class="pill-list">${advertised}</div><input id="button-action-types" type="hidden" value="${esc(actions.join(','))}"></div>`;
+    return `<div class="button-setup"><h3>Gemeldete Tasten</h3><div class="pill-list">${advertised}</div><input id="button-action-types" type="hidden" value="${esc(actions.join(','))}"></div>`;
   }
-  return `<div class="button-setup"><h3>Advertised Buttons</h3><div class="pill-list">${advertised}</div><input id="button-action-types" type="hidden" value="${esc(actions.join(','))}"><div id="button-editor">${(cfg.buttons || []).map((button) => buttonRowHtml(button, actions)).join('')}</div><button id="add-button-row" type="button">Add Button</button></div>`;
+  return `<div class="button-setup"><h3>Gemeldete Tasten</h3><div class="pill-list">${advertised}</div><input id="button-action-types" type="hidden" value="${esc(actions.join(','))}"><div id="button-editor">${(cfg.buttons || []).map((button) => buttonRowHtml(button, actions)).join('')}</div><button id="add-button-row" type="button">Taste hinzufügen</button></div>`;
 }
 function buttonColor(value) {
   const color = String(value || '').trim();
@@ -1536,32 +1551,32 @@ function buttonRowHtml(button = { id: '', label: '', color: '#2f7dd3', mode: 'mo
   const talk = (button.actions || []).find((action) => action.type === 'set_talk_mode') || {};
   const route = (button.actions || []).find((action) => action.type === 'route_edit') || {};
   return `<div class="button-row">
-    <label>ID<input data-button-id value="${esc(button.id)}" placeholder="director"></label>
-    <label>Label<input data-button-label value="${esc(button.label || button.id)}" placeholder="Director"></label>
-    <label>Color<input data-button-color type="color" value="${buttonColor(button.color)}"></label>
-    <label>Mode<select data-button-mode><option value="momentary">Momentary</option><option value="latching">Latching</option></select></label>
-    <label class="check" title="While held, the regular talk route and all non-exclusive buttons stop transmitting."><input data-button-exclusive type="checkbox" ${button.exclusive ? 'checked' : ''}> Exclusive</label>
-    <button data-remove-button type="button" class="danger">Remove</button>
-    ${show('transmit') ? `<label>TX Channels<input data-button-tx-channels value="${csv(tx.channels)}" placeholder="1,4"></label><label>TX Users<input data-button-tx-users value="${csv(tx.users)}" placeholder="2,3"></label><label class="check"><input data-button-tx-duck type="checkbox" ${tx.duck ? 'checked' : ''}> Duck direct targets</label>` : ''}
-    ${show('alert') ? `<label>Alert Type<select data-button-alert-kind><option value="">None</option><option value="user">User</option><option value="channel">Channel</option></select></label><label>Alert ID<input data-button-alert-id type="number" min="0" value="${alertTarget.id ?? ''}"></label><label>Alert Message<input data-button-alert-message value="${esc(alert.message || '')}"></label>` : ''}
-    ${show('apply_preset') ? `<label>Apply Preset<input data-button-preset value="${esc(preset.preset_id || '')}" placeholder="preset-id"></label>` : ''}
-    ${show('set_talk_mode') ? `<label>Set Talk Users<input data-button-talk-users value="${csv(talk.users)}" placeholder="2,3"></label><label>Set Talk Mode<select data-button-talk-mode><option value="">No change</option><option value="muted">Muted</option><option value="ptt">PTT</option><option value="open">Open</option></select></label>` : ''}
-    ${show('route_edit') ? `<label>Listen Add<input data-route-listen-add value="${csv(route.listen_add)}"></label><label>Listen Remove<input data-route-listen-remove value="${csv(route.listen_remove)}"></label><label>Listen Toggle<input data-route-listen-toggle value="${csv(route.listen_toggle)}"></label><label>TX Add<input data-route-tx-add value="${csv(route.tx_add)}"></label><label>TX Remove<input data-route-tx-remove value="${csv(route.tx_remove)}"></label><label>TX Toggle<input data-route-tx-toggle value="${csv(route.tx_toggle)}"></label>` : ''}
+    <label>ID<input data-button-id value="${esc(button.id)}" placeholder="regie"></label>
+    <label>Beschriftung<input data-button-label value="${esc(button.label || button.id)}" placeholder="Regie"></label>
+    <label>Farbe<input data-button-color type="color" value="${buttonColor(button.color)}"></label>
+    <label>Verhalten<select data-button-mode><option value="momentary">Tastend</option><option value="latching">Rastend</option></select></label>
+    <label class="check" title="Solange die Taste gehalten wird, senden die normalen Sprechwege und alle nicht exklusiven Tasten nicht."><input data-button-exclusive type="checkbox" ${button.exclusive ? 'checked' : ''}> Exklusiv</label>
+    <button data-remove-button type="button" class="danger">Entfernen</button>
+    ${show('transmit') ? `<label>Spricht auf Kanälen<input data-button-tx-channels value="${csv(tx.channels)}" placeholder="1,4"></label><label>Spricht zu Teilnehmern<input data-button-tx-users value="${csv(tx.users)}" placeholder="2,3"></label><label class="check"><input data-button-tx-duck type="checkbox" ${tx.duck ? 'checked' : ''}> Ton bei direkten Zielen absenken</label>` : ''}
+    ${show('alert') ? `<label>Meldung an<select data-button-alert-kind><option value="">Niemanden</option><option value="user">Teilnehmer</option><option value="channel">Kanal</option></select></label><label>Ziel-ID der Meldung<input data-button-alert-id type="number" min="0" value="${alertTarget.id ?? ''}"></label><label>Text der Meldung<input data-button-alert-message value="${esc(alert.message || '')}"></label>` : ''}
+    ${show('apply_preset') ? `<label>Preset anwenden<input data-button-preset value="${esc(preset.preset_id || '')}" placeholder="preset-id"></label>` : ''}
+    ${show('set_talk_mode') ? `<label>Sprechmodus setzen bei<input data-button-talk-users value="${csv(talk.users)}" placeholder="2,3"></label><label>Sprechmodus<select data-button-talk-mode><option value="">Keine Änderung</option><option value="muted">Stumm</option><option value="ptt">PTT</option><option value="open">Offen</option></select></label>` : ''}
+    ${show('route_edit') ? `<label>Hören: hinzufügen<input data-route-listen-add value="${csv(route.listen_add)}"></label><label>Hören: entfernen<input data-route-listen-remove value="${csv(route.listen_remove)}"></label><label>Hören: umschalten<input data-route-listen-toggle value="${csv(route.listen_toggle)}"></label><label>Sprechen: hinzufügen<input data-route-tx-add value="${csv(route.tx_add)}"></label><label>Sprechen: entfernen<input data-route-tx-remove value="${csv(route.tx_remove)}"></label><label>Sprechen: umschalten<input data-route-tx-toggle value="${csv(route.tx_toggle)}"></label>` : ''}
   </div>`;
 }
 function talkerGainEditorHtml(cfg) {
   const users = mergedUsers().filter((id) => id !== cfg.user_id);
-  if (!users.length) return '<p class="muted">No other clients yet.</p>';
-  return `<div class="table-wrap"><table><thead><tr><th>Talker</th><th>Gain</th></tr></thead><tbody>${users.map((id) => `<tr><td>${esc(clientLabel(id))}</td><td><input data-editor-talker="${id}" type="number" min="0" max="4" step="0.05" value="${cfg.talker_vol?.[id] ?? 1}"></td></tr>`).join('')}</tbody></table></div>`;
+  if (!users.length) return '<p class="muted">Noch keine anderen Sprechstellen.</p>';
+  return `<div class="table-wrap"><table><thead><tr><th>Sprecher</th><th>Gain</th></tr></thead><tbody>${users.map((id) => `<tr><td>${esc(clientLabel(id))}</td><td><input data-editor-talker="${id}" type="number" min="0" max="4" step="0.05" value="${cfg.talker_vol?.[id] ?? 1}"></td></tr>`).join('')}</tbody></table></div>`;
 }
 function lockoutHtml(lockout = {}, caps = {}) {
   const cfg = { ...defaultLockout(), ...lockout };
   const items = [
-    ['lock-channels', 'allow_channels', 'Channels'], ['lock-volumes', 'allow_volumes', 'Volumes'], ['lock-codec', 'allow_codec', 'Codec'],
-    ['lock-talk-mode', 'allow_talk_mode', 'Talk Mode'], ['lock-priority', 'allow_priority', 'Priority'], ['lock-buttons', 'allow_buttons', 'Buttons'],
+    ['lock-channels', 'allow_channels', 'Kanäle'], ['lock-volumes', 'allow_volumes', 'Lautstärken'], ['lock-codec', 'allow_codec', 'Codec'],
+    ['lock-talk-mode', 'allow_talk_mode', 'Sprechmodus'], ['lock-priority', 'allow_priority', 'Priorität'], ['lock-buttons', 'allow_buttons', 'Tasten'],
     ...(caps.supports_ifb ? [['lock-ifb', 'allow_ifb', 'IFB']] : []),
-    ...(caps.supports_device_selection ? [['lock-device-selection', 'allow_device_selection', 'Device Selection']] : []),
-    ...(caps.supports_local_api ? [['lock-local-api', 'allow_local_api', 'Local API']] : []),
+    ...(caps.supports_device_selection ? [['lock-device-selection', 'allow_device_selection', 'Audiogeräte']] : []),
+    ...(caps.supports_local_api ? [['lock-local-api', 'allow_local_api', 'Bedienung vor Ort']] : []),
   ];
   return `<div class="pill-list">${items.map(([id, key, label]) => `<label class="check"><input id="${id}" type="checkbox" ${cfg[key] ? 'checked' : ''}> ${label}</label>`).join('')}</div>`;
 }
@@ -1645,7 +1660,7 @@ function bindClientEditor(cfg) {
   };
   editorRoot().querySelectorAll('[data-add-advertised]').forEach((button) => button.onclick = () => {
     const actionTypes = ($('button-action-types')?.value || '').split(',').filter(Boolean);
-    if (!$('button-editor')) button.closest('.button-setup').insertAdjacentHTML('beforeend', `<div id="button-editor"></div><button id="add-button-row" type="button">Add Button</button>`);
+    if (!$('button-editor')) button.closest('.button-setup').insertAdjacentHTML('beforeend', `<div id="button-editor"></div><button id="add-button-row" type="button">Taste hinzufügen</button>`);
     $('button-editor').insertAdjacentHTML('beforeend', buttonRowHtml({ id: button.dataset.addAdvertised, label: button.dataset.label, mode: 'momentary', actions: [] }, actionTypes));
     bindClientEditor(cfg);
   });
@@ -1689,7 +1704,7 @@ function renderTileOrder(reset = false) {
   const ids = tileOrderChannels();
   const position = new Map(base.map((id, index) => [id, index]));
   ids.sort((a, b) => (position.has(a) ? position.get(a) : 1e6) - (position.has(b) ? position.get(b) : 1e6) || a - b);
-  list.innerHTML = ids.length ? ids.map((ch) => `<li draggable="true" data-order-ch="${ch}"><span class="drag-handle" aria-hidden="true">⋮⋮</span><span class="tile-order-name">${esc(channelLabel(ch))}</span><button type="button" data-order-up title="Move up">↑</button><button type="button" data-order-down title="Move down">↓</button></li>`).join('') : '<li class="muted">Tick Listen or Regular TX above to get tiles.</li>';
+  list.innerHTML = ids.length ? ids.map((ch) => `<li draggable="true" data-order-ch="${ch}"><span class="drag-handle" aria-hidden="true">⋮⋮</span><span class="tile-order-name">${esc(channelLabel(ch))}</span><button type="button" data-order-up title="Nach oben">↑</button><button type="button" data-order-down title="Nach unten">↓</button></li>`).join('') : '<li class="muted">Setze oben Hören oder Sprechen, dann erscheinen hier die Tasten.</li>';
   const touched = () => { tileOrderTouched = true; clientEditorDirty = true; };
   list.querySelectorAll('[data-order-up]').forEach((button) => button.onclick = () => {
     const li = button.closest('li');
@@ -1718,7 +1733,7 @@ function updateOwnChannelListen() {
   editorRoot().querySelectorAll('[data-editor-listen]').forEach((el) => {
     const isOwn = el.dataset.editorListen === own;
     if (el.disabled && !isOwn) { el.disabled = false; el.removeAttribute('title'); }
-    if (isOwn) { el.checked = true; el.disabled = true; el.title = 'Own channel: always listened'; }
+    if (isOwn) { el.checked = true; el.disabled = true; el.title = 'Eigener Kanal: wird immer gehört'; }
   });
 }
 function updateOpusProfileVisibility() { $('opus-profile-field').classList.toggle('hide', $('codec').value !== 'opus'); }

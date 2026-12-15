@@ -409,7 +409,7 @@ impl Ui {
                     if active.contains(&channel) {
                         KeyLook {
                             title,
-                            sub: if latched { "LATCHED" } else { "TALK" }.into(),
+                            sub: if latched { "GERASTET" } else { "SPRICHT" }.into(),
                             bg: render::LIVE,
                             fg: render::WHITE,
                             border: None,
@@ -431,7 +431,7 @@ impl Ui {
                     } else {
                         KeyLook {
                             title,
-                            sub: if muted { "muted".into() } else { String::new() },
+                            sub: if muted { "stumm".into() } else { String::new() },
                             bg: render::BG,
                             fg: if muted {
                                 render::MUTED_TEXT
@@ -443,7 +443,7 @@ impl Ui {
                     }
                 }
                 KeySlot::NextPage { page, pages } => {
-                    blank("more", &format!("{}/{} >", page + 1, pages))
+                    blank("mehr", &format!("{}/{} >", page + 1, pages))
                 }
                 KeySlot::Empty => blank("", ""),
             })
@@ -458,7 +458,7 @@ impl Ui {
                 segments: vec![None; logic::ENCODERS],
                 page: String::new(),
                 banner: Some(format!(
-                    "No connection to the Pi client{}",
+                    "Keine Verbindung zum Pi-Client{}",
                     error.map(|e| format!(": {e}")).unwrap_or_default()
                 )),
             };
@@ -480,11 +480,11 @@ impl Ui {
                     let state = if let Some(first) = incoming.first() {
                         format!("> {}", logic::member_name(first))
                     } else if own {
-                        "own channel".into()
+                        "eigener Kanal".into()
                     } else if listening {
-                        "listen".into()
+                        "hören".into()
                     } else {
-                        "off".into()
+                        "aus".into()
                     };
                     SegmentLook {
                         name: logic::channel_name(view, channel),
@@ -499,7 +499,7 @@ impl Ui {
             .collect();
         let banner = (!calls.unmapped.is_empty()).then(|| {
             let names: Vec<String> = calls.unmapped.iter().map(logic::member_name).collect();
-            format!("> {} calling on your own channel", names.join(", "))
+            format!("> {} ruft auf Deinem eigenen Kanal", names.join(", "))
         });
         StripLook {
             segments,

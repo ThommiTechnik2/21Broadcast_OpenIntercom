@@ -13,10 +13,10 @@ Pi) für den Betrieb.
 | Begriff | Bedeutung | Riedel-Vergleich |
 | --- | --- | --- |
 | **Kanal** | Eine Partyline/Konferenz, z. B. „Regie“, „Ton“, „Kamera Produktion“. | Konferenz |
-| **Client** | Eine Sprechstelle: Desktop, App, Pi, ESP32-Beltpack, Bridge. | Panel |
-| **Talk / Listen** | Pro Client und Kanal: darf sprechen / hört mit. | Talk-/Listen-Taste einer Konferenz |
+| **Sprechstelle** | Ein Gerät im Netz (technisch „Client“): Desktop, App, Pi, ESP32-Beltpack, Bridge. | Panel |
+| **Sprechen / Hören** | Pro Sprechstelle und Kanal: darf sprechen / hört mit. | Talk-/Listen-Taste einer Konferenz |
 | **Eigener Kanal** | Der Kanal, über den eine Sprechstelle erreicht wird („Panel-Adresse“). Wird immer gehört. | Rufziel einer Sprechstelle |
-| **Button** | Zusätzliche Taste pro Client: mehrere Kanäle und/oder Direktruf an Teilnehmer, tastend/rastend/exklusiv. | Punkt-zu-Punkt-, Gruppen-, IFB-Taste |
+| **Taste** | Zusätzliche Taste pro Sprechstelle: mehrere Kanäle und/oder Direktruf an Teilnehmer, tastend/rastend/exklusiv. | Punkt-zu-Punkt-, Gruppen-, IFB-Taste |
 
 Der Server mischt und routet alles. Jede Sprechstelle hört sich selbst nicht
 (Mix-Minus).
@@ -25,68 +25,69 @@ Der Server mischt und routet alles. Jede Sprechstelle hört sich selbst nicht
 
 Admin öffnen: `http://<server>:40002/admin/`
 
-1. **Kanäle anlegen:** Seite *Routing* → *Channels*: Channel-ID und Name
-   eintragen → *Save Channel*.
-2. **Client einrichten:** Seite *Clients* → Client wählen oder *Add Client*.
-   - *Display Name*: Name der Sprechstelle, z. B. „BiMi“.
-   - *Own Channel*: eigener Kanal der Sprechstelle. Listen wird dafür
-     automatisch gesetzt und lässt sich am Client nicht abwählen.
-   - *Talk Mode*: **PTT** für den Normalbetrieb. *Open* bedeutet offenes
-     Mikrofon auf **alle** Talk-Kanäle.
-   - Routing-Tabelle: pro Kanal *Listen* (hört) und *Regular TX* (Talk-Kachel
-     vorhanden) anhaken.
-   - *Tile Order on the Client*: Reihenfolge der Kacheln per Drag & Drop
-     oder ↑/↓. Gilt für Talk- und Listen-Kacheln gleich; die Kanal-IDs
-     ändern sich nicht. *Reset to ID order* stellt die Sortierung nach ID
-     wieder her.
-   - *Add Button*: Sondertasten, *Mode* = momentary (tastend), latching
-     (rastend), *exclusive* = während die Taste aktiv ist, schweigen alle
+1. **Kanäle anlegen:** Seite *Routing* → *Kanäle*: Kanal-ID und Name
+   eintragen → *Kanal speichern*.
+2. **Sprechstelle einrichten:** Seite *Sprechstellen* → Sprechstelle wählen oder
+   *Sprechstelle hinzufügen*.
+   - *Anzeigename*: Name der Sprechstelle, z. B. „BiMi“.
+   - *Eigener Kanal*: Er wird immer gehört. *Hören* ist dafür automatisch
+     gesetzt und lässt sich an der Sprechstelle nicht abwählen.
+   - *Sprechmodus*: **PTT** für den Normalbetrieb. *Offen* bedeutet offenes
+     Mikrofon auf **alle** Sprechkanäle.
+   - Routing-Tabelle: pro Kanal *Hören* und *Sprechen* anhaken. Nur mit
+     *Sprechen* gibt es für den Kanal eine Sprechen-Kachel.
+   - *Reihenfolge der Tasten an der Sprechstelle*: Reihenfolge der Kacheln per Drag & Drop
+     oder ↑/↓. Gilt für Sprechen- und Hören-Kacheln gleich; die Kanal-IDs
+     ändern sich nicht. *Nach Kanal-ID sortieren* stellt die
+     Sortierung nach ID wieder her.
+   - *Taste hinzufügen*: Sondertasten, *Verhalten* = *Tastend* oder
+     *Rastend*. *Exklusiv* = während die Taste aktiv ist, schweigen alle
      anderen Sprechwege dieser Sprechstelle.
-   - *Save Client*.
-3. **Geräte-ID ändern:** im Client-Editor die *User ID* ändern und
+   - *Sprechstelle speichern*.
+3. **Geräte-ID ändern:** beim Bearbeiten der Sprechstelle die *ID* ändern und
    speichern. Das verbundene Gerät übernimmt die neue ID.
-4. **Client löschen:** *Delete Desired Config*. Ist der Client offline,
-   verschwindet er aus der Liste; verbundene Clients bleiben sichtbar,
+4. **Sprechstelle löschen:** *Einstellungen löschen*. Ist die Sprechstelle
+   offline, verschwindet sie aus der Liste; verbundene bleiben sichtbar,
    solange sie online sind.
 
 **Sauber neu anfangen:** Server stoppen, `intercom-state.json` im
 Repo-Ordner umbenennen (z. B. in `intercom-state.backup.json`), Server
-starten. Er beginnt mit den Standardkanälen; die Clients melden sich neu an.
+starten. Er beginnt mit den Standardkanälen; die Sprechstellen melden sich neu an.
 
 ### Bedienung an der Sprechstelle
 
 Die Oberfläche hat zwei Kachelfelder.
 
-**Talk to** – eine Kachel pro Kanal, auf dem gesprochen werden darf:
+**Sprechen** – eine Kachel pro Kanal, auf dem gesprochen werden darf:
 
 | Geste | Wirkung |
 | --- | --- |
 | Halten | Sprechen auf diesem Kanal, solange gedrückt (Kachel rot) |
-| Doppeltippen | Rastend: bleibt offen (Kachel rot, „latched“) |
+| Doppeltippen | Rastend: bleibt offen (Kachel rot, „gerastet“) |
 | Antippen einer rastenden Kachel | Wieder schließen |
 
-Mehrere Kacheln können gleichzeitig offen sein. Bei *Mute* sind alle
-Talk-Kacheln gesperrt. Steht der Client auf *Open*, erscheint unten der
-grüne Balken „Open mic · LIVE“; Antippen schaltet zurück auf PTT.
+Mehrere Kacheln können gleichzeitig offen sein. Bei *Stumm* sind alle
+Sprechen-Kacheln gesperrt. Steht die Sprechstelle auf *Offen*, erscheint unten
+der grüne Balken „Mikrofon offen · LIVE“; Antippen schaltet zurück auf PTT.
 
-**Listen** – eine Kachel pro Kanal:
+**Hören** – eine Kachel pro Kanal:
 
 | Darstellung | Bedeutung |
 | --- | --- |
 | Helle Schrift, blaue LEDs | Kanal wird gehört; Antippen schaltet ab bzw. an |
-| Graue Schrift, „off“ | Kanal wird nicht gehört |
-| Weißer Rahmen, „own channel“ | Eigener Kanal: immer gehört, steht vorn |
+| Graue Schrift, „aus“ | Kanal wird nicht gehört |
+| Weißer Rahmen, „eigener Kanal“ | Eigener Kanal: immer gehört, steht vorn |
 | Gelber Rahmen | Jemand hat auf diesem Kanal die Taste gedrückt |
 | Gelb blinkend | … und spricht gerade |
 | Gelbe Fläche | Ruf auf einem Kanal, den Du gerade **nicht** hörst: antippen zum Mithören |
 
 Die Unterzeile zeigt, wer spricht („▶ BiMi“), sonst wie viele Teilnehmer
-den Kanal hören („2 present“). *Assigned/All* blendet alle Kanäle ein.
+den Kanal hören („2 anwesend“). *Zugewiesen/Alle* blendet alle Kanäle ein.
 
 **Lautstärke:** Neben jeder Taste sitzt ein Drehregler, von −40 bis +6 dB.
-Ganz unten ist „off“. Bei 0 dB zeigt er nach oben. Das Kopfhörer-Symbol heißt:
+Ganz unten ist „aus“. Bei 0 dB zeigt er nach oben. Das Kopfhörer-Symbol heißt:
 Er stellt immer ein, wie laut **Du hörst**, nie wie laut Du sendest. Deine
-Sendelautstärke ist *Mic Gain* und gilt für alle Ziele.
+Sendelautstärke ist *Mikrofon-Gain* und gilt für alle Ziele.
 
 | Bedienung | Wirkung |
 | --- | --- |
@@ -95,38 +96,39 @@ Sendelautstärke ist *Mic Gain* und gilt für alle Ziele.
 | Doppelklick | zurück auf 0 dB |
 | Pfeiltasten, wenn der Regler gewählt ist | ±1 dB |
 
-- Neben einer **Listen**-Taste regelt er den Kanal.
-- Neben einer **Talk**-Taste regelt er, wie laut Du **diese Station** hörst,
+- Neben einer **Hören**-Taste regelt er den Kanal.
+- Neben einer **Sprechen**-Taste regelt er, wie laut Du **diese Station** hörst,
   egal auf welchem Kanal sie ankommt. Gehört der Kanal keiner Station
-  (Konferenzkanal), regelt er den Kanal, gleich wie der Listen-Regler.
+  (Konferenzkanal), regelt er den Kanal, gleich wie der Hören-Regler.
 
-Die LED-Reihe in den Listen-Tasten zeigt den eingestellten Wert, keinen Audiopegel. Der Server
+Die LED-Reihe in den Hören-Tasten zeigt den eingestellten Wert, keinen Audiopegel. Der Server
 speichert die Werte pro Sprechstelle. Der Admin kann die Regler über die Option
-*Volumes* beim Client sperren.
+*Lautstärken* in den Einstellungen der Sprechstelle sperren.
 
 **Gerufen werden und antworten:** Ruft jemand auf Deinem eigenen Kanal,
-leuchtet – wie beim Riedel – **die Talk-Kachel des Rufers** gelb, mit
+leuchtet – wie beim Riedel – **die Sprechen-Kachel des Rufers** gelb, mit
 „▶ Name“ darunter (blinkend, solange er spricht). **Diese Kachel halten** =
 antworten: Du sprichst auf seinem eigenen Kanal, den er immer hört.
 
-Hat der Rufer keinen eigenen Kanal oder hast Du dafür keine Talk-Kachel,
-leuchtet stattdessen Deine eigene Listen-Kachel („▶ Name · hold to reply“).
+Hat der Rufer keinen eigenen Kanal oder hast Du dafür keine Sprechen-Kachel,
+leuchtet stattdessen Deine eigene Hören-Kachel
+(„▶ Name · halten zum Antworten“).
 **Halten** spricht dann per Direktruf zurück (Auto-Reverse), auch ohne
-Talk-Recht. Rufen mehrere, geht die Antwort an alle.
+Sprechrecht. Rufen mehrere, geht die Antwort an alle.
 
-### Live Talk Matrix (Admin)
+### Live-Sprechmatrix (Admin)
 
-Auf dem *Dashboard* und der Seite *Routing* zeigt die Matrix, wer gerade
+Auf der *Übersicht* und der Seite *Routing* zeigt die Matrix, wer gerade
 wohin spricht – die Übersicht für EIC bzw. Kommando.
 
 - Zeilen = Sprechstellen (● online, ○ offline), Spalten = Kanäle, rechts
-  *Direct* für Direktrufe.
-- `T` = darf sprechen, `L` = hört.
+  *Direkt* für Direktrufe.
+- `S` = darf sprechen, `H` = hört.
 - **▶** hellrot = Taste gedrückt, kräftig rot = Taste gedrückt und Stimme
   aktiv. Der Spaltenkopf wird rot, sobald jemand auf dem Kanal spricht.
 - Grüner Rahmen = eigener Kanal der Sprechstelle.
-- Darunter die Liste „**A → Kanal** heard by …“; hört niemand zu, steht dort
-  **„nobody listening“**.
+- Darunter die Liste „**A → Kanal** gehört von …“; hört niemand zu, steht dort
+  **„niemand hört zu“**.
 
 ### Steuerung per API (Pi, Stream Deck, Skripte)
 
@@ -134,15 +136,16 @@ Desktop- und Pi-Client bieten lokal dieselben Aktionen wie die Oberfläche:
 
 | Aufruf (POST) | Wirkung |
 | --- | --- |
-| `/channels/<id>/down`, `/channels/<id>/up` | Talk-Kachel halten / loslassen |
-| `/channels/<id>/toggle` | Talk-Kachel rastend an/aus |
+| `/channels/<id>/down`, `/channels/<id>/up` | Sprechen-Kachel halten / loslassen |
+| `/channels/<id>/toggle` | Sprechen-Kachel rastend an/aus |
 | `/calls/<user>/down`, `/calls/<user>/up` | Direktruf an Teilnehmer halten / loslassen |
 | `/reply/down`, `/reply/up` | Dem letzten Direktrufer antworten |
 
 ## English
 
 This guide covers setting up GreenLine in the admin UI and operating it at
-the stations (web, desktop, iPhone/Android, Pi).
+the stations (web, desktop, iPhone/Android, Pi). The user interface is in
+German; this guide names the labels as shown, with the English meaning.
 
 ### Concepts
 
@@ -160,25 +163,26 @@ The server mixes and routes everything. No station hears itself (mix-minus).
 
 Open the admin at `http://<server>:40002/admin/`.
 
-1. **Create channels:** *Routing* → *Channels*: enter channel ID and name →
-   *Save Channel*.
-2. **Set up a client:** *Clients* → pick a client or *Add Client*.
-   - *Display Name*: station name.
-   - *Own Channel*: the station's own channel. Listen is set automatically
+1. **Create channels:** *Routing* → *Kanäle* (channels): enter channel ID and
+   name → *Kanal speichern* (save channel).
+2. **Set up a client:** *Sprechstellen* (stations) → pick one or
+   *Sprechstelle hinzufügen* (add station).
+   - *Anzeigename* (display name): station name.
+   - *Eigener Kanal* (own channel): the station's own channel. Listen is set automatically
      and cannot be deselected on the client.
-   - *Talk Mode*: **PTT** for normal operation. *Open* means an open mic to
+   - *Sprechmodus* (talk mode): **PTT** for normal operation. *Offen* (open) means an open mic to
      **all** talk channels.
-   - Routing table: tick *Listen* and *Regular TX* (gives a talk tile) per
-     channel.
-   - *Tile Order on the Client*: drag & drop or ↑/↓. Applies to talk and
-     listen tiles alike; channel IDs stay unchanged. *Reset to ID order*
+   - Routing table: tick *Hören* (listen) and *Sprechen* (talk, gives a talk
+     tile) per channel.
+   - *Reihenfolge der Tasten an der Sprechstelle* (tile order): drag & drop or ↑/↓. Applies to talk and
+     listen tiles alike; channel IDs stay unchanged. *Nach Kanal-ID sortieren*
      restores ID sorting.
-   - *Add Button*: extra keys; *Mode* momentary or latching; *exclusive*
-     silences every other talk path of the station while active.
-   - *Save Client*.
-3. **Change a device's ID:** edit *User ID* in the client editor and save;
+   - *Taste hinzufügen* (add key): extra keys; *Verhalten* (mode) *Tastend*
+     (momentary) or *Rastend* (latching); *Exklusiv* (exclusive) silences every other talk path of the station while active.
+   - *Sprechstelle speichern* (save).
+3. **Change a device's ID:** edit *ID* in the client editor and save;
    the connected device takes over the new ID.
-4. **Delete a client:** *Delete Desired Config*. Offline clients leave the
+4. **Delete a client:** *Einstellungen löschen*. Offline clients leave the
    list; connected clients stay visible while online.
 
 **Clean start:** stop the server, rename `intercom-state.json` in the repo
@@ -189,44 +193,44 @@ with the default channels; clients enroll again.
 
 The UI has two tile areas.
 
-**Talk to** – one tile per channel the station may talk on:
+**Sprechen** (talk) – one tile per channel the station may talk on:
 
 | Gesture | Effect |
 | --- | --- |
 | Hold | Talk on this channel while pressed (tile red) |
-| Double-tap | Latch: stays open (tile red, "latched") |
+| Double-tap | Latch: stays open (tile red, "gerastet") |
 | Tap a latched tile | Close it |
 
-Several tiles can be open at once. *Mute* locks all talk tiles. In *Open*
-talk mode a green "Open mic · LIVE" bar appears; tapping it returns to PTT.
+Several tiles can be open at once. *Stumm* (mute) locks all talk tiles. In
+*Offen* (open) talk mode a green "Mikrofon offen · LIVE" bar appears; tapping it returns to PTT.
 
-**Listen** – one tile per channel:
+**Hören** (listen) – one tile per channel:
 
 | Look | Meaning |
 | --- | --- |
 | Bright text, blue LEDs | Listening; tap to toggle |
-| Gray text, "off" | Not listening |
-| White frame, "own channel" | Own channel: always listened, shown first |
+| Gray text, "aus" (off) | Not listening |
+| White frame, "eigener Kanal" | Own channel: always listened, shown first |
 | Yellow ring | Someone keyed this channel |
 | Blinking yellow | … and is speaking |
 | Yellow fill | A call on a channel you are **not** listening to: tap to listen |
 
 The subline shows who is talking ("▶ BiMi"), otherwise how many members
-listen ("2 present"). *Assigned/All* shows every channel.
+listen ("2 anwesend"). *Zugewiesen/Alle* (assigned/all) shows every channel.
 
-**Volume:** every key has a knob next to it, from −40 to +6 dB, with "off" at
+**Volume:** every key has a knob next to it, from −40 to +6 dB, with "aus" (off) at
 the bottom. At 0 dB it points straight up. Drag it up or down, scroll over it,
 double-click for 0 dB, or use the arrow keys (±1 dB). The headphones symbol
 means it always sets how loud **you hear**, never how loud you send. Your send
-level is *Mic Gain* and applies to every destination.
+level is *Mikrofon-Gain* and applies to every destination.
 
-- Next to a **Listen** key it sets the channel level.
-- Next to a **Talk** key it sets how loud you hear **that station**, whichever
+- Next to a **Hören** key it sets the channel level.
+- Next to a **Sprechen** key it sets how loud you hear **that station**, whichever
   channel it arrives on. If no station owns the channel (party line), it sets
   the channel level, same as the listen knob.
 
 The LED row on listen keys shows the setting, not an audio level. The server stores the
-values per station. The admin can lock the knobs by turning off volumes.
+values per station. The admin can lock the knobs by turning off *Lautstärken* (volumes).
 
 **Being called and replying:** when someone calls on your own channel,
 **the caller's talk tile** lights yellow, Riedel-style, with "▶ Name"
@@ -234,23 +238,23 @@ underneath (blinking while they speak). **Hold that tile** to reply: you
 talk on their own channel, which they always hear.
 
 If the caller has no own channel, or you have no talk tile for it, your own
-listen tile lights instead ("▶ Name · hold to reply"). **Holding** it talks
+listen tile lights instead ("▶ Name · halten zum Antworten"). **Holding** it talks
 back as a direct call (auto-reverse), even without talk rights. With several
 callers the reply goes to all of them.
 
 ### Live talk matrix (admin)
 
-On the *Dashboard* and the *Routing* page the matrix shows who is talking
+On *Übersicht* (dashboard) and the *Routing* page the matrix shows who is talking
 where – the overview for the EIC or command position.
 
-- Rows = stations (● online, ○ offline), columns = channels, *Direct* on
+- Rows = stations (● online, ○ offline), columns = channels, *Direkt* on
   the right for direct calls.
-- `T` = may talk, `L` = listens.
+- `S` = may talk, `H` = listens.
 - **▶** light red = key pressed, strong red = key pressed with voice. A
   column header turns red while anyone talks on that channel.
 - Green frame = the station's own channel.
-- Below: "**A → channel** heard by …"; if nobody listens it shows
-  **"nobody listening"**.
+- Below: "**A → channel** gehört von …" (heard by); if nobody listens it shows
+  **"niemand hört zu"**.
 
 ### Control via API (Pi, Stream Deck, scripts)
 

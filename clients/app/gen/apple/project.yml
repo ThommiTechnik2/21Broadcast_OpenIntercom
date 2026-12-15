@@ -53,8 +53,8 @@ targets:
           - UIInterfaceOrientationLandscapeRight
         CFBundleShortVersionString: 0.1.0
         CFBundleVersion: 0.1.0
-        NSMicrophoneUsageDescription: GreenLine needs microphone access so this device can transmit intercom audio.
-        NSLocalNetworkUsageDescription: GreenLine needs local network access to connect to your intercom server over UDP and WebSocket.
+        NSMicrophoneUsageDescription: GreenLine braucht das Mikrofon, damit Du über die Intercom sprechen kannst.
+        NSLocalNetworkUsageDescription: GreenLine braucht Zugriff auf das lokale Netzwerk, um den Intercom-Server zu finden und sich zu verbinden.
         NSBonjourServices:
           - _intercom-suite._tcp
         UIBackgroundModes:

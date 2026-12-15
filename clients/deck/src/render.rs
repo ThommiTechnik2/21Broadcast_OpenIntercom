@@ -296,8 +296,8 @@ mod preview {
         };
         save("k1", key("Kamera Produktion", "", BG, WHITE));
         save("k2", key("AL-Funk", "> AL", CALL, INK));
-        save("k3", key("Regie", "LATCHED", LIVE, WHITE));
-        save("k4", key("Bildtechnik", "TALK", LIVE, WHITE));
+        save("k3", key("Regie", "GERASTET", LIVE, WHITE));
+        save("k4", key("Bildtechnik", "SPRICHT", LIVE, WHITE));
         let seg = |name: &str, state: &str, listening, own, incoming, level| {
             Some(SegmentLook {
                 name: name.into(),
@@ -312,13 +312,13 @@ mod preview {
             "strip",
             strip_image(&StripLook {
                 segments: vec![
-                    seg("BiMi", "own channel", true, true, false, 1.0),
-                    seg("Regie", "listen", true, false, false, 0.7),
+                    seg("BiMi", "eigener Kanal", true, true, false, 1.0),
+                    seg("Regie", "hören", true, false, false, 0.7),
                     seg("Ton", "> Client 3", true, false, true, 1.3),
-                    seg("Grafik", "off", false, false, false, 1.0),
+                    seg("Grafik", "aus", false, false, false, 1.0),
                 ],
                 page: "1/3".into(),
-                banner: Some("> AL calling on your own channel".into()),
+                banner: Some("> AL ruft auf Deinem eigenen Kanal".into()),
             }),
         );
     }

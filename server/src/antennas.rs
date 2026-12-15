@@ -98,7 +98,7 @@ pub(crate) async fn apply_report(
     let uid = report.antenna_uid.trim().to_string();
     if uid.is_empty() || uid.len() > MAX_UID_LEN || uid.chars().any(char::is_control) {
         return ControlResponse::Error {
-            message: "invalid antenna UID".to_string(),
+            message: "ungültige Antennen-UID".to_string(),
         };
     }
     report.antenna_uid = uid.clone();
@@ -117,7 +117,7 @@ pub(crate) async fn apply_report(
         None => {
             if state.enrollment_policy == EnrollmentPolicy::PreconfiguredOnly {
                 return ControlResponse::Error {
-                    message: "unknown antenna: enrollment is preconfigured-only".to_string(),
+                    message: "Antenne unbekannt: Der Server lässt nur vorbereitete Geräte zu (preconfigured-only)".to_string(),
                 };
             }
             let pending = admin_state
@@ -127,7 +127,7 @@ pub(crate) async fn apply_report(
                 .count();
             if pending >= MAX_PENDING {
                 return ControlResponse::Error {
-                    message: "too many antennas are waiting for approval".to_string(),
+                    message: "Es warten schon zu viele Antennen auf Freigabe".to_string(),
                 };
             }
             let config = AntennaConfig {
