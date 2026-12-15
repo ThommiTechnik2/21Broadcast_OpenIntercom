@@ -33,6 +33,8 @@ main{display:grid;gap:14px;padding:16px;max-width:1680px;margin:0 auto;min-width
 .page-head h1{margin:0 0 4px;font-size:26px}
 .page-head p{margin:0;color:var(--muted)}
 .grid{display:grid;gap:14px;min-width:0}
+/* Wide tables scroll inside their card instead of stretching the page. */
+main>*{min-width:0}
 .grid.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 .grid.three{grid-template-columns:repeat(3,minmax(0,1fr))}
 .grid.four{grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -91,6 +93,9 @@ tbody tr.clickable:hover{background:var(--raised)}
 .talk-matrix th,.talk-matrix td{padding:6px 8px;text-align:center;border-right:1px solid var(--line)}
 .talk-matrix thead th{white-space:normal;min-width:64px;max-width:110px}
 .talk-matrix thead th.live{background:var(--live);color:#fff}
+.talk-matrix table{border-collapse:separate;border-spacing:0}
+/* The station stays readable while the channels scroll past. */
+.talk-matrix th:first-child{position:sticky;left:0;z-index:1}
 .talk-matrix .xp-name{text-align:left;background:var(--field);color:var(--ink);font-size:13px}
 .talk-matrix tr.offline .xp-name{color:var(--muted)}
 .talk-matrix td.xp{font-weight:800;color:var(--soft);font-size:12px}

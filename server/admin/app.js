@@ -509,7 +509,34 @@ async function refresh() {
   state = await api('/state');
   renderShell();
   renderPage();
+  restoreTableScroll();
 }
+// Every refresh rebuilds the tables, so their scroll position is kept here.
+const tableScroll = new Map();
+let lastTableScroll = 0;
+function tableScrollKey(wrap) {
+  const card = wrap.closest('.card');
+  const title = card?.querySelector('h2')?.textContent || '';
+  return `${title}#${card ? [...card.querySelectorAll('.table-wrap')].indexOf(wrap) : 0}`;
+}
+function restoreTableScroll() {
+  root().querySelectorAll('.table-wrap').forEach((wrap) => {
+    const saved = tableScroll.get(tableScrollKey(wrap));
+    if (!saved) return;
+    wrap.scrollLeft = saved.left;
+    wrap.scrollTop = saved.top;
+  });
+}
+document.addEventListener('scroll', (e) => {
+  const wrap = e.target;
+  if (!wrap.classList?.contains('table-wrap') || !root().contains(wrap)) return;
+  const key = tableScrollKey(wrap);
+  const saved = tableScroll.get(key) || { left: 0, top: 0 };
+  // Restoring the position fires this event too, without any change.
+  if (saved.left === wrap.scrollLeft && saved.top === wrap.scrollTop) return;
+  tableScroll.set(key, { left: wrap.scrollLeft, top: wrap.scrollTop });
+  lastTableScroll = Date.now();
+}, true);
 function renderPage() {
   if (page === 'clients') return renderClientsPage();
   if (page === 'routing') return renderRoutingPage();
@@ -2022,5 +2049,5 @@ function pageFormBusy() {
   return Boolean((channelId && channelId.value) || (channelName && channelName.value));
 }
 refreshTimer = window.setInterval(() => {
-  if (!modalRoot().innerHTML && !clientEditorDirty && !editingAntenna && !(page === 'clients' && selectedUser) && !pageFormBusy()) refresh().catch(console.warn);
+  if (!modalRoot().innerHTML && !clientEditorDirty && !editingAntenna && !(page === 'clients' && selectedUser) && !pageFormBusy() && Date.now() - lastTableScroll > 400) refresh().catch(console.warn);
 }, 1000);
