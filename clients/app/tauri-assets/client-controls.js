@@ -1040,11 +1040,14 @@ function renderRoutePanel() {
       .filter(member => !callers.some(caller => caller.user_id === member.user_id));
     const incoming = [...callers, ...others];
     const latched = latchedChannel(id);
-    // Calls of a station arrive on my own channel, listened to this one or not.
-    const off = own !== null && channelOwners(id).length ? 'nur Rufe' : 'aus';
+    // The calls of a station arrive on my own channel, so not listening to its
+    // channel is the normal case. Listening means overhearing calls to it.
+    const callsOnly = own !== null && channelBelongsToStation(id);
     const subline = incoming.length
       ? `▶ ${incoming.map(talkerName).join(', ')}`
-      : latched ? 'gerastet' : !listening ? off : tx.has(id) ? '' : 'nur Hören';
+      : latched ? 'gerastet'
+        : callsOnly ? (listening ? 'Mithören' : '')
+          : !listening ? 'aus' : tx.has(id) ? '' : 'nur Hören';
     const tile = tx.has(id)
       ? talkKeyTile(id, canTalk, subline)
       : routeTile(id, 'listen', allowed('allow_channels'), subline);
@@ -1125,8 +1128,16 @@ function channelOwners(id) {
     .map(member => Number(member.user_id));
 }
 
+// A 4-wire talks on its own channel instead, so there listening is needed.
+function channelBelongsToStation(id) {
+  const self = Number(state?.user_id);
+  const owners = (rosterForChannel(id)?.members || [])
+    .filter(member => Number(member.own_channel ?? -1) === Number(id) && Number(member.user_id) !== self);
+  return owners.length > 0 && !owners.some(member => member.talks_on_own_channel);
+}
+
 function ownersKey() {
-  return displayedChannels().map(id => `${id}:${channelOwners(id).join(',')}`).join(';');
+  return displayedChannels().map(id => `${id}:${channelOwners(id).join(',')}:${channelBelongsToStation(id)}`).join(';');
 }
 
 // What the knob of a channel key sets: the stations it reaches, whose calls

@@ -8854,14 +8854,30 @@ async fn channel_rosters_for_user(
     user_id: UserId,
 ) -> Vec<ChannelPresenceRoster> {
     let now = Instant::now();
-    let channel_names = state
-        .admin_state
-        .read()
-        .await
-        .channels
-        .iter()
-        .map(|channel| (channel.id, channel.name.clone()))
-        .collect::<HashMap<_, _>>();
+    let (channel_names, owners) = {
+        let admin_state = state.admin_state.read().await;
+        let channel_names = admin_state
+            .channels
+            .iter()
+            .map(|channel| (channel.id, channel.name.clone()))
+            .collect::<HashMap<_, _>>();
+        // Stations that have not connected yet own their channel all the same.
+        let owners = admin_state
+            .clients
+            .iter()
+            .filter_map(|client| {
+                let own_channel = client.own_channel?;
+                Some(ChannelPresenceMember {
+                    user_id: client.user_id,
+                    name: client.name.clone(),
+                    own_channel: Some(own_channel),
+                    talks_on_own_channel: client.tx.contains(&own_channel),
+                    ..Default::default()
+                })
+            })
+            .collect::<Vec<_>>();
+        (channel_names, owners)
+    };
     let sessions = state.sessions.read().await;
     let health = state.health.read().await;
     let Some(viewer) = sessions.get(&user_id) else {
@@ -8900,9 +8916,17 @@ async fn channel_rosters_for_user(
                         transmitting: active && keyed,
                         keyed,
                         own_channel: session.own_channel,
+                        talks_on_own_channel: session
+                            .own_channel
+                            .is_some_and(|own| session.tx_channels.contains(&own)),
                     })
                 })
                 .collect::<Vec<_>>();
+            for owner in &owners {
+                if owner.own_channel == Some(channel_id) && !sessions.contains_key(&owner.user_id) {
+                    members.push(owner.clone());
+                }
+            }
             members.sort_by_key(|member| member.user_id);
             if members.is_empty() && !configured_channels.contains(&channel_id) {
                 None
@@ -12666,6 +12690,47 @@ mod tests {
         }));
         assert!(!program.members.iter().any(|member| member.user_id == 0));
         assert!(!program.members.iter().any(|member| member.user_id == 3));
+    }
+
+    #[tokio::test]
+    async fn channel_roster_names_owners_that_never_connected() {
+        let state = ServerState::default();
+        let client = |user_id: u16, name: &str, own_channel: u16, tx: Vec<u16>| {
+            serde_json::from_value::<DesiredClientConfig>(serde_json::json!({
+                "user_id": user_id, "name": name, "own_channel": own_channel,
+                "listen": [own_channel], "tx": tx, "codec": "pcm16",
+            }))
+            .unwrap()
+        };
+        state.admin_state.write().await.clients = vec![
+            client(2, "BiMi", 2, vec![1]),
+            client(3, "Mod.", 3, vec![3]),
+            client(4, "Ton", 4, vec![1]),
+        ];
+        let mut viewer = Session::new();
+        viewer.listen_channels = [1].into();
+        let mut online = Session::new();
+        online.own_channel = Some(4);
+        online.listen_channels = [4].into();
+        state
+            .sessions
+            .write()
+            .await
+            .extend([(1, viewer), (4, online)]);
+
+        let rosters = channel_rosters_for_user(&state, 1).await;
+        let members = |id| {
+            let roster = rosters.iter().find(|r| r.channel_id == id).unwrap();
+            roster
+                .members
+                .iter()
+                .map(|m| (m.user_id, m.own_channel, m.present, m.talks_on_own_channel))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(members(2), [(2, Some(2), false, false)]);
+        assert_eq!(members(3), [(3, Some(3), false, true)]);
+        // Connected stations are listed once, from their session.
+        assert_eq!(members(4), [(4, Some(4), false, false)]);
     }
 
     #[tokio::test]

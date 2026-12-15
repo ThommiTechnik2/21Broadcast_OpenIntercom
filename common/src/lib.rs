@@ -1464,6 +1464,10 @@ pub struct ChannelPresenceMember {
     /// caller's tile and answer there.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub own_channel: Option<ChannelId>,
+    /// The member also talks on its own channel, like a 4-wire line. Others
+    /// only hear it when they listen to that channel.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub talks_on_own_channel: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -2980,6 +2984,7 @@ mod tests {
                 transmitting: true,
                 keyed: true,
                 own_channel: None,
+                talks_on_own_channel: false,
             }],
         };
         let event = ControlEvent::PresenceUpdate {

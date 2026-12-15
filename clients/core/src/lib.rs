@@ -2466,6 +2466,7 @@ mod tests {
                         transmitting: true,
                         keyed: true,
                         own_channel: None,
+                        talks_on_own_channel: false,
                     }],
                 }],
             },

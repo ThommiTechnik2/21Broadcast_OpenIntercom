@@ -85,7 +85,8 @@ der grüne Balken „Mikrofon offen · LIVE“; Antippen schaltet zurück auf PT
 | --- | --- |
 | Blaue LEDs | Kanal wird gehört |
 | Graue LEDs, „aus“ | Kanal wird nicht mitgehört |
-| Graue LEDs, „nur Rufe“ | Kanal einer Station: nicht mitgehört, ihre Rufe an Dich hörst Du trotzdem |
+| Graue LEDs ohne Text | Taste einer Sprechstelle: Ihre Rufe an Dich hörst Du immer |
+| Blaue LEDs, „Mithören“ | Du hörst zusätzlich, was andere zu dieser Sprechstelle sagen |
 | Gestrichelter Rahmen, „nur Hören“ | Kein Sprechrecht; Antippen schaltet das Mithören aus / an |
 | Gelber Rahmen, „▶ Name“ | Jemand hat auf diesem Kanal die Taste gedrückt |
 | Gelbe Fläche, „▶ Name“ | Ruf an Dich, oder auf einem Kanal, den Du nicht mithörst |
@@ -228,7 +229,8 @@ Several keys can be open at once. *Stumm* (mute) locks talking. In
 | --- | --- |
 | Blue LEDs | Listening to the channel |
 | Gray LEDs, "aus" (off) | Not listening |
-| Gray LEDs, "nur Rufe" (calls only) | A station's channel: not monitored, but you still hear its calls to you |
+| Gray LEDs without text | A station's key: you always hear its calls to you |
+| Blue LEDs, "Mithören" (monitoring) | You also hear what others say to this station |
 | Dashed frame, "nur Hören" (listen only) | No talk rights; tap to switch listening off / on |
 | Yellow ring, "▶ Name" | Someone keyed this channel |
 | Yellow fill, "▶ Name" | A call to you, or on a channel you are not listening to |

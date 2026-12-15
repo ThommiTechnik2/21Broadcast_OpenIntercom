@@ -53,8 +53,8 @@ Im Beispiel ist der AL angemeldet:
 - **Regie** (rot): Der AL spricht zur Regie, die Taste ist gerastet.
 - **Bildtechnik** (gelbe Fläche): Die Bildtechnik ruft den AL. Taste halten =
   antworten.
-- **Kamera 1** („nur Rufe“): Der Kanal wird nicht mitgehört, Rufe von Kamera 1
-  kommen trotzdem an.
+- **Kamera 1** (graue LEDs): Niemand ruft gerade. Rufe von Kamera 1 kommen immer
+  an.
 - **Programm** (gestrichelt): Kanal nur zum Hören, auf −8 dB gestellt.
 
 ![Desktop-Bedienkonsole](assets/client-ui/desktop-operator-console.png)
@@ -124,8 +124,8 @@ The user interface is in German. The example shows the station "AL":
 - **Regie** (red): AL is talking to the director, the key is latched.
 - **Bildtechnik** (yellow fill): video control is calling AL. Hold the key to
   reply.
-- **Kamera 1** ("nur Rufe", calls only): the channel is not monitored, but calls
-  from camera 1 still arrive.
+- **Kamera 1** (gray LEDs): nobody is calling right now. Calls from camera 1
+  always arrive.
 - **Programm** (dashed): a listen-only channel, set to −8 dB.
 
 ![Desktop operator console](assets/client-ui/desktop-operator-console.png)
