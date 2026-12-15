@@ -459,6 +459,11 @@ async function prepareHarness() {
     path.join(tmp, 'settings/settings.html'),
     settingsHtml.replace('<script src="settings.js"></script>', '<script src="settings-mock.js"></script>\n    <script src="settings.js"></script>')
   );
+  await copyFile(path.join(appAssets, 'mobile.css'), path.join(tmp, 'settings/mobile.css'));
+  for (const page of ['mobile', 'settings']) {
+    await mkdir(path.join(tmp, page, 'branding'), { recursive: true });
+    await copyFile(path.join(appAssets, 'branding/redline-logo.png'), path.join(tmp, page, 'branding/redline-logo.png'));
+  }
   await copyFile(path.join(appAssets, 'settings.css'), path.join(tmp, 'settings/settings.css'));
   await copyFile(path.join(appAssets, 'settings.js'), path.join(tmp, 'settings/settings.js'));
   await writeFile(path.join(tmp, 'settings/settings-mock.js'), settingsMockScript());

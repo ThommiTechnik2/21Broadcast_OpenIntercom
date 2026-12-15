@@ -23,6 +23,12 @@ let userInteracting = false;
 let userIdleTimer = null;
 let renderKeys = {};
 let derivedState = emptyDerivedState();
+// Volume changes not yet confirmed by the server, so a poll cannot turn a
+// knob back while it is being moved.
+const pendingGains = new Map();
+let knobDragging = false;
+let gainSaveTimer = null;
+let gainSaveInFlight = false;
 
 function emptyDerivedState() {
   return {
@@ -637,9 +643,9 @@ function syncDockPadding() {
   shell.style.setProperty('--dock-height', `${Math.ceil(dock.getBoundingClientRect().height)}px`);
 }
 
-function cloneDraftFromState() {
+function draftFromState() {
   const ifb = state?.ifb || { enabled: false, program: [], interrupt: [], duck_gain: 0.125 };
-  draft = {
+  return {
     listen: sortedChannels(state?.listen),
     tx: sortedChannels(state?.tx),
     vol: { ...(state?.vol || {}) },
@@ -651,6 +657,10 @@ function cloneDraftFromState() {
       duck_gain: ifb.duck_gain ?? 0.125
     }
   };
+}
+
+function cloneDraftFromState() {
+  draft = draftFromState();
 }
 
 function ensureDraft() {
@@ -728,6 +738,7 @@ function allDraftChannels() {
 async function refresh() {
   try {
     state = await api('/state');
+    applyPendingGains();
     rebuildDerivedState();
     render();
   } catch (err) {
@@ -753,7 +764,8 @@ function render() {
   renderStatus();
   renderIfChanged('alerts', alertsRenderKey(), renderAlerts);
   renderIfChanged('cue', cueRenderKey(), renderCuePanel);
-  renderIfChanged('routes', routeRenderKey(), renderRoutePanel);
+  // Rebuilding the tiles would pull the knob out from under the pointer.
+  if (!knobDragging) renderIfChanged('routes', routeRenderKey(), renderRoutePanel);
   renderIfChanged('channels', channelRenderKey(), renderChannels);
   if (!dirty && settingsModalVisible()) fillForms();
   renderIfChanged('codecs', codecsRenderKey(), renderCodecs);
@@ -987,6 +999,8 @@ function routeRenderKey() {
     String(ownChannel()),
     listKey([...replyTargets]),
     listKey(state.channel_order),
+    volumeKey(state.talker_vol),
+    ownersKey(),
     state.talk_mode || '',
     lockoutKey(state.lockout)
   ].join('#');
@@ -1032,7 +1046,7 @@ function renderRoutePanel() {
     tile.title = muted
       ? 'Muted'
       : latched ? 'Latched open - tap to close' : 'Hold to talk, double-tap to latch';
-    talkBox.appendChild(tile);
+    talkBox.appendChild(panelKey(tile, talkGainTarget(id), channelName(id)));
   }
   for (const id of ids) {
     const own = id === ownChannel();
@@ -1045,7 +1059,7 @@ function renderRoutePanel() {
     const present = (rosterForChannel(id)?.members || []).filter(member => member.present).length;
     const subline = incoming.length
       ? `▶ ${incoming.map(talkerName).join(', ')}${own ? ' · hold to reply' : ''}`
-      : own ? 'own channel' : `${present} present`;
+      : own ? 'own channel' : `${selected ? '' : 'off · '}${present} present`;
     const tile = own
       ? ownChannelTile(id, incoming, subline)
       : routeTile(id, 'listen', canEdit, subline);
@@ -1059,13 +1073,221 @@ function renderRoutePanel() {
       : incoming.length && !selected
         ? 'Someone is talking here - tap to listen'
         : selected ? 'Tap to stop listening' : 'Tap to listen';
-    listenBox.appendChild(tile);
+    listenBox.appendChild(panelKey(tile, { kind: 'vol', ids: [id] }, channelName(id)));
   }
   const summary = $('talk-target-summary');
   if (summary) {
     summary.textContent = talking.size ? 'LIVE' : '';
     summary.className = talking.size ? 'tag live-tag' : 'muted';
   }
+}
+
+// --- Volume knobs ----------------------------------------------------------
+// One knob per key, like on a hardware panel. Next to a station's talk key it
+// sets how loud that station is for me (talker gain), because its calls may
+// arrive on my own channel. Everywhere else it sets the channel's level.
+const GAIN_MAX_DB = 6; // Server and UI limit the gain to 2.0.
+const GAIN_MIN_DB = -40; // One step below is off.
+const GAIN_OFF_DB = GAIN_MIN_DB - 1;
+const KNOB_PIXELS_PER_DB = 4;
+const KNOB_WHEEL_PIXELS_PER_DB = 40;
+const GAIN_SAVE_INTERVAL_MS = 200;
+const GAIN_CONFIRM_MS = 2500;
+
+function gainToDb(gain) {
+  const value = Number(gain ?? 1);
+  if (!(value > 0)) return GAIN_OFF_DB;
+  return Math.max(GAIN_MIN_DB, Math.min(GAIN_MAX_DB, Math.round(20 * Math.log10(value))));
+}
+
+function dbToGain(db) {
+  if (db <= GAIN_OFF_DB) return 0;
+  return Math.min(2, Number((10 ** (db / 20)).toFixed(4)));
+}
+
+function dbText(db) {
+  if (db <= GAIN_OFF_DB) return 'off';
+  return `${db > 0 ? '+' : ''}${db} dB`;
+}
+
+// Stations whose own channel this is, i.e. who the talk key reaches.
+function channelOwners(id) {
+  const self = Number(state?.user_id);
+  return (rosterForChannel(id)?.members || [])
+    .filter(member => member.own_channel !== null && member.own_channel !== undefined
+      && Number(member.own_channel) === Number(id) && Number(member.user_id) !== self)
+    .map(member => Number(member.user_id));
+}
+
+function ownersKey() {
+  return (state?.tx || []).map(id => `${id}:${channelOwners(id).join(',')}`).join(';');
+}
+
+function talkGainTarget(id) {
+  const owners = channelOwners(id);
+  return owners.length ? { kind: 'talker_vol', ids: owners } : { kind: 'vol', ids: [Number(id)] };
+}
+
+function targetKey(target) {
+  return `${target.kind}:${target.ids.join(',')}`;
+}
+
+function targetDb(target) {
+  return gainToDb(state?.[target.kind]?.[target.ids[0]]);
+}
+
+function applyPendingGains() {
+  const now = monotonicNow();
+  for (const [key, pending] of pendingGains) {
+    if (now > pending.until) {
+      pendingGains.delete(key);
+      continue;
+    }
+    state[pending.kind] = { ...(state[pending.kind] || {}), [pending.id]: pending.gain };
+  }
+}
+
+function panelKey(tile, target, name) {
+  const key = document.createElement('div');
+  key.className = 'panel-key';
+  key.dataset.gainTarget = targetKey(target);
+  const leds = document.createElement('span');
+  leds.className = 'key-leds';
+  leds.setAttribute('aria-hidden', 'true');
+  leds.innerHTML = '<i></i>'.repeat(8);
+  tile.prepend(leds);
+  key.appendChild(tile);
+  key.appendChild(volumeKnob(target, name));
+  showKeyGain(key, targetDb(target));
+  return key;
+}
+
+function showKeyGain(key, db) {
+  const knob = key.querySelector('.volume-knob');
+  // 0 dB points straight up, so any change is visible at a glance.
+  const position = db <= 0 ? 0.5 * (1 - db / GAIN_OFF_DB) : 0.5 * (1 + db / GAIN_MAX_DB);
+  knob.style.setProperty('--turn', `${-135 + position * 270}deg`);
+  knob.setAttribute('aria-valuenow', String(db));
+  knob.setAttribute('aria-valuetext', dbText(db));
+  key.querySelector('.knob-value').textContent = dbText(db);
+  key.classList.toggle('gain-off', db <= GAIN_OFF_DB);
+  key.classList.toggle('gain-changed', db !== 0);
+  const lit = db <= GAIN_OFF_DB ? 0 : Math.max(1, Math.round(position * 8));
+  key.querySelectorAll('.key-leds i').forEach((led, index) => led.classList.toggle('lit', index < lit));
+}
+
+function setTargetDb(target, db) {
+  const next = Math.max(GAIN_OFF_DB, Math.min(GAIN_MAX_DB, Math.round(db)));
+  if (!state || next === targetDb(target)) return;
+  const gain = dbToGain(next);
+  // Kept until sent, then a little longer until the server's state shows it.
+  for (const id of target.ids) pendingGains.set(`${target.kind}:${id}`, { kind: target.kind, id, gain, until: Infinity });
+  applyPendingGains();
+  // Update in place: a rebuild would drop keyboard focus and the drag.
+  const wanted = targetKey(target);
+  document.querySelectorAll('.panel-key').forEach(key => {
+    if (key.dataset.gainTarget === wanted) showKeyGain(key, next);
+  });
+  if (!knobDragging) updateRenderKey('routes', routeRenderKey());
+  scheduleGainSave();
+}
+
+function volumeKnob(target, name) {
+  const enabled = allowed('allow_volumes') && locks().allow_local_api !== false;
+  const what = target.kind === 'talker_vol'
+    ? `Volume of ${target.ids.map(id => displayNameForUser(id)).join(', ')}`
+    : `Volume of channel ${name}`;
+  const wrap = document.createElement('div');
+  wrap.className = 'knob-wrap';
+  wrap.innerHTML = '<div class="volume-knob" role="slider"><span class="knob-cap"></span></div><span class="knob-value" aria-hidden="true"></span>';
+  const knob = wrap.firstElementChild;
+  knob.tabIndex = enabled ? 0 : -1;
+  knob.title = enabled ? `${what} - drag up/down or scroll, double-click for 0 dB` : 'Volumes locked by admin';
+  knob.setAttribute('aria-label', what);
+  knob.setAttribute('aria-valuemin', String(GAIN_OFF_DB));
+  knob.setAttribute('aria-valuemax', String(GAIN_MAX_DB));
+  if (!enabled) {
+    knob.setAttribute('aria-disabled', 'true');
+    return wrap;
+  }
+
+  let drag = null;
+  const endDrag = event => {
+    if (!drag || (event?.pointerId !== undefined && event.pointerId !== drag.pointerId)) return;
+    drag = null;
+    knobDragging = false;
+    knob.classList.remove('turning');
+    window.removeEventListener('blur', endDrag);
+    invalidateRenderKey('routes');
+    refreshSoon();
+  };
+  knob.addEventListener('pointerdown', event => {
+    if (event.button || drag) return;
+    event.preventDefault();
+    knob.focus({ preventScroll: true });
+    knob.setPointerCapture?.(event.pointerId);
+    drag = { pointerId: event.pointerId, y: event.clientY, db: targetDb(target) };
+    knobDragging = true;
+    knob.classList.add('turning');
+    window.addEventListener('blur', endDrag);
+  });
+  knob.addEventListener('pointermove', event => {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    setTargetDb(target, drag.db + (drag.y - event.clientY) / KNOB_PIXELS_PER_DB);
+  });
+  knob.addEventListener('pointerup', endDrag);
+  knob.addEventListener('pointercancel', endDrag);
+  knob.addEventListener('lostpointercapture', endDrag);
+  knob.addEventListener('dblclick', () => setTargetDb(target, 0));
+  let wheel = 0;
+  knob.addEventListener('wheel', event => {
+    event.preventDefault();
+    // Mouse wheels may report lines instead of pixels.
+    wheel -= event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY;
+    const steps = Math.trunc(wheel / KNOB_WHEEL_PIXELS_PER_DB);
+    if (!steps) return;
+    wheel -= steps * KNOB_WHEEL_PIXELS_PER_DB;
+    setTargetDb(target, targetDb(target) + steps);
+  }, { passive: false });
+  knob.addEventListener('keydown', event => {
+    const db = targetDb(target);
+    const next = {
+      ArrowUp: db + 1, ArrowRight: db + 1, ArrowDown: db - 1, ArrowLeft: db - 1,
+      PageUp: db + 6, PageDown: db - 6, Home: GAIN_OFF_DB, End: GAIN_MAX_DB
+    }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    setTargetDb(target, next);
+  });
+  return wrap;
+}
+
+function scheduleGainSave() {
+  if (gainSaveTimer !== null || gainSaveInFlight) return;
+  gainSaveTimer = window.setTimeout(saveGains, GAIN_SAVE_INTERVAL_MS);
+}
+
+// One request at a time; changes made meanwhile go out with the next one.
+async function saveGains() {
+  gainSaveTimer = null;
+  gainSaveInFlight = true;
+  const sent = new Map(pendingGains);
+  let failed = false;
+  try {
+    // Built from the live state, not the draft: an open settings form with
+    // unsaved edits must stay untouched.
+    await api('/config', { method: 'PUT', body: JSON.stringify(configBody(draftFromState(), false)) });
+    for (const pending of sent.values()) pending.until = monotonicNow() + GAIN_CONFIRM_MS;
+  } catch (err) {
+    failed = true;
+    for (const [key, pending] of sent) if (pendingGains.get(key) === pending) pendingGains.delete(key);
+    message(String(err), 'error');
+  } finally {
+    gainSaveInFlight = false;
+  }
+  const changed = [...pendingGains].some(([key, pending]) => sent.get(key) !== pending);
+  if (changed) scheduleGainSave();
+  else refreshSoon(failed ? 0 : ACTION_REFRESH_DELAY_MS);
 }
 
 function talkerName(member) {
@@ -1516,12 +1738,10 @@ function renderIfbEditor() {
   });
 }
 
-function configBody() {
-  const d = ensureDraft();
+function configBody(d = ensureDraft(), useForm = settingsModalVisible()) {
   // The runtime form only holds current values while its dialog is open
   // (it is never shown in the mobile shell). Otherwise use the live state,
   // so quick route changes cannot reset talk mode, codec, priority or IFB.
-  const useForm = settingsModalVisible();
   return {
     listen: sortedChannels(d.listen),
     tx: sortedChannels(d.tx),
@@ -1605,7 +1825,7 @@ function renderButtons() {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = `special-talk ${active ? 'active' : ''}`;
-    button.textContent = b.label || b.id;
+    button.innerHTML = `<span class="key-leds" aria-hidden="true">${'<i></i>'.repeat(8)}</span><span>${escapeHtml(b.label || b.id)}</span>`;
     button.title = mode === 'latching' ? 'Tap to toggle this action.' : 'Hold to run this action; release to stop transmit actions.';
     applyButtonColor(button, b);
     button.disabled = !allowed('allow_buttons');

@@ -3,7 +3,7 @@
 }
 
 :root {
-  color-scheme: light;
+  color-scheme: dark;
   --dock-height: 190px;
   --shell-x-pad: 10px;
   --shell-top-pad: 8px;
@@ -14,28 +14,34 @@
   --dock-pad-y: 8px;
   --control-height: 56px;
   --font-ui: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --bg: #f4f6f8;
-  --panel: #f8fafc;
-  --surface: #ffffff;
-  --ink: #17202b;
-  --muted: #637083;
-  --line: #d7dee7;
-  --line-strong: #b8c3d0;
-  --brand: #c4212d;
-  --brand-dark: #7f1019;
-  --brand-soft: #fff1f2;
-  --danger: #991b1b;
-  --danger-bg: #fee2e2;
-  --talk: #166534;
-  --talk-bg: #dcfce7;
-  --listen: #075985;
-  --listen-bg: #e0f2fe;
-  --talk-select: #15803d;
-  --listen-select: #0369a1;
-  --live: #dc2626;
-  --live-dark: #991b1b;
+  --bg: #232528;
+  --panel: #2b2d30;
+  --surface: #35383c;
+  --ink: #eceff1;
+  --muted: #a9b0b7;
+  --line: #474b50;
+  --line-strong: #62686f;
+  --brand: #ff6b70;
+  --brand-dark: #ffb3b5;
+  --brand-soft: #4a2628;
+  --danger: #ffb0b0;
+  --danger-bg: #5a2224;
+  --talk: #86efac;
+  --talk-bg: #1f4a2f;
+  --listen: #8fdcff;
+  --listen-bg: #173f55;
+  --lcd: #07090b;
+  --lcd-text: #c9f3ff;
+  --lcd-dim: #87949b;
+  --led-green: #43e06b;
+  --led-yellow: #f5d742;
+  --led-blue: #58b7ff;
+  --led-off: #24292d;
+  --font-lcd: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  --live: #d01f1f;
+  --live-dark: #ff7a7a;
   --call: #facc15;
-  --call-bg: #fef9c3;
+  --call-bg: #4a3d00;
 }
 
 html {
@@ -79,6 +85,7 @@ select {
 button {
   border: 1px solid var(--line-strong);
   background: var(--surface);
+  color: var(--ink);
   border-radius: 8px;
   padding: 10px 12px;
   cursor: pointer;
@@ -88,7 +95,7 @@ button {
 }
 
 button:hover {
-  background: #eef3f7;
+  background: #42464b;
 }
 
 button:disabled,
@@ -96,7 +103,7 @@ input:disabled,
 select:disabled {
   opacity: 0.48;
   cursor: not-allowed;
-  background: #eef2f6;
+  background: #303336;
 }
 
 h1,
@@ -239,9 +246,9 @@ h2 {
 }
 
 .compact-toggle[aria-pressed="true"] {
-  background: #e0f2fe;
-  border-color: #7dd3fc;
-  color: #075985;
+  background: var(--listen-bg);
+  border-color: #3f86a8;
+  color: var(--listen);
 }
 
 .event-strip,
@@ -263,18 +270,18 @@ h2 {
 .warning-strip {
   display: grid;
   gap: 3px;
-  background: #fff7ed;
-  border-color: #fed7aa;
+  background: #45321c;
+  border-color: #8a6230;
 }
 
 .alerts-panel {
-  background: #fff7ed;
-  border-color: #fed7aa;
+  background: #45321c;
+  border-color: #8a6230;
 }
 
 .cue-panel {
-  background: #eef8ff;
-  border-color: #bae6fd;
+  background: #1f3541;
+  border-color: #3b6a82;
 }
 
 .channel-list,
@@ -308,7 +315,7 @@ h2 {
   grid-template-columns: 1fr auto;
   gap: 10px;
   align-items: center;
-  border: 1px solid #e4eaf0;
+  border: 1px solid var(--line);
   border-radius: 8px;
   padding: var(--row-pad);
 }
@@ -320,17 +327,17 @@ h2 {
 }
 
 .channel-row.expanded {
-  border-color: #9cc4d8;
-  background: #f8fcff;
+  border-color: #3f86a8;
+  background: #2c3a42;
 }
 
 .channel-foldout {
   display: grid;
   gap: 6px;
-  border: 1px solid #e4eaf0;
+  border: 1px solid var(--line);
   border-radius: 8px;
   padding: 8px;
-  background: #fbfdff;
+  background: #303336;
 }
 
 .member-row {
@@ -346,13 +353,13 @@ h2 {
 }
 
 .alert-row {
-  background: #fff;
-  border-color: #fed7aa;
+  background: var(--surface);
+  border-color: #8a6230;
 }
 
 .cue-row {
-  background: #fff;
-  border-color: #7dd3fc;
+  background: var(--surface);
+  border-color: #3b6a82;
 }
 
 .tag {
@@ -360,8 +367,8 @@ h2 {
   align-items: center;
   border-radius: 999px;
   padding: 3px 8px;
-  background: #edf2f7;
-  color: #465668;
+  background: #45494e;
+  color: #d5dade;
   font-size: 12px;
   font-weight: 900;
   text-transform: uppercase;
@@ -373,13 +380,13 @@ h2 {
 }
 
 .tag.connected {
-  background: #ecfdf5;
+  background: var(--talk-bg);
   color: var(--talk);
 }
 
 .tag.warning {
-  background: #fff7ed;
-  color: #c2410c;
+  background: #45321c;
+  color: #ffc48a;
 }
 
 .tag.icon-tag {
@@ -400,7 +407,7 @@ h2 {
 }
 
 .tag.tx {
-  background: #f0fdf4;
+  background: var(--talk-bg);
   color: var(--talk);
 }
 
@@ -415,8 +422,8 @@ h2 {
 }
 
 .tag.offline {
-  background: #f1f5f9;
-  color: #64748b;
+  background: #45494e;
+  color: #bcc3c9;
 }
 
 .tag.error {
@@ -429,7 +436,7 @@ h2 {
   width: auto;
   display: grid;
   gap: var(--shell-gap);
-  background: rgba(247, 249, 251, 0.98);
+  background: rgba(35, 37, 40, 0.98);
   border-top: 1px solid var(--line);
   margin: 0 calc(var(--shell-x-pad) * -1);
   padding: var(--dock-pad-y) var(--shell-x-pad);
@@ -457,13 +464,17 @@ h2 {
 }
 
 .special-talk {
+  position: relative;
   width: 100%;
   min-height: clamp(44px, 9svh, 62px);
-  background: var(--button-bg, #eef6ff);
-  border-color: var(--button-border, #8eb5d1);
-  color: var(--button-ink, #12344d);
-  font-size: clamp(13px, 3.5vw, 18px);
-  font-weight: 900;
+  padding: 16px 4px 8px;
+  background: var(--lcd);
+  border: 2px solid #0f1113;
+  border-radius: 5px;
+  color: #ffffff;
+  font-family: var(--font-lcd);
+  font-size: clamp(12px, 2.6vw, 17px);
+  font-weight: 700;
   overflow-wrap: anywhere;
   touch-action: none;
   user-select: none;
@@ -471,9 +482,24 @@ h2 {
   -webkit-user-select: none;
 }
 
-.special-talk.active {
-  filter: saturate(1.12) brightness(0.94);
-  box-shadow: 0 0 0 3px rgba(23, 33, 43, 0.16);
+/* The admin's button color lights the LEDs, and the whole key while active. */
+.special-talk .key-leds i {
+  background: var(--button-bg, var(--led-blue));
+}
+
+.special-talk:hover {
+  background: #14181b;
+}
+
+.special-talk.active,
+.special-talk.active:hover {
+  background: var(--button-bg, #2a6f97);
+  border-color: #ffffff;
+  color: var(--button-ink, #ffffff);
+}
+
+.special-talk.active .key-leds i {
+  background: #ffffff;
 }
 
 .button-meta {
@@ -533,17 +559,17 @@ h2 {
 
 .mute-button {
   background: var(--danger-bg);
-  border-color: #fca5a5;
+  border-color: #94474a;
   color: var(--danger);
 }
 
 .mute-button.active {
-  background: #fecdd3;
+  background: #8a2a2d;
 }
 
 .talk-button-main {
   background: var(--talk-bg);
-  border-color: #86efac;
+  border-color: #3f8a58;
   color: var(--talk);
 }
 
@@ -608,24 +634,41 @@ h2 {
 
 .route-tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-  column-gap: 8px;
-  row-gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  gap: 10px;
 }
 
 .route-group + .route-group {
   margin-top: 12px;
 }
 
+/* One panel key: display button on the left, volume knob on the right. */
+.panel-key {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 42px;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 5px;
+  border: 1px solid #1b1d1f;
+  border-radius: 7px;
+  background: linear-gradient(#3b3e42, #2e3134);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+}
+
 .route-tile {
+  position: relative;
   display: grid;
   align-content: center;
   gap: 1px;
-  min-height: 64px;
-  padding: 6px 8px;
-  border: 2px solid var(--line-strong);
-  background: var(--surface);
-  color: var(--ink);
+  min-width: 0;
+  min-height: 62px;
+  padding: 16px 6px 5px;
+  border: 2px solid #0f1113;
+  border-radius: 5px;
+  background: var(--lcd);
+  color: var(--lcd-text);
+  font-family: var(--font-lcd);
   text-align: center;
   touch-action: manipulation;
   user-select: none;
@@ -633,27 +676,130 @@ h2 {
   -webkit-user-select: none;
 }
 
+.route-tile:hover {
+  background: #14181b;
+}
+
+.route-tile:disabled {
+  background: var(--lcd);
+}
+
 .route-tile-name {
   font-size: 14px;
-  font-weight: 900;
+  font-weight: 700;
   line-height: 1.15;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 
 .route-tile-sub {
   overflow: hidden;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
   opacity: 0.85;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.tx-tile.selected,
-.tx-tile.selected:hover {
-  background: var(--talk-select);
-  border-color: var(--talk-select);
-  color: #ffffff;
+/* LED row above the text; on talk and listen keys it shows the volume. */
+.key-leds {
+  position: absolute;
+  inset: 5px 6px auto;
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 3px;
+}
+
+.key-leds i {
+  height: 4px;
+  border-radius: 1px;
+  background: var(--led-off);
+}
+
+.tx-tile .key-leds i.lit {
+  background: var(--led-green);
+}
+
+.listen-tile.selected .key-leds i.lit {
+  background: var(--led-blue);
+}
+
+.route-tile .key-leds i.lit:nth-child(8) {
+  background: var(--led-yellow);
+}
+
+.listen-tile:not(.selected) .key-leds i.lit {
+  background: #4a5257;
+}
+
+/* Not listening: dark display. The text line also says "off". */
+.listen-tile:not(.selected):not(.incoming) {
+  color: var(--lcd-dim);
+}
+
+.knob-wrap {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+}
+
+.volume-knob {
+  width: 40px;
+  height: 40px;
+  padding: 4px;
+  border-radius: 50%;
+  background: #1a1c1e;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.knob-cap {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #666b70, #34373a 70%);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);
+  transform: rotate(var(--turn, 0deg));
+}
+
+.knob-cap::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: calc(50% - 1.5px);
+  width: 3px;
+  height: 11px;
+  border-radius: 2px;
+  background: #ffffff;
+}
+
+.volume-knob:focus-visible,
+.volume-knob.turning {
+  outline: 2px solid var(--led-blue);
+  outline-offset: 1px;
+}
+
+.volume-knob[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.knob-value {
+  color: var(--muted);
+  font: 600 10px/1 var(--font-lcd);
+  white-space: nowrap;
+}
+
+.gain-changed .knob-value {
+  color: var(--led-yellow);
+}
+
+.gain-off .knob-value {
+  color: #ff9a9a;
 }
 
 .tx-tile {
@@ -674,78 +820,51 @@ h2 {
   grid-template-columns: 1fr;
 }
 
-.tx-tile.live,
-.tx-tile.live:hover {
-  background: var(--live);
-  border-color: var(--live-dark);
-  color: #ffffff;
-  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.28);
-}
-
-.listen-tile.selected,
-.listen-tile.selected:hover {
-  background: var(--listen-select);
-  border-color: var(--listen-select);
-  color: #ffffff;
-}
-
 /* The station's own channel: always listened, cannot be deselected. */
 .listen-tile.own {
   cursor: default;
-  outline: 3px solid rgba(255, 255, 255, 0.75);
-  outline-offset: -7px;
+  border-color: #dfe5e8;
 }
 
-/* A call on my own channel lights the caller's talk tile; holding it answers. */
-.tx-tile.calling:not(.live) {
-  background: var(--call-bg);
-  border-color: var(--call);
-  box-shadow: 0 0 0 4px rgba(250, 204, 21, 0.7);
-}
-
-.tx-tile.calling.speaking:not(.live) {
-  animation: incoming-blink 0.8s ease-in-out infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .tx-tile.calling.speaking:not(.live) {
-    animation: none;
-  }
-}
-
-/* Replying on the own channel tile: live red like a talk key. */
-.route-tile.listen-tile.own.live,
-.route-tile.listen-tile.own.live:hover {
-  background: var(--live);
-  border-color: var(--live-dark);
-  color: #ffffff;
-  animation: none;
-  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.28);
-}
-
-/* Someone keyed this channel: steady yellow, whether listened to or not.
-   While they are actually speaking the tile blinks. */
+/* Someone keyed this channel, or calls me: steady yellow, whether listened to
+   or not. While they are actually speaking the tile blinks. A call on my own
+   channel lights the caller's talk tile; holding it answers. */
+.tx-tile.calling:not(.live),
 .listen-tile.incoming {
   border-color: var(--call);
-  box-shadow: 0 0 0 4px rgba(250, 204, 21, 0.7);
+  box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.6);
 }
 
+/* Yellow fill on a listen tile: a call on a channel I am not listening to. */
+.tx-tile.calling:not(.live),
+.listen-tile.incoming:not(.selected) {
+  background: var(--call-bg);
+  color: #fff3b0;
+}
+
+.tx-tile.calling.speaking:not(.live),
 .listen-tile.incoming.speaking {
   animation: incoming-blink 0.8s ease-in-out infinite;
 }
 
-.listen-tile.incoming:not(.selected) {
-  background: var(--call-bg);
-  color: var(--ink);
+/* Talking, or replying on the own channel tile: red like a tally. */
+.route-tile.live,
+.route-tile.live:hover {
+  background: var(--live);
+  border-color: var(--live-dark);
+  color: #ffffff;
+  animation: none;
+  box-shadow: 0 0 0 3px rgba(255, 60, 60, 0.4);
 }
 
 @keyframes incoming-blink {
   50% {
-    box-shadow: 0 0 0 4px rgba(250, 204, 21, 0.1);
+    box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.08);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .tx-tile.calling.speaking:not(.live),
   .listen-tile.incoming.speaking {
     animation: none;
   }
@@ -753,7 +872,7 @@ h2 {
 
 @media (min-width: 760px) {
   .route-tiles {
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
   }
 }
 
@@ -789,7 +908,7 @@ h2 {
   align-items: flex-end;
   justify-content: center;
   padding: 12px;
-  background: rgba(15, 23, 42, 0.48);
+  background: rgba(0, 0, 0, 0.62);
 }
 
 .modal-panel {
@@ -798,7 +917,7 @@ h2 {
   max-height: 88vh;
   overflow: auto;
   background: var(--surface);
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--line-strong);
   border-radius: 8px;
   padding: 14px;
   box-shadow: 0 -16px 40px rgba(15, 23, 42, 0.22);
@@ -876,16 +995,17 @@ label {
 input,
 select {
   width: 100%;
-  border: 1px solid #aeb9c5;
+  border: 1px solid var(--line-strong);
   border-radius: 8px;
   padding: 10px;
   background: var(--surface);
+  color: var(--ink);
 }
 
 .advanced-panel {
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: #fbfdff;
+  background: #303336;
 }
 
 .advanced-panel summary {
@@ -928,10 +1048,10 @@ select {
 .config-row {
   display: grid;
   gap: 8px;
-  border: 1px solid #e4eaf0;
+  border: 1px solid var(--line);
   border-radius: 8px;
   padding: 10px;
-  background: #fbfdff;
+  background: #303336;
 }
 
 .config-row-head {
@@ -974,15 +1094,15 @@ select {
 }
 
 .segmented button.active {
-  background: #d9f99d;
-  border-color: #65a30d;
+  background: #3d5a17;
+  border-color: #8fc03a;
 }
 
 .save-button {
   min-height: 48px;
-  background: var(--ink);
-  border-color: var(--ink);
-  color: #fff;
+  background: #e4e7ea;
+  border-color: #e4e7ea;
+  color: #17202b;
   font-weight: 900;
 }
 

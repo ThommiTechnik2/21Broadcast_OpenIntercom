@@ -960,7 +960,7 @@ mod mobile {
                     "main",
                     tauri::WebviewUrl::App("mobile.html".into()),
                 )
-                .background_color(tauri::utils::config::Color(247, 249, 251, 255))
+                .background_color(tauri::utils::config::Color(35, 37, 40, 255))
                 .build()?;
                 Ok(())
             })

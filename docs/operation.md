@@ -73,15 +73,34 @@ grüne Balken „Open mic · LIVE“; Antippen schaltet zurück auf PTT.
 
 | Darstellung | Bedeutung |
 | --- | --- |
-| Blau | Kanal wird gehört; Antippen schaltet ab bzw. an |
-| Weiß | Kanal wird nicht gehört |
-| Blau mit weißem Innenrahmen, „own channel“ | Eigener Kanal: immer gehört, steht vorn |
+| Helle Schrift, blaue LEDs | Kanal wird gehört; Antippen schaltet ab bzw. an |
+| Graue Schrift, „off“ | Kanal wird nicht gehört |
+| Weißer Rahmen, „own channel“ | Eigener Kanal: immer gehört, steht vorn |
 | Gelber Rahmen | Jemand hat auf diesem Kanal die Taste gedrückt |
 | Gelb blinkend | … und spricht gerade |
 | Gelbe Fläche | Ruf auf einem Kanal, den Du gerade **nicht** hörst: antippen zum Mithören |
 
 Die Unterzeile zeigt, wer spricht („▶ BiMi“), sonst wie viele Teilnehmer
 den Kanal hören („2 present“). *Assigned/All* blendet alle Kanäle ein.
+
+**Lautstärke:** Neben jeder Taste sitzt ein Drehregler, von −40 bis +6 dB.
+Ganz unten ist „off“. Bei 0 dB zeigt er nach oben.
+
+| Bedienung | Wirkung |
+| --- | --- |
+| Ziehen nach oben / unten | lauter / leiser |
+| Mausrad über dem Regler | lauter / leiser |
+| Doppelklick | zurück auf 0 dB |
+| Pfeiltasten, wenn der Regler gewählt ist | ±1 dB |
+
+- Neben einer **Listen**-Taste regelt er den Kanal.
+- Neben einer **Talk**-Taste regelt er, wie laut Du **diese Station** hörst,
+  egal auf welchem Kanal sie ankommt. Gehört der Kanal keiner Station
+  (Konferenzkanal), regelt er den Kanal, gleich wie der Listen-Regler.
+
+Die LED-Reihe in der Taste zeigt den eingestellten Wert, keinen Audiopegel. Der Server
+speichert die Werte pro Sprechstelle. Der Admin kann die Regler über die Option
+*Volumes* beim Client sperren.
 
 **Gerufen werden und antworten:** Ruft jemand auf Deinem eigenen Kanal,
 leuchtet – wie beim Riedel – **die Talk-Kachel des Rufers** gelb, mit
@@ -183,15 +202,27 @@ talk mode a green "Open mic · LIVE" bar appears; tapping it returns to PTT.
 
 | Look | Meaning |
 | --- | --- |
-| Blue | Listening; tap to toggle |
-| White | Not listening |
-| Blue with white inner frame, "own channel" | Own channel: always listened, shown first |
+| Bright text, blue LEDs | Listening; tap to toggle |
+| Gray text, "off" | Not listening |
+| White frame, "own channel" | Own channel: always listened, shown first |
 | Yellow ring | Someone keyed this channel |
 | Blinking yellow | … and is speaking |
 | Yellow fill | A call on a channel you are **not** listening to: tap to listen |
 
 The subline shows who is talking ("▶ BiMi"), otherwise how many members
 listen ("2 present"). *Assigned/All* shows every channel.
+
+**Volume:** every key has a knob next to it, from −40 to +6 dB, with "off" at
+the bottom. At 0 dB it points straight up. Drag it up or down, scroll over it,
+double-click for 0 dB, or use the arrow keys (±1 dB).
+
+- Next to a **Listen** key it sets the channel level.
+- Next to a **Talk** key it sets how loud you hear **that station**, whichever
+  channel it arrives on. If no station owns the channel (party line), it sets
+  the channel level, same as the listen knob.
+
+The LED row shows the setting, not an audio level. The server stores the
+values per station. The admin can lock the knobs by turning off volumes.
 
 **Being called and replying:** when someone calls on your own channel,
 **the caller's talk tile** lights yellow, Riedel-style, with "▶ Name"
