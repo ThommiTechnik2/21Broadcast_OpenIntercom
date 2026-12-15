@@ -615,6 +615,13 @@ impl Session {
         tx
     }
 
+    /// A 4-wire line on a bridge is open all the time, so it only counts as
+    /// talking while there is signal on it (VOX). `signal` is the activity
+    /// detected on its input.
+    fn waits_for_signal(&self, signal: bool) -> bool {
+        self.role == ClientRole::Bridge && self.talk_mode == TalkMode::Open && !signal
+    }
+
     fn active_tx_targets(&self) -> HashSet<AudioTarget> {
         let mut targets = self
             .effective_tx_channels()
@@ -8632,6 +8639,12 @@ async fn status_snapshot(state: &ServerState) -> (Vec<SessionStatus>, StatusMetr
                 });
             }
 
+            let waits_for_signal = session.waits_for_signal(
+                health
+                    .get(&user_id)
+                    .is_some_and(|health| now <= health.active_until),
+            );
+
             SessionStatus {
                 user_id,
                 client_uid: session.client_uid.clone(),
@@ -8666,6 +8679,7 @@ async fn status_snapshot(state: &ServerState) -> (Vec<SessionStatus>, StatusMetr
                     let mut channels = session
                         .effective_tx_channels()
                         .into_iter()
+                        .filter(|_| !waits_for_signal)
                         .collect::<Vec<_>>();
                     channels.sort_unstable();
                     channels
@@ -8756,9 +8770,10 @@ async fn channel_rosters_for_user(
                     let active = health
                         .get(&member_id)
                         .is_some_and(|status| now <= status.active_until);
-                    let keyed = session
-                        .active_tx_targets()
-                        .contains(&AudioTarget::Channel(channel_id));
+                    let keyed = !session.waits_for_signal(active)
+                        && session
+                            .active_tx_targets()
+                            .contains(&AudioTarget::Channel(channel_id));
                     Some(ChannelPresenceMember {
                         user_id: member_id,
                         name: session.name.clone(),
@@ -12555,6 +12570,40 @@ mod tests {
         assert!(!member(2).transmitting);
         assert!(!member(3).keyed);
         assert!(!member(1).keyed);
+    }
+
+    #[tokio::test]
+    async fn open_bridge_line_shows_as_talking_only_with_signal() {
+        let state = ServerState::default();
+        let mut listener = Session::new();
+        listener.listen_channels = [1].into();
+        let mut camera = Session::new();
+        camera.role = ClientRole::Bridge;
+        camera.tx_channels = [1].into();
+        camera.talk_mode = TalkMode::Open;
+        state
+            .sessions
+            .write()
+            .await
+            .extend([(1, listener), (2, camera)]);
+
+        async fn shown(state: &ServerState) -> (bool, Vec<ChannelId>) {
+            let rosters = channel_rosters_for_user(state, 1).await;
+            let roster = rosters.iter().find(|r| r.channel_id == 1).unwrap();
+            let keyed = roster.members.iter().any(|m| m.user_id == 2 && m.keyed);
+            let (sessions, _) = status_snapshot(state).await;
+            let camera = sessions.into_iter().find(|s| s.user_id == 2).unwrap();
+            (keyed, camera.talking_channels)
+        }
+
+        assert_eq!(shown(&state).await, (false, vec![]));
+        let target = AudioTarget::Channel(1);
+        record_input_health(&state, 2, target, &[0; MIX_SAMPLES_PER_FRAME]).await;
+        assert_eq!(shown(&state).await, (false, vec![]));
+        record_input_health(&state, 2, target, &[6000; MIX_SAMPLES_PER_FRAME]).await;
+        assert_eq!(shown(&state).await, (true, vec![1]));
+        tokio::time::sleep(ACTIVE_TALKER_HOLD + Duration::from_millis(50)).await;
+        assert_eq!(shown(&state).await, (false, vec![]));
     }
 
     #[tokio::test]
