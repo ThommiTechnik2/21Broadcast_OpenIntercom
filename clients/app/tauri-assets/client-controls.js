@@ -896,16 +896,21 @@ function renderChannels() {
   }
 }
 
-// Channels stay on the tile grid once seen, so deselecting a channel does not
-// make its tile vanish from the "assigned" view.
+// Channels switched off here keep their key, so that they can be switched on
+// again, as long as the server has them.
 const rememberedRouteChannels = new Set();
 
 function routeTileChannels() {
-  for (const id of displayedChannels()) rememberedRouteChannels.add(id);
   const own = ownChannel();
   // The own channel needs no key: it is always listened to, and calls on it
   // light the caller's key.
-  return orderedChannels([...rememberedRouteChannels].filter(id => id !== own || (state?.tx || []).includes(id)));
+  const ids = new Set([...displayedChannels(), ...[...rememberedRouteChannels].filter(rosterForChannel)]);
+  return orderedChannels([...ids].filter(id => {
+    // Apps start out listening to channel 0 until the server sends their
+    // channels; without a roster the server does not have it.
+    if (id === 0 && !rosterForChannel(0)) return false;
+    return id !== own || (state?.tx || []).includes(id);
+  }));
 }
 
 // --- Reply (auto-reverse) ------------------------------------------------------
@@ -1429,6 +1434,7 @@ function toggleRoute(kind, id) {
   if (kind === 'listen' && id === ownChannel()) return;
   cloneDraftFromState();
   const list = draft[kind];
+  if (list.includes(id)) rememberedRouteChannels.add(id);
   list.includes(id) ? removeNumberFrom(list, id) : addChannelTo(list, id);
   state[kind] = [...list];
   render();
