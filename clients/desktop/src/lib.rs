@@ -594,6 +594,7 @@ pub async fn run_until_shutdown_with_local_api(
     let capture_health_control_tx = control_tx.clone();
     let capture_health_config = Arc::clone(&runtime_config);
     let capture_health_diagnostics = capture_diagnostics.clone();
+    let capture_health_audio = Arc::clone(&audio_settings);
     let capture_health_playback = Arc::clone(&playback);
     let capture_health_telemetry = telemetry_counters.clone();
     let capture_health_latest = Arc::clone(&latest_telemetry);
@@ -611,6 +612,9 @@ pub async fn run_until_shutdown_with_local_api(
                 "running",
                 None,
             );
+            if let Some(audio) = health.audio.as_mut() {
+                audio.speaker_gain = Some(capture_health_audio.speaker_gain());
+            }
             health.uptime_ms = telemetry_started_at
                 .elapsed()
                 .as_millis()

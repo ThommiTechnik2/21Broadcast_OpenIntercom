@@ -498,6 +498,7 @@ async fn main() -> anyhow::Result<()> {
     let telemetry_playback = Arc::clone(&playback);
     let telemetry_counters_task = telemetry_counters.clone();
     let telemetry_latest = Arc::clone(&latest_telemetry);
+    let (mic_gain, speaker_gain) = (args.mic_gain, args.speaker_gain);
     let telemetry_started_at = Instant::now();
     tokio::spawn(async move {
         tokio::time::sleep(Duration::from_secs(1)).await;
@@ -513,6 +514,10 @@ async fn main() -> anyhow::Result<()> {
                 telemetry_playback.lock().unwrap().stats(),
                 telemetry_counters_task.snapshot(),
             );
+            if let Some(audio) = health.audio.as_mut() {
+                audio.mic_gain = Some(mic_gain);
+                audio.speaker_gain = Some(speaker_gain);
+            }
             health.uptime_ms = telemetry_started_at
                 .elapsed()
                 .as_millis()

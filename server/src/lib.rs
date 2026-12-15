@@ -247,6 +247,9 @@ async fn require_http_auth(
 }
 
 pub struct ServerState {
+    /// Held while one client's settings are read, changed and saved. Without
+    /// it, two edits at the same moment would overwrite each other.
+    config_edits: Mutex<()>,
     sessions: RwLock<HashMap<UserId, Session>>,
     sources: RwLock<HashMap<UserId, SourceQueue>>,
     virtual_sources: RwLock<Vec<VirtualAudioSource>>,
@@ -291,6 +294,7 @@ impl ServerState {
             control_clients: RwLock::new(HashMap::new()),
             health: RwLock::new(HashMap::new()),
             alerts: RwLock::new(Vec::new()),
+            config_edits: Mutex::new(()),
             emergency: RwLock::new(None),
             recording: RwLock::new(RecordingState::default()),
             transcription: RwLock::new(LiveTranscriptionState::default()),
@@ -2917,7 +2921,15 @@ fn admin_router(state: Arc<ServerState>, auth: HttpAuthConfig) -> Router {
         .route("/admin/app.js", get(admin_js))
         .route("/admin/style.css", get(admin_css))
         .route("/admin/branding/redline-logo.png", get(admin_logo_png))
+        .route("/admin/remote/", get(admin_remote_index))
+        .route("/admin/remote/client-controls.css", get(admin_remote_css))
+        .route("/admin/remote/client-controls.js", get(admin_remote_js))
+        .route("/admin/remote/client-api.js", get(admin_remote_api_js))
         .route("/admin/api/state", get(admin_state_handler))
+        .route(
+            "/admin/api/clients/:user_id/panel",
+            get(client_panel_handler),
+        )
         .route(
             "/admin/api/clients/:user_id",
             put(put_client_handler)
@@ -3071,6 +3083,72 @@ async fn admin_css() -> impl IntoResponse {
     ([(header::CONTENT_TYPE, "text/css")], ADMIN_CSS)
 }
 
+// The station panel itself, driven through the server instead of the device.
+async fn admin_remote_index() -> Html<&'static str> {
+    Html(PANEL_HTML)
+}
+
+async fn admin_remote_css() -> impl IntoResponse {
+    ([(header::CONTENT_TYPE, "text/css")], PANEL_CSS)
+}
+
+async fn admin_remote_js() -> impl IntoResponse {
+    ([(header::CONTENT_TYPE, "application/javascript")], PANEL_JS)
+}
+
+async fn admin_remote_api_js() -> impl IntoResponse {
+    (
+        [(header::CONTENT_TYPE, "application/javascript")],
+        ADMIN_REMOTE_JS,
+    )
+}
+
+/// What the station's own panel shows right now, plus device gains and levels.
+#[derive(Debug, Serialize)]
+struct ClientPanelResponse {
+    #[serde(flatten)]
+    config: ControlEvent,
+    online: bool,
+    server_connection: &'static str,
+    channel_rosters: Vec<ChannelPresenceRoster>,
+    supported_codecs: Vec<Codec>,
+    telemetry: Option<common::CaptureHealthStatus>,
+    input: common::InputMeterStatus,
+    output: common::OutputMeterStatus,
+}
+
+async fn client_panel_handler(
+    State(state): State<Arc<ServerState>>,
+    AxumPath(user_id): AxumPath<UserId>,
+) -> Result<Json<ClientPanelResponse>, AdminApiError> {
+    // A saved station that has not connected since the server started has no
+    // session yet. Saving a client creates the same placeholder.
+    if !state.sessions.read().await.contains_key(&user_id) {
+        apply_desired_to_live_session_if_any(&state, user_id).await;
+    }
+    let (sessions, _) = status_snapshot(&state).await;
+    let session = sessions
+        .into_iter()
+        .find(|session| session.user_id == user_id);
+    let config = config_event_snapshot(&state, user_id).await;
+    let (Some(session), Some(config)) = (session, config) else {
+        return Err(AdminApiError::BadRequest(format!(
+            "Sprechstelle {user_id} ist nicht eingerichtet und nicht verbunden"
+        )));
+    };
+    let online = session.addr.is_some();
+    Ok(Json(ClientPanelResponse {
+        config,
+        online,
+        server_connection: if online { "connected" } else { "disconnected" },
+        channel_rosters: channel_rosters_for_user(&state, user_id).await,
+        supported_codecs: session.supported_codecs,
+        telemetry: session.capture,
+        input: session.input,
+        output: session.output,
+    }))
+}
+
 async fn admin_logo_png() -> impl IntoResponse {
     ([(header::CONTENT_TYPE, "image/png")], ADMIN_LOGO_PNG)
 }
@@ -3151,6 +3229,7 @@ async fn patch_client_handler(
     AxumPath(user_id): AxumPath<UserId>,
     Json(body): Json<ClientConfigPatch>,
 ) -> Result<Json<DesiredClientConfig>, AdminApiError> {
+    let _edit = state.config_edits.lock().await;
     let mut desired = desired_baseline_for_user(&state, user_id).await;
     if let Some(client_uid) = body.client_uid {
         desired.client_uid = Some(normalize_client_uid(&client_uid, Some(user_id)));
@@ -5012,6 +5091,7 @@ async fn apply_control(state: &ServerState, control: ControlMessage) -> ControlR
             stereo,
             esp32_audio,
         } => {
+            let _edit = state.config_edits.lock().await;
             let baseline = desired_baseline_for_user(state, user_id).await;
             if let Err(message) = validate_config_lockout(
                 &baseline,
@@ -5096,6 +5176,7 @@ async fn apply_control(state: &ServerState, control: ControlMessage) -> ControlR
             if let Err(message) = codec_available_for_user(state, user_id, codec).await {
                 return ControlResponse::Error { message };
             }
+            let _edit = state.config_edits.lock().await;
             let mut desired = desired_baseline_for_user(state, user_id).await;
             desired.codec = codec;
             tracing::info!(user_id, codec = ?desired.codec, "updated edge codec");
@@ -5112,6 +5193,7 @@ async fn apply_control(state: &ServerState, control: ControlMessage) -> ControlR
             {
                 return ControlResponse::Error { message };
             }
+            let _edit = state.config_edits.lock().await;
             let mut desired = desired_baseline_for_user(state, user_id).await;
             desired.talk_mode = mode;
             tracing::info!(user_id, talk_mode = ?desired.talk_mode, "updated talk mode");
@@ -5150,6 +5232,7 @@ async fn apply_control(state: &ServerState, control: ControlMessage) -> ControlR
             {
                 return ControlResponse::Error { message };
             }
+            let _edit = state.config_edits.lock().await;
             let mut desired = desired_baseline_for_user(state, user_id).await;
             desired.priority = active;
             if active && desired.priority_channels.is_empty() {
@@ -10025,6 +10108,10 @@ const ADMIN_RECORDING_HTML: &str = include_str!("../admin/recording.html");
 const ADMIN_ANTENNAS_HTML: &str = include_str!("../admin/antennas.html");
 const ADMIN_SYSTEM_HTML: &str = include_str!("../admin/system.html");
 const ADMIN_JS: &str = include_str!("../admin/app.js");
+const ADMIN_REMOTE_JS: &str = include_str!("../admin/remote.js");
+const PANEL_HTML: &str = include_str!("../../clients/shared-ui/talking/client-controls.html");
+const PANEL_CSS: &str = include_str!("../../clients/shared-ui/talking/client-controls.css");
+const PANEL_JS: &str = include_str!("../../clients/shared-ui/talking/client-controls.js");
 const ADMIN_CSS: &str = include_str!("../admin/style.css");
 const ADMIN_LOGO_PNG: &[u8] = include_bytes!("../admin/branding/redline-logo.png");
 

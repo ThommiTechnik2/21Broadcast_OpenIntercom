@@ -1192,3 +1192,76 @@ async fn send_audio_packet(
     packet.encode(&mut encoded).unwrap();
     socket.send_to(&encoded, server_addr).await.unwrap();
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn admin_remote_view_shows_and_changes_a_station() {
+    let server_socket = Arc::new(UdpSocket::bind("127.0.0.1:0").await.unwrap());
+    let control_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let admin_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let admin_addr = admin_listener.local_addr().unwrap();
+    let server_task = tokio::spawn(server::run_with_options(
+        Arc::clone(&server_socket),
+        control_listener,
+        server::RunOptions {
+            admin_listener: Some(admin_listener),
+            admin_state_file: None,
+            ..Default::default()
+        },
+    ));
+
+    let (status, page) = http_request(admin_addr, "GET", "/admin/remote/?user=12", None).await;
+    assert_eq!(status, 200);
+    assert!(page.contains("client-api.js"));
+    let (status, api) = http_request(admin_addr, "GET", "/admin/remote/client-api.js", None).await;
+    assert_eq!(status, 200);
+    assert!(api.contains("admin-remote"));
+
+    let body = r#"{"name":"Ton","listen":[2],"tx":[3],"vol":{"2":0.1},"codec":"pcm48","talk_mode":"ptt","priority":false}"#;
+    let (status, response) =
+        http_request(admin_addr, "PUT", "/admin/api/clients/12", Some(body)).await;
+    assert_eq!(status, 200, "{response}");
+
+    let (status, panel) =
+        http_request(admin_addr, "GET", "/admin/api/clients/12/panel", None).await;
+    assert_eq!(status, 200, "{panel}");
+    let panel: serde_json::Value = serde_json::from_str(&panel).unwrap();
+    assert_eq!(panel["name"], "Ton");
+    assert_eq!(panel["online"], false);
+    assert!((panel["vol"]["2"].as_f64().unwrap() - 0.1).abs() < 1e-6);
+
+    // Changing one value from the remote view leaves the others alone.
+    let (status, response) = http_request(
+        admin_addr,
+        "PATCH",
+        "/admin/api/clients/12",
+        Some(r#"{"vol":{"2":1.0}}"#),
+    )
+    .await;
+    assert_eq!(status, 200, "{response}");
+    let (_, panel) = http_request(admin_addr, "GET", "/admin/api/clients/12/panel", None).await;
+    let panel: serde_json::Value = serde_json::from_str(&panel).unwrap();
+    assert_eq!(panel["vol"]["2"], 1.0);
+    assert_eq!(panel["name"], "Ton");
+    assert_eq!(panel["tx"][0], 3);
+
+    // Two edits at the same moment must both survive.
+    for round in 0..100 {
+        let gain = f64::from(round) / 100.0;
+        let mode = if round % 2 == 0 { "muted" } else { "ptt" };
+        let vol_body = format!(r#"{{"vol":{{"2":{gain}}}}}"#);
+        let mode_body = format!(r#"{{"talk_mode":"{mode}"}}"#);
+        let path = "/admin/api/clients/12";
+        tokio::join!(
+            http_request(admin_addr, "PATCH", path, Some(&vol_body)),
+            http_request(admin_addr, "PATCH", path, Some(&mode_body)),
+        );
+        let (_, panel) = http_request(admin_addr, "GET", "/admin/api/clients/12/panel", None).await;
+        let panel: serde_json::Value = serde_json::from_str(&panel).unwrap();
+        assert_eq!(panel["talk_mode"], mode);
+        assert!((panel["vol"]["2"].as_f64().unwrap() - gain).abs() < 1e-6);
+    }
+
+    let (status, _) = http_request(admin_addr, "GET", "/admin/api/clients/99/panel", None).await;
+    assert_eq!(status, 400);
+    server_task.abort();
+}

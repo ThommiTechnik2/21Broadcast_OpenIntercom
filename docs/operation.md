@@ -130,6 +130,22 @@ wohin spricht – die Übersicht für EIC bzw. Kommando.
 - Darunter die Liste „**A → Kanal** gehört von …“; hört niemand zu, steht dort
   **„niemand hört zu“**.
 
+### Fernansicht einer Sprechstelle (Admin)
+
+Meldet ein Operator „Ich höre nichts“, klicke auf der Seite *Sprechstellen* in
+der *Geräte-Anmeldung* auf **angemeldet** oder bei der Sprechstelle auf
+**Fernansicht**. Es öffnet sich dieselbe Oberfläche, die der Operator sieht. Das
+geht mit jedem Gerät, auch mit Raspberry Pi und iPhone, weil die Ansicht über
+den Server läuft.
+
+- Oben stehen Lautsprecher und Mikrofon am Gerät, der Ton zur und von der
+  Sprechstelle und gelb alles, was auffällig leise oder aus ist.
+- Regler, *Hören* und *Stumm* wirken sofort an der Sprechstelle, auch wenn sie
+  für den Operator gesperrt sind.
+- Sprechen ist gesperrt: Aus der Ferne öffnet niemand ein fremdes Mikrofon.
+- Lautsprecher und Mikrofon am Gerät werden nur angezeigt. Die
+  Systemlautstärke von Mac oder iPhone kennt der Server nicht.
+
 ### Steuerung per API (Pi, Stream Deck, Skripte)
 
 Desktop- und Pi-Client bieten lokal dieselben Aktionen wie die Oberfläche:
@@ -255,6 +271,22 @@ where – the overview for the EIC or command position.
 - Green frame = the station's own channel.
 - Below: "**A → channel** gehört von …" (heard by); if nobody listens it shows
   **"niemand hört zu"**.
+
+### Remote view of a station (admin)
+
+When an operator reports "I can't hear anything", click **angemeldet**
+(enrolled) under *Geräte-Anmeldung* on the *Sprechstellen* page, or
+**Fernansicht** (remote view) on the station. It opens the same panel the
+operator sees and works for every device, including the Pi and the iPhone,
+because it runs through the server.
+
+- The top shows the device's speaker and mic gain, the audio to and from the
+  station, and in yellow everything that is unusually quiet or off.
+- Knobs, *Hören* and *Stumm* take effect on the station at once, even if they
+  are locked for the operator.
+- Talking is blocked: nobody can open someone else's microphone remotely.
+- Device speaker and mic gain are display only. The server does not know the
+  system volume of a Mac or iPhone.
 
 ### Control via API (Pi, Stream Deck, scripts)
 

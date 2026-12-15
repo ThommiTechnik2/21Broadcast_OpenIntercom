@@ -611,6 +611,12 @@ function renderClientsPage() {
   if (selectedUser) bindClientEditor(buildClientEditorConfig(selectedUser));
 }
 
+function remoteUrl(id) { return `/admin/remote/?user=${encodeURIComponent(id)}`; }
+function deviceStatusHtml(device) {
+  if (device.status === 'rejected') return badge('rejected', 'danger');
+  if (device.status === 'pending') return badge('pending', 'warn');
+  return `<a class="remote-link" href="${remoteUrl(device.user_id)}" target="_blank" title="Fernansicht der Sprechstelle öffnen">${badge('enrolled')} ↗</a>`;
+}
 function deviceRows() {
   return (state.devices || []).map((device) => {
     const uid = device.client_uid || '';
@@ -620,7 +626,7 @@ function deviceRows() {
         ? `<button type="button" data-approve-device="${esc(uid)}">Freigeben</button>`
         : '';
     const actions = `${statusActions}<button type="button" class="danger" data-delete-device="${esc(uid)}">Löschen</button>`;
-    return `<tr><td><code>${esc(uid)}</code></td><td>${esc(clientLabel(device.user_id))}</td><td>${badge(device.status || 'enrolled', device.status === 'rejected' ? 'danger' : device.status === 'pending' ? 'warn' : '')}</td><td>${esc(de(device.role || 'client'))}</td><td>${device.last_seen_ms || '-'}</td><td>${(device.warnings || []).map(esc).join(', ') || '-'}</td><td class="actions">${actions}</td></tr>`;
+    return `<tr><td><code>${esc(uid)}</code></td><td>${esc(clientLabel(device.user_id))}</td><td>${deviceStatusHtml(device)}</td><td>${esc(de(device.role || 'client'))}</td><td>${device.last_seen_ms || '-'}</td><td>${(device.warnings || []).map(esc).join(', ') || '-'}</td><td class="actions">${actions}</td></tr>`;
   }).join('');
 }
 
@@ -1314,7 +1320,7 @@ function clientDetailHtml(userId) {
   const advertisedButtons = clientAdvertisedButtons(live, device);
   const actionTypes = caps.button_action_types || [];
   return `
-    <div class="client-detail-head"><div><h2>Sprechstelle ${esc(clientLabel(userId))}</h2><p class="muted">Fähigkeiten: ${esc(capability.source)}</p></div><button id="close-client-panel" type="button">Schließen</button></div>
+    <div class="client-detail-head"><div><h2>Sprechstelle ${esc(clientLabel(userId))}</h2><p class="muted">Fähigkeiten: ${esc(capability.source)}</p></div><div class="actions"><a class="button-link" href="${remoteUrl(userId)}" target="_blank">Fernansicht ↗</a><button id="close-client-panel" type="button">Schließen</button></div></div>
     <form id="client-form" class="config-form">
       <fieldset><legend>Einrichtung</legend>
         <label>ID<input id="user-id" type="number" min="1" max="65535" value="${cfg.user_id}" required title="Eindeutige Nummer der Sprechstelle."></label>

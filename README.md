@@ -49,6 +49,19 @@ cargo run -p desktop -- --user-id 2
 
 Die Admin-Oberfläche öffnest Du unter `http://127.0.0.1:40002/admin/`.
 
+**Alles auf einmal starten und beenden:**
+
+| | macOS (Doppelklick) | Linux / Terminal |
+| --- | --- | --- |
+| Starten | `greenline-start.command` | `./greenline-start.sh` |
+| Beenden | `greenline-stop.command` | `./greenline-stop.sh` |
+
+Das Startskript liest die Sprechstellen aus `intercom-state.json` und startet
+den Server und alle, die auf diesem Rechner laufen. Handys, Raspberry Pi und
+Beltpacks starten selbst und werden übersprungen. `./greenline-start.sh 1 2`
+startet nur die Sprechstellen 1 und 2, `./greenline-start.sh server` nur den
+Server. Die Protokolle liegen in `target/greenline`.
+
 Für native App, Mobil-Builds, Pi und ESP32 den Anleitungen unten folgen.
 
 ### Bedienung auf einen Blick
@@ -162,6 +175,14 @@ cargo run -p desktop -- --user-id 2
 ```
 
 Open the admin UI at `http://127.0.0.1:40002/admin/`.
+
+**Start and stop everything at once:** double-click `greenline-start.command`
+and `greenline-stop.command` on macOS, or run `./greenline-start.sh` and
+`./greenline-stop.sh` on Linux. The start script reads the stations from
+`intercom-state.json` and starts the server plus every station that runs on
+this computer; phones, Pis and beltpacks start themselves and are skipped.
+`./greenline-start.sh 1 2` starts only stations 1 and 2,
+`./greenline-start.sh server` only the server. Logs are in `target/greenline`.
 
 For the native app, mobile builds, the Pi and the ESP32, follow the guides
 below.
