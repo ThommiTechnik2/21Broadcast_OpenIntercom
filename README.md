@@ -62,6 +62,15 @@ Beltpacks starten selbst und werden übersprungen. `./greenline-start.sh 1 2`
 startet nur die Sprechstellen 1 und 2, `./greenline-start.sh server` nur den
 Server. Die Protokolle liegen in `target/greenline`.
 
+**Server als Dienst auf AlmaLinux 10:** Das Skript baut den Server, öffnet die
+Firewall-Ports und richtet den Start beim Einschalten ein. Die Datei am Ende
+ist freigestellt und übernimmt eine vorhandene Konfiguration. Nach einem
+`git pull` aktualisiert derselbe Aufruf ohne Datei den Server.
+
+```bash
+./server/linux/install-alma.sh intercom-state.json
+```
+
 Für native App, Mobil-Builds, Pi und ESP32 den Anleitungen unten folgen.
 
 ### Bedienung auf einen Blick
@@ -183,6 +192,15 @@ and `greenline-stop.command` on macOS, or run `./greenline-start.sh` and
 this computer; phones, Pis and beltpacks start themselves and are skipped.
 `./greenline-start.sh 1 2` starts only stations 1 and 2,
 `./greenline-start.sh server` only the server. Logs are in `target/greenline`.
+
+**Server as a service on AlmaLinux 10:** the script builds the server, opens the
+firewall ports and starts it at boot. The file argument is optional and imports
+an existing configuration. After a `git pull`, run it again without the file to
+update the server.
+
+```bash
+./server/linux/install-alma.sh intercom-state.json
+```
 
 For the native app, mobile builds, the Pi and the ESP32, follow the guides
 below.

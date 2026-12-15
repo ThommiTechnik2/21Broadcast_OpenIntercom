@@ -1,0 +1,27 @@
+[Unit]
+Description=GreenLine Intercom Server
+Wants=network-online.target
+After=network-online.target avahi-daemon.service
+
+[Service]
+User=greenline
+Group=greenline
+Environment=GREENLINE_SERVER_ARGS= NO_COLOR=1
+EnvironmentFile=-/etc/greenline/server.env
+# Konfiguration und Aufnahmen liegen in /var/lib/greenline.
+StateDirectory=greenline
+StateDirectoryMode=0750
+WorkingDirectory=/var/lib/greenline
+# Die Suche im Netz übernimmt avahi (/etc/avahi/services/greenline.service).
+ExecStart=/opt/greenline/bin/server --disable-discovery $GREENLINE_SERVER_ARGS
+Restart=always
+RestartSec=2
+# Ton hat Vorrang vor anderen Programmen auf diesem Rechner.
+Nice=-10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+
+[Install]
+WantedBy=multi-user.target
