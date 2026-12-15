@@ -96,8 +96,7 @@ der grüne Balken „Mikrofon offen · LIVE“; Antippen schaltet zurück auf PT
 **Lautstärke:** Der Regler stellt immer ein, wie laut **Du hörst**, nie wie laut
 Du sendest. Deine Sendelautstärke ist *Mikrofon-Gain* und gilt für alle Ziele.
 Gehört der Kanal einer Station, regelt er diese Station, egal auf welchem Kanal
-sie ankommt, und alles andere auf ihrem Kanal. Spricht die Station auf ihrem
-eigenen Kanal, wirkt die Einstellung doppelt. Die LED-Reihe zeigt den
+sie ankommt, und alles andere auf ihrem Kanal. Die LED-Reihe zeigt den
 eingestellten Wert, keinen Audiopegel. Der Server speichert die Werte pro
 Sprechstelle. Der Admin kann die Regler über die Option *Lautstärken* sperren.
 
@@ -240,8 +239,7 @@ Several keys can be open at once. *Stumm* (mute) locks talking. In
 **Volume:** the knob always sets how loud **you hear**, never how loud you send.
 Your send level is *Mikrofon-Gain* and applies to every destination. If a
 station owns the channel, the knob sets that station, whichever channel it
-arrives on, and everything else on its channel. If the station talks on its own
-channel, the setting applies twice. The LED row shows the setting, not an audio
+arrives on, and everything else on its channel. The LED row shows the setting, not an audio
 level. The server stores the values per station. The admin can lock the knobs by
 turning off *Lautstärken* (volumes).
 

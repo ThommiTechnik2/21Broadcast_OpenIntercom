@@ -725,6 +725,81 @@ async fn per_talker_gain_applies_after_channel_gain() {
 }
 
 #[tokio::test]
+async fn knob_counts_once_on_the_own_channel_of_a_station() {
+    // A 4-wire talks on its own channel 14 and, in the second round, on the
+    // conference 15. The listener's knob sets station and channel to half.
+    for (channel, expected) in [(14, 500), (15, 250)] {
+        let server_socket = Arc::new(UdpSocket::bind("127.0.0.1:0").await.unwrap());
+        let server_addr = server_socket.local_addr().unwrap();
+        let control_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let control_addr = control_listener.local_addr().unwrap();
+        let state_file = std::env::temp_dir().join(format!(
+            "greenline-knob-{}-{channel}.json",
+            std::process::id()
+        ));
+        let client = |user_id: u16, own: Option<u16>, tx: Vec<u16>, mode: &str| {
+            serde_json::json!({
+                "user_id": user_id, "name": "", "own_channel": own, "listen": [14, 15],
+                "tx": tx, "codec": "pcm16", "talk_mode": mode,
+                "vol": if user_id == 2 { serde_json::json!({"14": 0.5, "15": 0.5}) } else { serde_json::json!({}) },
+                "talker_vol": if user_id == 2 { serde_json::json!({"1": 0.5}) } else { serde_json::json!({}) },
+            })
+        };
+        let state = serde_json::json!({
+            "channels": [{"id": 14, "name": "Mod."}, {"id": 15, "name": "Konferenz"}],
+            "clients": [client(1, Some(14), vec![channel], "open"), client(2, None, vec![], "muted")],
+        });
+        std::fs::write(&state_file, state.to_string()).unwrap();
+        let server_task = tokio::spawn(server::run_with_options(
+            Arc::clone(&server_socket),
+            control_listener,
+            server::RunOptions {
+                admin_state_file: Some(state_file.clone()),
+                ..Default::default()
+            },
+        ));
+        let mut connections = Vec::new();
+        for user_id in [1, 2] {
+            let (mut ws, _) = tokio_tungstenite::connect_async(format!("ws://{control_addr}"))
+                .await
+                .unwrap();
+            let hello = serde_json::json!({
+                "type": "hello", "user_id": user_id, "requested_user_id": user_id,
+                "client_uid": format!("knob-{user_id}"), "codecs": ["pcm16"],
+            });
+            ws.send(Message::Text(hello.to_string())).await.unwrap();
+            ws.next().await.unwrap().unwrap();
+            connections.push(ws);
+        }
+
+        let talker = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        let listener = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        send_registration_packet(&listener, server_addr, 2).await;
+        send_packet(
+            &talker,
+            server_addr,
+            1,
+            channel,
+            1,
+            &[1_000; SAMPLES_PER_FRAME],
+        )
+        .await;
+
+        let mut buf = [0_u8; 512];
+        let len = tokio::time::timeout(Duration::from_secs(2), listener.recv(&mut buf))
+            .await
+            .unwrap()
+            .unwrap();
+        let packet = AudioPacket::decode(&buf[..len]).unwrap();
+        let samples = pcm16_le_bytes_to_samples(&packet.payload).unwrap();
+        assert_steady_level(&samples, expected);
+
+        server_task.abort();
+        let _ = std::fs::remove_file(&state_file);
+    }
+}
+
+#[tokio::test]
 async fn ifb_ducking_does_not_inherit_priority_from_other_channels() {
     let server_socket = Arc::new(UdpSocket::bind("127.0.0.1:0").await.unwrap());
     let server_addr = server_socket.local_addr().unwrap();

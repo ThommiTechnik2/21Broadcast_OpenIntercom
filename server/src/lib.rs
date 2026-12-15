@@ -10005,6 +10005,10 @@ async fn build_mixes(state: &ServerState) -> Vec<MixOutput> {
             )
         })
         .collect::<HashMap<_, _>>();
+    let own_channels = sessions
+        .iter()
+        .filter_map(|(&user_id, session)| Some((user_id, session.own_channel?)))
+        .collect::<HashMap<_, _>>();
     for source in &source_frames {
         if !is_server_virtual_source(source.user_id) {
             continue;
@@ -10206,18 +10210,25 @@ async fn build_mixes(state: &ServerState) -> Vec<MixOutput> {
                     continue;
                 }
 
-                let gain = listener
+                let channel_gain = listener
                     .channel_volumes
                     .get(&channel_id.unwrap_or_default())
                     .copied()
                     .unwrap_or(1.0)
-                    .max(0.0)
-                    * listener
-                        .talker_volumes
-                        .get(&source.user_id)
-                        .copied()
-                        .unwrap_or(1.0)
-                        .max(0.0)
+                    .max(0.0);
+                let listening_gain = match listener.talker_volumes.get(&source.user_id) {
+                    // One knob sets a station and its own channel together, so
+                    // on that channel it must not count twice.
+                    Some(talker_gain)
+                        if channel_id.is_some()
+                            && own_channels.get(&source.user_id) == channel_id.as_ref() =>
+                    {
+                        talker_gain.max(0.0)
+                    }
+                    Some(talker_gain) => channel_gain * talker_gain.max(0.0),
+                    None => channel_gain,
+                };
+                let gain = listening_gain
                     * priority_duck_gain
                     * ifb_duck_gain
                     * direct_duck_gain
