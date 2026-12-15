@@ -45,7 +45,7 @@ Presets und Vorlagen hinweg gleich bleibt.
 
 | Kanal | Name | Zweck |
 | --- | --- | --- |
-| `0` | open | Offener Standard-Intercomkanal für neu angemeldete Bediener. |
+| `0` | open | Offener Standard-Intercomkanal für neu angemeldete Bediener. Wird er gelöscht, bleibt er weg und neue Geräte starten ohne Kanäle. |
 | `1` | Program | Sauberer Programmton für das IFB von Moderatoren/Reportern. Meist von einem Bridge-Eingang. |
 | `2` | Production PL | Regie, Produktion, technische Crew. |
 | `3` | Referee PL | Reguläre GreenLine-Kommunikation des Schiedsrichter-Teams. |
@@ -515,7 +515,7 @@ across presets and templates.
 
 | Channel | Name | Purpose |
 | --- | --- | --- |
-| `0` | open | Default open intercom channel for newly enrolled operators. |
+| `0` | open | Default open intercom channel for newly enrolled operators. Once deleted it stays deleted, and new devices start without channels. |
 | `1` | Program | Clean program audio feed into presenter/reporter IFB. Usually from a bridge input. |
 | `2` | Production PL | Director, producer, technical crew. |
 | `3` | Referee PL | Referee team regular GreenLine talkback. |

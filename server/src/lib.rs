@@ -3497,14 +3497,32 @@ async fn delete_channel_handler(
     State(state): State<Arc<ServerState>>,
     AxumPath(channel_id): AxumPath<ChannelId>,
 ) -> Result<Json<OkResponse>, AdminApiError> {
+    let _edit = state.config_edits.lock().await;
     let admin_snapshot = {
         let mut admin_state = state.admin_state.write().await;
         admin_state
             .channels
             .retain(|channel| channel.id != channel_id);
+        if channel_id == CHANNEL_OPEN {
+            admin_state.clients.iter_mut().for_each(remove_open_channel);
+        }
         admin_state.clone()
     };
     save_admin_state(&state, &admin_snapshot).await?;
+    if channel_id == CHANNEL_OPEN {
+        let live_users = {
+            let mut sessions = state.sessions.write().await;
+            for session in sessions.values_mut() {
+                session.listen_channels.remove(&CHANNEL_OPEN);
+                session.tx_channels.remove(&CHANNEL_OPEN);
+            }
+            sessions.keys().copied().collect::<Vec<_>>()
+        };
+        for user_id in live_users {
+            apply_desired_to_live_session_if_any(&state, user_id).await;
+            push_config_update(&state, user_id).await;
+        }
+    }
     Ok(Json(OkResponse { ok: true }))
 }
 
@@ -5026,6 +5044,7 @@ async fn apply_control(state: &ServerState, control: ControlMessage) -> ControlR
             let user_id = enrollment.user_id;
             let desired = desired_client(state, user_id).await;
             let preconfigured = enrollment.preconfigured || desired.is_some();
+            let open_channel = open_channel_exists(state).await;
             let supported_codecs = normalize_supported_codecs(codecs);
             let advertised_buttons = normalize_button_capabilities(buttons);
             let capabilities = normalize_client_capabilities(capabilities);
@@ -5041,7 +5060,9 @@ async fn apply_control(state: &ServerState, control: ControlMessage) -> ControlR
             if let Some(desired) = desired.as_ref() {
                 apply_desired_to_session_fields(desired, session);
             } else {
-                apply_default_operator_channels_to_session(session);
+                if open_channel {
+                    apply_default_operator_channels_to_session(session);
+                }
                 if !session.supported_codecs.contains(&session.output_codec) {
                     session.output_codec = Codec::Pcm16;
                 }
@@ -5076,9 +5097,9 @@ async fn apply_control(state: &ServerState, control: ControlMessage) -> ControlR
             user_id,
             role,
             name,
-            listen,
-            tx,
-            vol,
+            mut listen,
+            mut tx,
+            mut vol,
             talker_vol,
             codec,
             opus_profile,
@@ -5092,6 +5113,12 @@ async fn apply_control(state: &ServerState, control: ControlMessage) -> ControlR
             esp32_audio,
         } => {
             let _edit = state.config_edits.lock().await;
+            // Clients without stored settings announce channel 0 by default.
+            if !open_channel_exists(state).await {
+                listen.retain(|channel| *channel != CHANNEL_OPEN);
+                tx.retain(|channel| *channel != CHANNEL_OPEN);
+                vol.remove(&CHANNEL_OPEN);
+            }
             let baseline = desired_baseline_for_user(state, user_id).await;
             if let Err(message) = validate_config_lockout(
                 &baseline,
@@ -5436,6 +5463,9 @@ async fn apply_desired_client(
     desired.client_uid = desired
         .client_uid
         .map(|uid| normalize_client_uid(&uid, Some(desired.user_id)));
+    if !open_channel_exists(state).await {
+        remove_open_channel(&mut desired);
+    }
     desired.priority_channels = sorted_unique_channels(desired.priority_channels);
     ensure_own_channel_listen(&mut desired);
     desired.listen = sorted_unique_channels(desired.listen);
@@ -5588,7 +5618,10 @@ fn upsert_template(templates: &mut Vec<ClientTemplateConfig>, template: ClientTe
 }
 
 async fn apply_preset(state: &ServerState, preset: &PresetConfig) -> Result<(), AdminApiError> {
-    let clients = normalize_preset_clients(preset.clients.clone());
+    let mut clients = normalize_preset_clients(preset.clients.clone());
+    if !open_channel_exists(state).await {
+        clients.iter_mut().for_each(remove_open_channel);
+    }
     let admin_snapshot = {
         let mut admin_state = state.admin_state.write().await;
         for desired in &clients {
@@ -6949,7 +6982,6 @@ fn normalize_admin_state(state: &mut PersistedAdminState) {
     if state.channels.is_empty() {
         state.channels = default_workflow_channels();
     }
-    ensure_open_channel(&mut state.channels);
     if state.presets.is_empty() {
         state.presets = default_workflow_presets();
     }
@@ -6959,6 +6991,9 @@ fn normalize_admin_state(state: &mut PersistedAdminState) {
     normalize_channels(&mut state.channels);
     normalize_device_enrollments(&mut state.devices);
     state.clients = normalize_preset_clients(std::mem::take(&mut state.clients));
+    if !has_open_channel(&state.channels) {
+        state.clients.iter_mut().for_each(remove_open_channel);
+    }
     for preset in &mut state.presets {
         preset.id = preset.id.trim().to_string();
         preset.name = preset.name.trim().to_string();
@@ -6987,17 +7022,29 @@ fn normalize_channels(channels: &mut Vec<ChannelConfig>) {
     channels.dedup_by(|left, right| left.id == right.id);
 }
 
-fn ensure_open_channel(channels: &mut Vec<ChannelConfig>) {
-    if let Some(channel) = channels
-        .iter_mut()
-        .find(|channel| channel.id == CHANNEL_OPEN)
-    {
-        if channel.name.trim().is_empty() {
-            channel.name = "open".to_string();
-        }
-    } else {
-        channels.push(channel_config(CHANNEL_OPEN, "open"));
+/// Channel 0 is the start channel for new stations. It is optional: once the
+/// operator deletes it, nobody may end up on it again.
+fn has_open_channel(channels: &[ChannelConfig]) -> bool {
+    channels.iter().any(|channel| channel.id == CHANNEL_OPEN)
+}
+
+fn remove_open_channel(client: &mut DesiredClientConfig) {
+    client.listen.retain(|channel| *channel != CHANNEL_OPEN);
+    client.tx.retain(|channel| *channel != CHANNEL_OPEN);
+    client
+        .priority_channels
+        .retain(|channel| *channel != CHANNEL_OPEN);
+    client
+        .channel_order
+        .retain(|channel| *channel != CHANNEL_OPEN);
+    client.vol.remove(&CHANNEL_OPEN);
+    if client.own_channel == Some(CHANNEL_OPEN) {
+        client.own_channel = None;
     }
+}
+
+async fn open_channel_exists(state: &ServerState) -> bool {
+    has_open_channel(&state.admin_state.read().await.channels)
 }
 
 fn normalize_device_enrollments(devices: &mut Vec<DeviceEnrollment>) {
@@ -8764,6 +8811,9 @@ async fn register_audio_source(
     addr: SocketAddr,
 ) {
     let desired = register_audio_endpoint(state, user_id, codec, addr).await;
+    if matches!(target, AudioTarget::Channel(CHANNEL_OPEN)) && !open_channel_exists(state).await {
+        return;
+    }
     let mut sessions = state.sessions.write().await;
     let session = sessions.entry(user_id).or_insert_with(Session::new);
 
@@ -14432,26 +14482,25 @@ mod tests {
     }
 
     #[test]
-    fn normalize_admin_state_preserves_open_channel_zero() {
+    fn normalize_admin_state_keeps_channel_zero_deleted() {
         let mut state = PersistedAdminState {
             antennas: Vec::new(),
             channels: vec![channel_config(CHANNEL_PROGRAM, "Program")],
             devices: Vec::new(),
-            clients: Vec::new(),
+            clients: vec![DesiredClientConfig::new(5)],
             presets: Vec::new(),
             templates: Vec::new(),
         };
 
         normalize_admin_state(&mut state);
 
-        assert_eq!(
-            state
-                .channels
-                .iter()
-                .map(|channel| (channel.id, channel.name.as_str()))
-                .collect::<Vec<_>>(),
-            vec![(CHANNEL_OPEN, "open"), (CHANNEL_PROGRAM, "Program"),]
-        );
+        assert_eq!(state.channels.len(), 1);
+        assert_eq!(state.channels[0].id, CHANNEL_PROGRAM);
+        assert!(state.clients[0].listen.is_empty());
+        assert!(state.clients[0].tx.is_empty());
+
+        // A fresh installation still starts with it.
+        assert!(has_open_channel(&PersistedAdminState::default().channels));
     }
 
     #[test]

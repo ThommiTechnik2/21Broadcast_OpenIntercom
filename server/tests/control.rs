@@ -1265,3 +1265,76 @@ async fn admin_remote_view_shows_and_changes_a_station() {
     assert_eq!(status, 400);
     server_task.abort();
 }
+
+#[tokio::test]
+async fn deleted_open_channel_stays_away_from_new_and_connected_stations() {
+    let server_socket = Arc::new(UdpSocket::bind("127.0.0.1:0").await.unwrap());
+    let server_addr = server_socket.local_addr().unwrap();
+    let control_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let control_addr = control_listener.local_addr().unwrap();
+    let admin_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let admin_addr = admin_listener.local_addr().unwrap();
+    let server_task = tokio::spawn(server::run_with_options(
+        Arc::clone(&server_socket),
+        control_listener,
+        server::RunOptions {
+            admin_listener: Some(admin_listener),
+            admin_state_file: None,
+            ..Default::default()
+        },
+    ));
+
+    // What a client without stored settings sends when it starts.
+    async fn announce(control_addr: std::net::SocketAddr, user_id: u16) {
+        let (mut ws, _) = tokio_tungstenite::connect_async(format!("ws://{control_addr}"))
+            .await
+            .unwrap();
+        let config = serde_json::json!({
+            "type": "config", "user_id": user_id, "listen": [0], "tx": [0], "vol": {"0": 1.0}
+        });
+        ws.send(Message::Text(config.to_string())).await.unwrap();
+        let response = read_response(&mut ws).await;
+        assert!(matches!(response, ControlResponse::Ack), "{response:?}");
+    }
+    async fn channels(admin_addr: std::net::SocketAddr, user_id: u16) -> (String, String) {
+        let (status, body) = http_request(admin_addr, "GET", "/admin/api/state", None).await;
+        assert_eq!(status, 200);
+        let state: serde_json::Value = serde_json::from_str(&body).unwrap();
+        let session = state["sessions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|session| session["user_id"] == user_id)
+            .unwrap();
+        (session["listen"].to_string(), session["tx"].to_string())
+    }
+    let on_open = ("[0]".to_string(), "[0]".to_string());
+    let nowhere = ("[]".to_string(), "[]".to_string());
+
+    announce(control_addr, 7).await;
+    assert_eq!(channels(admin_addr, 7).await, on_open);
+
+    let (status, _) = http_request(admin_addr, "DELETE", "/admin/api/channels/0", None).await;
+    assert_eq!(status, 200);
+    assert_eq!(channels(admin_addr, 7).await, nowhere);
+
+    announce(control_addr, 8).await;
+    assert_eq!(channels(admin_addr, 8).await, nowhere);
+
+    let socket = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    for seq in 0..5 {
+        send_audio_packet(
+            &socket,
+            server_addr,
+            8,
+            0,
+            seq,
+            &[500; MIX_SAMPLES_PER_FRAME],
+        )
+        .await;
+    }
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    assert_eq!(channels(admin_addr, 8).await, nowhere);
+
+    server_task.abort();
+}
