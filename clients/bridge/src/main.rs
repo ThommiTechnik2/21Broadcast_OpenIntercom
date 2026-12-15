@@ -24,6 +24,8 @@ use tokio::net::UdpSocket;
 use tokio::sync::mpsc;
 use tracing_subscriber::EnvFilter;
 
+mod lines;
+
 #[derive(Debug, Parser)]
 #[command(about = "Generic audio-device bridge for PA, vMix, and production audio feeds")]
 struct Args {
@@ -33,8 +35,18 @@ struct Args {
     server: SocketAddr,
     #[arg(long, default_value = "ws://127.0.0.1:40001")]
     control: String,
-    #[arg(long, required_unless_present = "list_devices")]
+    #[arg(long, required_unless_present_any = ["list_devices", "lines"])]
     user_id: Option<u16>,
+    /// 4-wire lines of a multichannel device: device channels = stations, for
+    /// example 1-8=11-18. Channels and talk mode come from the admin.
+    #[arg(long, value_parser = lines::parse_lines, conflicts_with_all = ["user_id", "mode", "tx_channels", "listen_channels", "stereo"])]
+    lines: Option<lines::LineList>,
+    /// With --lines: level in dBFS above which a line opens (VOX).
+    #[arg(long, default_value_t = -40.0, allow_negative_numbers = true)]
+    vox_db: f32,
+    /// With --lines: channel count of the device, if it cannot be detected.
+    #[arg(long)]
+    device_channels: Option<u16>,
     #[arg(long)]
     client_uid: Option<String>,
     #[arg(long)]
@@ -155,7 +167,10 @@ async fn main() -> anyhow::Result<()> {
         return Ok(());
     }
     resolve_endpoint_args(&mut args)?;
-    run(args).await
+    match args.lines.take() {
+        Some(lines) => lines::run(args, lines).await,
+        None => run(args).await,
+    }
 }
 
 fn resolve_endpoint_args(args: &mut Args) -> anyhow::Result<()> {
@@ -173,35 +188,17 @@ fn resolve_endpoint_args(args: &mut Args) -> anyhow::Result<()> {
     Ok(())
 }
 
-async fn run(args: Args) -> anyhow::Result<()> {
-    let user_id = args.user_id.context("--user-id is required")?;
-    let client_uid =
-        load_or_create_client_uid(args.client_uid.as_deref(), args.identity_file.as_deref())?;
-    let codec = Codec::from(args.codec);
-    let opus_profile = OpusProfile::from(args.opus_profile);
-    let capabilities = ClientCapabilities::bridge();
-    let runtime_config = Arc::new(Mutex::new(ClientConfig {
-        user_id,
-        client_uid,
+fn base_config() -> ClientConfig {
+    ClientConfig {
+        user_id: 0,
+        client_uid: String::new(),
         role: ClientRole::Bridge,
-        name: args.name.clone(),
-        listen: if args.mode.plays() {
-            args.listen_channels.clone()
-        } else {
-            Vec::new()
-        },
-        tx: if args.mode.captures() {
-            args.tx_channels.clone()
-        } else {
-            Vec::new()
-        },
-        codec,
-        opus_profile,
-        talk_mode: if args.mode.captures() {
-            TalkMode::Open
-        } else {
-            TalkMode::Muted
-        },
+        name: String::new(),
+        listen: Vec::new(),
+        tx: Vec::new(),
+        codec: Codec::Pcm48,
+        opus_profile: OpusProfile::Speech48High,
+        talk_mode: TalkMode::Open,
         last_non_muted_talk_mode: TalkMode::Open,
         regular_talk_active: false,
         keyed_channels: Vec::new(),
@@ -223,14 +220,47 @@ async fn run(args: Args) -> anyhow::Result<()> {
         active_alerts: Vec::new(),
         recent_alerts: Vec::new(),
         advertised_buttons: Vec::new(),
-        capabilities: capabilities.clone(),
+        capabilities: ClientCapabilities::bridge(),
         ifb: IfbConfig::default(),
         lockout: ClientLockoutPolicy::default(),
+        stereo: StereoConfig::default(),
+        esp32_audio: Esp32AudioConfig::default(),
+    }
+}
+
+async fn run(args: Args) -> anyhow::Result<()> {
+    let user_id = args.user_id.context("--user-id is required")?;
+    let client_uid =
+        load_or_create_client_uid(args.client_uid.as_deref(), args.identity_file.as_deref())?;
+    let codec = Codec::from(args.codec);
+    let opus_profile = OpusProfile::from(args.opus_profile);
+    let capabilities = ClientCapabilities::bridge();
+    let runtime_config = Arc::new(Mutex::new(ClientConfig {
+        user_id,
+        client_uid,
+        name: args.name.clone(),
+        listen: if args.mode.plays() {
+            args.listen_channels.clone()
+        } else {
+            Vec::new()
+        },
+        tx: if args.mode.captures() {
+            args.tx_channels.clone()
+        } else {
+            Vec::new()
+        },
+        codec,
+        opus_profile,
+        talk_mode: if args.mode.captures() {
+            TalkMode::Open
+        } else {
+            TalkMode::Muted
+        },
         stereo: StereoConfig {
             enabled: args.stereo,
             channel_pan: HashMap::new(),
         },
-        esp32_audio: Esp32AudioConfig::default(),
+        ..base_config()
     }));
 
     let (control_tx, control_rx) = mpsc::channel::<ControlRequest>(16);
@@ -319,6 +349,7 @@ async fn run(args: Args) -> anyhow::Result<()> {
             Arc::clone(&runtime_config),
             mic_rx,
             telemetry_counters.clone(),
+            None,
         )))
     } else {
         None
@@ -407,7 +438,10 @@ async fn run_registration(
         };
         let packet = AudioPacket::registration(user_id, codec, seq.fetch_add(1, Ordering::Relaxed));
         packet.encode(&mut encoded)?;
-        socket.send(&encoded).await?;
+        // A server restart must not end the bridge.
+        if let Err(err) = socket.send(&encoded).await {
+            tracing::warn!(user_id, %err, "audio registration failed; retrying");
+        }
     }
 }
 
@@ -517,6 +551,7 @@ async fn run_capture_sender(
     config: Arc<Mutex<ClientConfig>>,
     mut mic_rx: mpsc::Receiver<Vec<i16>>,
     telemetry: ClientTelemetryCounters,
+    mut vox: Option<lines::Vox>,
 ) -> anyhow::Result<()> {
     let seq = AtomicU16::new(0);
     let timestamp = AtomicU32::new(0);
@@ -527,6 +562,9 @@ async fn run_capture_sender(
     };
     let mut encoder = AudioEncoder::new(current_codec, current_profile)?;
     while let Some(frame) = mic_rx.recv().await {
+        if vox.as_mut().is_some_and(|vox| !vox.is_open(&frame)) {
+            continue;
+        }
         let (targets, codec, profile, user_id) = {
             let config = config.lock().unwrap();
             (
@@ -572,7 +610,7 @@ async fn run_capture_sender(
                 Ok(_) => telemetry.record_tx_packet(),
                 Err(err) => {
                     telemetry.record_tx_send_failure();
-                    return Err(err.into());
+                    tracing::debug!(user_id, %err, "audio packet not sent");
                 }
             }
         }
@@ -589,7 +627,14 @@ async fn run_playback_receiver(
     let mut decoder = AudioDecoder::default();
     let mut buf = vec![0_u8; common::MAX_PACKET_BYTES];
     loop {
-        let len = socket.recv(&mut buf).await?;
+        let len = match socket.recv(&mut buf).await {
+            Ok(len) => len,
+            Err(err) => {
+                tracing::debug!(%err, "audio receive failed; retrying");
+                tokio::time::sleep(Duration::from_millis(100)).await;
+                continue;
+            }
+        };
         let packet = match AudioPacket::decode(&buf[..len]) {
             Ok(packet) => {
                 telemetry.record_udp_rx_packet();
@@ -894,39 +939,10 @@ mod tests {
         ClientConfig {
             user_id: 90,
             client_uid: "bridge-test".to_string(),
-            role: ClientRole::Bridge,
             name: "Program Bridge".to_string(),
             listen: vec![30],
             tx: vec![20],
-            codec: Codec::Pcm48,
-            opus_profile: OpusProfile::Speech48High,
-            talk_mode: TalkMode::Open,
-            last_non_muted_talk_mode: TalkMode::Open,
-            regular_talk_active: false,
-            keyed_channels: Vec::new(),
-            latched_channels: Vec::new(),
-            own_channel: None,
-            channel_order: Vec::new(),
-            priority: false,
-            priority_channels: Vec::new(),
-            processing: ProcessingConfig::default(),
-            channel_rosters: Vec::new(),
-            emergency: None,
-            vol: HashMap::new(),
-            talker_vol: HashMap::new(),
-            buttons: Vec::new(),
-            active_buttons: Vec::new(),
-            active_direct_calls: Vec::new(),
-            last_direct_caller: None,
-            direct_call_history: Vec::new(),
-            active_alerts: Vec::new(),
-            recent_alerts: Vec::new(),
-            advertised_buttons: Vec::new(),
-            capabilities: ClientCapabilities::default(),
-            ifb: IfbConfig::default(),
-            lockout: ClientLockoutPolicy::default(),
-            stereo: StereoConfig::default(),
-            esp32_audio: Esp32AudioConfig::default(),
+            ..base_config()
         }
     }
 
@@ -994,5 +1010,15 @@ mod tests {
         assert_eq!(args.listen_channels, vec![1]);
         assert_eq!(args.input_device.as_deref(), Some("BlackHole"));
         assert_eq!(args.note, "program feed");
+    }
+
+    #[test]
+    fn bridge_cli_takes_lines_instead_of_a_station() {
+        let args =
+            Args::try_parse_from(["bridge", "--lines", "1-8=11-18", "--vox-db", "-45"]).unwrap();
+        assert!(args.lines.is_some());
+        assert_eq!(args.vox_db, -45.0);
+        assert!(Args::try_parse_from(["bridge", "--lines", "1=11", "--user-id", "9"]).is_err());
+        assert!(Args::try_parse_from(["bridge"]).is_err());
     }
 }

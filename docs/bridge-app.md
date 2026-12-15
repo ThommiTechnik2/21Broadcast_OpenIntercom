@@ -112,6 +112,42 @@ Routen anlegen:
 Für kabelgebundene/lokale Audioqualität zuerst `pcm48` verwenden. Opus-Profile
 nutzen, wenn Netzwerkbandbreite wichtiger ist als bestmögliche Qualität.
 
+### 4-Draht-Leitungen: Kameras als Matrix-Ports
+
+Für Kameras und andere 4-Draht-Geräte startest Du das Programm `bridge` direkt,
+ohne die Bridge-App. Es öffnet ein Mehrkanalgerät (zum Beispiel eine
+Dante-Karte) einmal und meldet jeden Gerätekanal als eigene Sprechstelle an:
+
+```sh
+cargo run --release -p bridge -- --list-devices
+cargo run --release -p bridge -- --server-host 192.0.2.10 \
+  --input-device Dante --output-device Dante --lines 1-8=11-18
+```
+
+`1-8=11-18` heißt: Gerätekanal 1 bis 8 gehören zu den Sprechstellen 11 bis 18,
+jeweils Eingang (von der Kamera) und Ausgang (zur Kamera). Einzelne Leitungen
+kommen mit Komma dazu: `1-8=11-18,10=30`.
+
+Alles andere stellst Du im Admin an der Sprechstelle ein:
+
+| Einstellung | Wert für eine Kamera |
+| --- | --- |
+| Rolle | Bridge |
+| Eigener Kanal | der Einzelkanal der Kamera, z. B. „Kam 3 P“ |
+| Hören und Sprechen | die Konferenz, z. B. „Kamera Produktion“ |
+| Sprechmodus | Offen |
+
+Alle Kameras der Konferenz hören sich gegenseitig, nur nicht sich selbst.
+
+- **Vox:** Eine Leitung sendet erst, wenn ihr Signal über -40 dBFS liegt, und
+  schließt eine halbe Sekunde danach. `--vox-db -50` macht sie empfindlicher.
+- **Pegel:** `--input-gain` und `--output-gain` gelten für alle Leitungen.
+- **Karten mit mehr als 32 Kanälen** erkennt Linux hier nicht von selbst. Gib
+  die Kanalzahl an, zum Beispiel `--device-channels 64`.
+- **Ausfall:** Einen Server-Neustart überbrückt die Bridge von selbst.
+  Verschwindet das Audiogerät, beendet sie sich nach wenigen Sekunden mit einer
+  Fehlermeldung, damit ein Dienst sie neu starten kann.
+
 ### Sichtbarkeit im Admin
 
 Bridge-Routen erscheinen weiterhin als normale Clients mit der Rolle `bridge`.
@@ -257,6 +293,42 @@ Create routes:
 
 Use `pcm48` first for wired/local audio quality. Use Opus profiles when network
 bandwidth matters more than absolute quality.
+
+### 4-Wire Lines: Cameras as Matrix Ports
+
+For cameras and other 4-wire equipment, run the `bridge` program directly,
+without the Bridge App. It opens one multichannel device (a Dante card, for
+example) once and registers every device channel as its own station:
+
+```sh
+cargo run --release -p bridge -- --list-devices
+cargo run --release -p bridge -- --server-host 192.0.2.10 \
+  --input-device Dante --output-device Dante --lines 1-8=11-18
+```
+
+`1-8=11-18` means: device channels 1 to 8 belong to stations 11 to 18, each with
+its input (from the camera) and output (to the camera). Add single lines with a
+comma: `1-8=11-18,10=30`.
+
+Everything else is set at the station in the admin UI:
+
+| Setting | Value for a camera |
+| --- | --- |
+| Role | Bridge |
+| Own channel | the camera's single channel, e.g. "Kam 3 P" |
+| Listen and talk | the conference, e.g. "Kamera Produktion" |
+| Talk mode | Open |
+
+All cameras on the conference hear each other, but never themselves.
+
+- **VOX:** a line sends only while its signal is above -40 dBFS and closes half
+  a second later. `--vox-db -50` makes it more sensitive.
+- **Levels:** `--input-gain` and `--output-gain` apply to all lines.
+- **Cards with more than 32 channels** are not detected on Linux. Give the
+  channel count, for example `--device-channels 64`.
+- **Failures:** the bridge survives a server restart. If the audio device
+  disappears, it exits with an error after a few seconds so that a service can
+  restart it.
 
 ### Admin Visibility
 

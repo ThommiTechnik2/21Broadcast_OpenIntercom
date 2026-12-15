@@ -4418,7 +4418,8 @@ fn bridge_status_warnings(session: &SessionStatus) -> Vec<AdminWarning> {
         let listen = bridge.listen.iter().copied().collect::<HashSet<_>>();
         let mut overlap = tx.intersection(&listen).copied().collect::<Vec<_>>();
         overlap.sort_unstable();
-        if !overlap.is_empty() {
+        // 4-wire lines have their own channel and share a conference on purpose.
+        if !overlap.is_empty() && session.own_channel.is_none() {
             warnings.push(AdminWarning {
                 user_id: session.user_id,
                 message: format!(
@@ -4471,7 +4472,10 @@ fn workflow_validation_warnings(admin_state: &PersistedAdminState) -> Vec<AdminW
             });
         }
 
-        if is_bridge {
+        // A station with its own channel is a 4-wire line (camera, OB truck). It
+        // talks and listens on the same conference on purpose, and the mix
+        // never contains its own signal.
+        if is_bridge && client.own_channel.is_none() {
             let tx = client.tx.iter().copied().collect::<HashSet<_>>();
             let listen = client.listen.iter().copied().collect::<HashSet<_>>();
             let mut overlap = tx.intersection(&listen).copied().collect::<Vec<_>>();
@@ -14550,6 +14554,26 @@ mod tests {
 
         // A fresh installation still starts with it.
         assert!(has_open_channel(&PersistedAdminState::default().channels));
+    }
+
+    #[test]
+    fn four_wire_line_may_talk_and_listen_on_its_conference() {
+        let mut camera = DesiredClientConfig::new(11);
+        camera.role = ClientRole::Bridge;
+        camera.name = "Kamera 1".to_string();
+        camera.listen = vec![1, 15];
+        camera.tx = vec![1];
+        camera.talk_mode = TalkMode::Open;
+        camera.own_channel = Some(15);
+        let mut state = PersistedAdminState {
+            clients: vec![camera],
+            ..PersistedAdminState::default()
+        };
+        assert_eq!(workflow_validation_warnings(&state).len(), 0);
+
+        // Without an own channel it is an ordinary bridge again.
+        state.clients[0].own_channel = None;
+        assert_eq!(workflow_validation_warnings(&state).len(), 1);
     }
 
     #[test]
