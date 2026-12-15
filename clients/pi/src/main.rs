@@ -40,8 +40,11 @@ use tokio::net::UdpSocket;
 use tokio::sync::{mpsc, oneshot};
 use tracing_subscriber::EnvFilter;
 
+mod discovery;
+
 #[derive(Debug, Parser)]
 struct Args {
+    /// Address of the server. Empty or "auto" searches the network for it.
     #[arg(long)]
     server_host: Option<String>,
     #[arg(long, default_value = "127.0.0.1:40000")]
@@ -733,8 +736,18 @@ fn resolve_endpoint_args(args: &mut Args) -> anyhow::Result<()> {
     let Some(server_host) = args.server_host.as_deref() else {
         return Ok(());
     };
-    let endpoint = ClientServerEndpoint::new(server_host)?;
     let default_control = format!("ws://{DEFAULT_SERVER_HOST}:{DEFAULT_CONTROL_PORT}");
+    if discovery::wanted(server_host) {
+        let found = discovery::find_server()?;
+        if args.server == client_core::default_audio_addr() {
+            args.server = found.audio;
+        }
+        if args.control == default_control {
+            args.control = format!("ws://{}", found.control);
+        }
+        return Ok(());
+    }
+    let endpoint = ClientServerEndpoint::new(server_host)?;
     if args.server == client_core::default_audio_addr() {
         args.server = endpoint.resolve_audio_addr()?;
     }

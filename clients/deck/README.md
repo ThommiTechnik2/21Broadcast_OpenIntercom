@@ -33,7 +33,8 @@ Der eigene Kanal wird immer gehört und lässt sich nicht abschalten.
    cd greenline-pi
    sudo ./install.sh
    ```
-3. Server-Adresse und Headset in `/etc/greenline/greenline.env` eintragen.
+3. Headset in `/etc/greenline/greenline.env` eintragen. Die Server-Adresse
+   (`GREENLINE_SERVER`) darf leer bleiben, siehe unten.
 4. Dienste starten:
    ```sh
    sudo systemctl restart greenline-pi greenline-deck
@@ -44,6 +45,15 @@ Der eigene Kanal wird immer gehört und lässt sich nicht abschalten.
 `install.sh` legt die Programme nach `/opt/greenline`, installiert die
 udev-Regel (Zugriff aufs Stream Deck ohne Root) und zwei systemd-Dienste,
 die beim Booten starten. Logs: `journalctl -u greenline-deck -f`.
+
+**Server finden:** Ist `GREENLINE_SERVER` leer, sucht der Pi den Server per
+mDNS. Das klappt nur im selben Netz, nicht über VLANs oder Router hinweg. Er
+merkt sich den Server und wartet nach dem Einschalten bis zu einer Minute auf
+ihn, bevor er einen anderen nimmt. Findet er mehrere unbekannte, verbindet er
+sich nicht und meldet das im Protokoll (`journalctl -u greenline-pi -f`). Für
+feste Plätze in der Produktion ist eine eingetragene Adresse sicherer. Den
+gemerkten Server vergisst er, wenn Du `~/.config/intercom-suite/last-server`
+löschst.
 
 ### Selbst bauen
 
@@ -82,7 +92,8 @@ The own channel is always listened and cannot be switched off.
    cd greenline-pi
    sudo ./install.sh
    ```
-3. Set the server address and headset in `/etc/greenline/greenline.env`.
+3. Set the headset in `/etc/greenline/greenline.env`. The server address
+   (`GREENLINE_SERVER`) may stay empty, see below.
 4. Start the services:
    ```sh
    sudo systemctl restart greenline-pi greenline-deck
@@ -93,6 +104,14 @@ The own channel is always listened and cannot be switched off.
 `install.sh` puts the programs in `/opt/greenline`, installs the udev rule
 (Stream Deck access without root) and two systemd services that start at
 boot. Logs: `journalctl -u greenline-deck -f`.
+
+**Finding the server:** with an empty `GREENLINE_SERVER` the Pi searches for the
+server by mDNS. This works within one network only, not across VLANs or routers.
+The Pi remembers its server and waits up to a minute for it after power-up
+before using another one. If it finds several unknown servers, it does not
+connect and says so in the log (`journalctl -u greenline-pi -f`). For fixed
+positions in a production, a configured address is safer. Delete
+`~/.config/intercom-suite/last-server` to make it forget the server.
 
 ### Building yourself
 
