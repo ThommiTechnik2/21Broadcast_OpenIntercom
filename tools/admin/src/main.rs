@@ -402,6 +402,11 @@ fn print_response(response: ControlResponse) -> anyhow::Result<()> {
         ControlResponse::Error { message } => {
             bail!("{message}");
         }
+        ControlResponse::Antenna {
+            enrollment, name, ..
+        } => {
+            println!("antenna name={name} enrollment={enrollment:?}");
+        }
         ControlResponse::Status { sessions, metrics } => {
             println!(
                 "metrics\taudio_rx={}\tmalformed_drop={}\tdecode_err={}\tframes={}\tqueued={}\tqueue_drop={}\texpired_queues={}\tmixed_tx={}\tencode_err={}\tcontrol_rx={}",

@@ -3,6 +3,7 @@ let selectedUser = null;
 let refreshTimer = null;
 let recordingModelTouched = false;
 let clientEditorDirty = false;
+let editingAntenna = null;
 let clientTypeDefaults = {};
 try { clientTypeDefaults = JSON.parse(window.localStorage.getItem('redline.clientTypeDefaults') || '{}'); } catch { clientTypeDefaults = {}; }
 
@@ -500,14 +501,18 @@ function renderPage() {
   if (page === 'presets') return renderPresetsPage();
   if (page === 'calls') return renderCallsPage();
   if (page === 'recording') return renderRecordingPage();
+  if (page === 'antennas') return renderAntennasPage();
   if (page === 'system') return renderSystemPage();
   return renderDashboardPage();
 }
 
 function renderWarnings(limit = 8) {
-  const warnings = state.warnings || [];
+  const warnings = [
+    ...antennaWarnings(),
+    ...(state.warnings || []).map((warn) => ({ label: clientLabel(warn.user_id), message: warn.message })),
+  ];
   if (!warnings.length) return '<div class="muted">No warnings.</div>';
-  return warnings.slice(0, limit).map((warn) => `<div class="warn-box"><strong>${esc(clientLabel(warn.user_id))}</strong>: ${esc(warn.message)}</div>`).join('');
+  return warnings.slice(0, limit).map((warn) => `<div class="warn-box"><strong>${esc(warn.label)}</strong>: ${esc(warn.message)}</div>`).join('');
 }
 function renderAlertTable(alerts = state.active_alerts || [], actions = false) {
   const rows = alerts.map((alert) => `<tr>
@@ -524,9 +529,10 @@ function renderDashboardPage() {
   const talking = (state.sessions || []).filter((s) => s.input?.active).length;
   const rec = state.recording || {};
   root().innerHTML = `
-    <div class="grid four">
+    <div class="grid five">
       <section class="card metric"><span class="muted">Online clients</span><strong>${online}</strong><span>${mergedUsers().length} configured or live</span></section>
       <section class="card metric"><span class="muted">Active talkers</span><strong>${talking}</strong><span>based on input RMS</span></section>
+      ${antennaMetricHtml()}
       <section class="card metric"><span class="muted">Alerts</span><strong>${(state.active_alerts || []).length}</strong><span>${(state.recent_alerts || []).length} recent</span></section>
       <section class="card metric"><span class="muted">Recording</span><strong>${rec.active ? 'On' : 'Off'}</strong><span>${rec.active ? esc(rec.session_id || '') : 'inactive'}</span></section>
     </div>
@@ -615,6 +621,115 @@ async function deleteDevice(uid) {
   if (!window.confirm(`Delete device enrollment ${uid}? The client configuration stays, but this device will need to enroll again.`)) return;
   try {
     await api(`/devices/${encodeURIComponent(uid)}`, { method: 'DELETE' });
+    await refresh();
+  } catch (err) {
+    showError(err);
+  }
+}
+
+function antennaLabel(antenna) { return antenna.name || antenna.antenna_uid; }
+function enrolledAntennas() { return (state.antennas || []).filter((item) => item.enrollment === 'enrolled'); }
+const ANTENNA_STATES = {
+  connected: ['connected', ''],
+  radio_fault: ['radio fault', 'warn'],
+  no_radio: ['no radio module', 'warn'],
+  offline: ['offline', 'danger'],
+  pending: ['waiting for approval', 'warn'],
+  rejected: ['rejected', 'offline'],
+};
+const ANTENNA_RADIO = { ok: 'OK', fault: 'not responding', not_installed: 'not installed', unknown: 'unknown' };
+function antennaBadge(antenna) {
+  const [text, cls] = ANTENNA_STATES[antenna.state] || [antenna.state, 'warn'];
+  return badge(text, cls);
+}
+function antennaWarnings() {
+  return (state.antennas || [])
+    .filter((item) => item.state !== 'connected' && item.state !== 'rejected')
+    .sort((a, b) => (a.state === 'pending') - (b.state === 'pending'))
+    .map((item) => ({ label: `Antenna ${antennaLabel(item)}`, message: (ANTENNA_STATES[item.state] || [item.state])[0] }));
+}
+function antennaMetricHtml() {
+  const enrolled = enrolledAntennas();
+  const online = enrolled.filter((item) => item.state !== 'offline').length;
+  const faults = enrolled.filter((item) => item.state === 'radio_fault').length;
+  const pending = (state.antennas || []).filter((item) => item.enrollment === 'pending').length;
+  const notes = [];
+  if (faults) notes.push(`${faults} radio fault`);
+  if (pending) notes.push(`${pending} waiting for approval`);
+  const detail = notes.join(', ') || (enrolled.length ? 'online' : 'none set up');
+  return `<section class="card metric"><span class="muted">Antennas</span><strong>${online} / ${enrolled.length}</strong><span><a href="/admin/antennas/">${esc(detail)}</a></span></section>`;
+}
+function agoText(ms) {
+  if (ms == null) return '-';
+  const seconds = Math.round(ms / 1000);
+  if (seconds < 5) return 'just now';
+  if (seconds < 60) return `${seconds} s ago`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)} min ago`;
+  if (seconds < 86400) return `${Math.floor(seconds / 3600)} h ago`;
+  return `${Math.floor(seconds / 86400)} d ago`;
+}
+function antennaBeltpacksHtml(antenna) {
+  const links = antenna.report?.beltpacks || [];
+  if (!antenna.report) return '-';
+  const title = links.map((link) => {
+    const device = deviceByUid(link.client_uid);
+    const parts = [device ? clientLabel(device.user_id) : link.client_uid];
+    if (link.rssi_dbm != null) parts.push(`${link.rssi_dbm} dBm`);
+    if (link.loss_percent != null) parts.push(`${Number(link.loss_percent).toFixed(1)}% loss`);
+    return parts.join(', ');
+  }).join(' | ');
+  return `<span title="${esc(title)}">${links.length}</span>`;
+}
+function antennaRow(antenna) {
+  const uid = esc(antenna.antenna_uid);
+  const editing = editingAntenna === antenna.antenna_uid;
+  const report = antenna.report;
+  const radio = report
+    ? `${ANTENNA_RADIO[report.radio?.state] || 'unknown'}${report.radio?.temperature_c != null ? `, ${Number(report.radio.temperature_c).toFixed(0)} °C` : ''}`
+    : '-';
+  const buttons = [];
+  if (editing) {
+    buttons.push(`<button type="button" class="primary" data-antenna-save="${uid}">Save</button>`, '<button type="button" data-antenna-cancel>Cancel</button>');
+  } else {
+    if (antenna.enrollment !== 'enrolled') buttons.push(`<button type="button" class="primary" data-antenna-approve="${uid}">Approve</button>`);
+    if (antenna.enrollment === 'pending') buttons.push(`<button type="button" data-antenna-reject="${uid}">Reject</button>`);
+    if (antenna.online) buttons.push(`<button type="button" data-antenna-identify="${uid}">${antenna.identify ? 'Blinking…' : 'Identify'}</button>`);
+    buttons.push(`<button type="button" data-antenna-edit="${uid}">Edit</button>`, `<button type="button" class="danger" data-antenna-delete="${uid}">Delete</button>`);
+  }
+  const name = editing
+    ? `<input id="antenna-name" type="text" maxlength="48" aria-label="Antenna name" value="${esc(antenna.name)}">`
+    : `<strong>${esc(antennaLabel(antenna))}</strong>${antenna.name ? `<br><code>${uid}</code>` : ''}`;
+  const location = editing
+    ? `<input id="antenna-location" type="text" maxlength="80" aria-label="Antenna location" value="${esc(antenna.location)}">`
+    : esc(antenna.location || '-');
+  return `<tr><td>${name}</td><td>${location}</td><td>${antennaBadge(antenna)}</td><td>${esc(radio)}</td><td>${antennaBeltpacksHtml(antenna)}</td><td>${esc(report?.ip || '-')}</td><td>${agoText(antenna.last_seen_age_ms)}</td><td>${esc(report?.firmware || '-')}</td><td class="actions">${buttons.join('')}</td></tr>`;
+}
+function renderAntennasPage() {
+  const rows = (state.antennas || []).map(antennaRow).join('');
+  root().innerHTML = `
+    <section class="card">
+      <div class="card-head"><h2>Antennas</h2><span class="muted">${enrolledAntennas().filter((item) => item.online).length} / ${enrolledAntennas().length} online</span></div>
+      <div class="table-wrap"><table><thead><tr><th>Name</th><th>Location</th><th>Status</th><th>Radio</th><th>Beltpacks</th><th>IP</th><th>Last Seen</th><th>Firmware</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="9" class="muted">No antennas yet. A new antenna appears here as soon as it reaches the server.</td></tr>'}</tbody></table></div>
+      <p class="muted">Radio and beltpack values come from the last report of each antenna. "OK" means the radio module reports that it runs; only a linked beltpack proves reception.</p>
+    </section>`;
+  const on = (name, handler) => root().querySelectorAll(`[data-antenna-${name}]`).forEach((button) => {
+    button.onclick = () => handler(button.getAttribute(`data-antenna-${name}`));
+  });
+  on('approve', (uid) => antennaRequest(uid, 'PATCH', { status: 'enrolled' }));
+  on('reject', (uid) => antennaRequest(uid, 'PATCH', { status: 'rejected' }));
+  on('identify', (uid) => antennaRequest(`${uid}/identify`, 'POST', {}));
+  on('delete', (uid) => {
+    if (window.confirm(`Delete antenna ${uid}? If it is still running, it will show up again and wait for approval.`)) antennaRequest(uid, 'DELETE');
+  });
+  on('edit', (uid) => { editingAntenna = uid; renderAntennasPage(); $('antenna-name')?.focus(); });
+  on('cancel', () => { editingAntenna = null; renderAntennasPage(); });
+  on('save', (uid) => antennaRequest(uid, 'PATCH', { name: $('antenna-name').value, location: $('antenna-location').value }));
+}
+async function antennaRequest(path, method, body) {
+  try {
+    const encoded = path.split('/').map(encodeURIComponent).join('/');
+    await api(`/antennas/${encoded}`, { method, ...(body ? { body: JSON.stringify(body) } : {}) });
+    editingAntenna = null;
     await refresh();
   } catch (err) {
     showError(err);
@@ -1851,5 +1966,5 @@ function pageFormBusy() {
   return Boolean((channelId && channelId.value) || (channelName && channelName.value));
 }
 refreshTimer = window.setInterval(() => {
-  if (!modalRoot().innerHTML && !clientEditorDirty && !(page === 'clients' && selectedUser) && !pageFormBusy()) refresh().catch(console.warn);
+  if (!modalRoot().innerHTML && !clientEditorDirty && !editingAntenna && !(page === 'clients' && selectedUser) && !pageFormBusy()) refresh().catch(console.warn);
 }, 1000);

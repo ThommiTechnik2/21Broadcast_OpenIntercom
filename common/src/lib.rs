@@ -499,7 +499,62 @@ pub enum ControlMessage {
         #[serde(default)]
         duck: bool,
     },
+    /// Periodic report from a radio antenna. Antennas are infrastructure, not
+    /// talk clients: they have no user ID and never join the mix.
+    AntennaStatus {
+        report: AntennaReport,
+    },
     Status,
+}
+
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum AntennaRadioState {
+    /// Radio chip answers, its firmware runs and it transmits.
+    Ok,
+    /// Radio chip is expected but does not answer or does not transmit.
+    Fault,
+    /// Antenna head without a radio module.
+    NotInstalled,
+    #[default]
+    #[serde(other)]
+    Unknown,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+pub struct AntennaRadioStatus {
+    #[serde(default)]
+    pub state: AntennaRadioState,
+    /// Time since the radio last received anything.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_rx_ms: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub temperature_c: Option<f32>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+pub struct AntennaBeltpackLink {
+    #[serde(default)]
+    pub client_uid: ClientUid,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rssi_dbm: Option<i16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub loss_percent: Option<f32>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+pub struct AntennaReport {
+    pub antenna_uid: String,
+    #[serde(default)]
+    pub firmware: String,
+    #[serde(default)]
+    pub uptime_s: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ip: Option<String>,
+    #[serde(default)]
+    pub radio: AntennaRadioStatus,
+    #[serde(default)]
+    pub beltpacks: Vec<AntennaBeltpackLink>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -1732,6 +1787,18 @@ pub enum ControlResponse {
     Ack,
     Error {
         message: String,
+    },
+    /// Answer to every antenna report; carries what the antenna shows on its
+    /// display.
+    Antenna {
+        enrollment: EnrollmentStatus,
+        #[serde(default)]
+        name: String,
+        #[serde(default)]
+        location: String,
+        /// True while the antenna should blink so it can be found on site.
+        #[serde(default)]
+        identify: bool,
     },
     Status {
         sessions: Vec<SessionStatus>,

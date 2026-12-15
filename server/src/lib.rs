@@ -18,7 +18,7 @@ use axum::extract::{Path as AxumPath, State};
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::middleware::{self, Next};
 use axum::response::{Html, IntoResponse, Response};
-use axum::routing::{get, post, put};
+use axum::routing::{get, patch, post, put};
 use axum::{Json, Router};
 use base64::{engine::general_purpose::STANDARD as BASE64_STANDARD, Engine as _};
 use common::{
@@ -44,7 +44,7 @@ use sha2::{Digest, Sha256};
 use tokio::io::AsyncWriteExt;
 use tokio::net::{TcpListener, UdpSocket};
 use tokio::process::Command;
-use tokio::sync::{mpsc, RwLock, Semaphore};
+use tokio::sync::{mpsc, Mutex, RwLock, Semaphore};
 use tokio::task::JoinHandle;
 use tokio_tungstenite::tungstenite::{error::ProtocolError, Error as WsError, Message};
 
@@ -60,6 +60,7 @@ use webrtc_audio_processing::config::{
 #[cfg(feature = "transcription-whisper")]
 use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters};
 
+mod antennas;
 #[cfg(all(feature = "processing-deepfilternet-coreml", target_os = "macos"))]
 mod deepfilternet_coreml;
 mod discovery;
@@ -264,8 +265,10 @@ pub struct ServerState {
     next_tts_id: AtomicU64,
     admin_state: RwLock<PersistedAdminState>,
     admin_state_file: Option<PathBuf>,
+    admin_state_save: Mutex<()>,
     enrollment_policy: EnrollmentPolicy,
     metrics: Metrics,
+    antennas: RwLock<HashMap<String, antennas::RuntimeAntenna>>,
 }
 
 impl Default for ServerState {
@@ -301,8 +304,10 @@ impl ServerState {
             next_tts_id: AtomicU64::new(1),
             admin_state: RwLock::new(admin_state),
             admin_state_file,
+            admin_state_save: Mutex::new(()),
             enrollment_policy,
             metrics: Metrics::default(),
+            antennas: RwLock::new(HashMap::new()),
         }
     }
 
@@ -891,6 +896,8 @@ struct PersistedAdminState {
     presets: Vec<PresetConfig>,
     #[serde(default)]
     templates: Vec<ClientTemplateConfig>,
+    #[serde(default)]
+    antennas: Vec<antennas::AntennaConfig>,
 }
 
 impl Default for PersistedAdminState {
@@ -901,6 +908,7 @@ impl Default for PersistedAdminState {
             clients: Vec::new(),
             presets: default_workflow_presets(),
             templates: default_workflow_templates(),
+            antennas: Vec::new(),
         };
         normalize_admin_state(&mut state);
         state
@@ -1504,6 +1512,7 @@ struct AdminStateResponse {
     recent_alerts: Vec<AlertStatus>,
     emergency: Option<EmergencyStatus>,
     warnings: Vec<AdminWarning>,
+    antennas: Vec<antennas::AntennaView>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -2901,6 +2910,8 @@ fn admin_router(state: Arc<ServerState>, auth: HttpAuthConfig) -> Router {
         .route("/admin/calls/", get(admin_calls_index))
         .route("/admin/recording", get(admin_recording_index))
         .route("/admin/recording/", get(admin_recording_index))
+        .route("/admin/antennas", get(admin_antennas_index))
+        .route("/admin/antennas/", get(admin_antennas_index))
         .route("/admin/system", get(admin_system_index))
         .route("/admin/system/", get(admin_system_index))
         .route("/admin/app.js", get(admin_js))
@@ -2944,6 +2955,14 @@ fn admin_router(state: Arc<ServerState>, auth: HttpAuthConfig) -> Router {
         .route(
             "/admin/api/templates/:template_id/apply",
             post(apply_template_handler),
+        )
+        .route(
+            "/admin/api/antennas/:antenna_uid",
+            patch(antennas::patch_handler).delete(antennas::delete_handler),
+        )
+        .route(
+            "/admin/api/antennas/:antenna_uid/identify",
+            post(antennas::identify_handler),
         )
         .route("/admin/api/direct-call", post(admin_direct_call_handler))
         .route("/admin/api/emergency", post(admin_emergency_handler))
@@ -3034,6 +3053,10 @@ async fn admin_calls_index() -> Html<&'static str> {
 
 async fn admin_recording_index() -> Html<&'static str> {
     Html(ADMIN_RECORDING_HTML)
+}
+
+async fn admin_antennas_index() -> Html<&'static str> {
+    Html(ADMIN_ANTENNAS_HTML)
 }
 
 async fn admin_system_index() -> Html<&'static str> {
@@ -3641,6 +3664,7 @@ async fn admin_state_snapshot(state: &ServerState) -> AdminStateResponse {
     let transcription = live_transcription_status_snapshot(state).await;
     let deepfilternet = deepfilternet_status_snapshot(state).await;
     let models = model_catalog_snapshot(state).await;
+    let antennas = antennas::snapshot(state, &admin_state.antennas).await;
 
     AdminStateResponse {
         build: common::current_build_info(),
@@ -3660,6 +3684,7 @@ async fn admin_state_snapshot(state: &ServerState) -> AdminStateResponse {
         recent_alerts,
         emergency,
         warnings,
+        antennas,
     }
 }
 
@@ -5169,6 +5194,7 @@ async fn apply_control(state: &ServerState, control: ControlMessage) -> ControlR
             active,
             duck,
         } => apply_reply_call_event(state, user_id, active, duck).await,
+        ControlMessage::AntennaStatus { report } => antennas::apply_report(state, report).await,
         ControlMessage::Status => {
             let (sessions, metrics) = status_snapshot(state).await;
             ControlResponse::Status { sessions, metrics }
@@ -7131,14 +7157,20 @@ async fn persist_client_advertisement(
         .map_err(|err| format!("save admin state: {err}"))
 }
 
+/// Saves run one at a time because they share a temp file, and each writes the
+/// state as it is now. Writing the caller's snapshot could let an older one
+/// that waited longer overwrite a newer one. Callers must not hold the
+/// `admin_state` lock.
 async fn save_admin_state(
     state: &ServerState,
-    admin_state: &PersistedAdminState,
+    _snapshot: &PersistedAdminState,
 ) -> anyhow::Result<()> {
     let Some(path) = state.admin_state_file.as_deref() else {
         return Ok(());
     };
-    save_admin_state_to_path(path, admin_state).await
+    let _saving = state.admin_state_save.lock().await;
+    let current = state.admin_state.read().await.clone();
+    save_admin_state_to_path(path, &current).await
 }
 
 async fn save_admin_state_to_path(
@@ -9974,6 +10006,7 @@ const ADMIN_ROUTING_HTML: &str = include_str!("../admin/routing.html");
 const ADMIN_PRESETS_HTML: &str = include_str!("../admin/presets.html");
 const ADMIN_CALLS_HTML: &str = include_str!("../admin/calls.html");
 const ADMIN_RECORDING_HTML: &str = include_str!("../admin/recording.html");
+const ADMIN_ANTENNAS_HTML: &str = include_str!("../admin/antennas.html");
 const ADMIN_SYSTEM_HTML: &str = include_str!("../admin/system.html");
 const ADMIN_JS: &str = include_str!("../admin/app.js");
 const ADMIN_CSS: &str = include_str!("../admin/style.css");
@@ -12863,6 +12896,7 @@ mod tests {
 
         let (sessions, _) = status_snapshot(&state).await;
         let admin_state = PersistedAdminState {
+            antennas: Vec::new(),
             channels: Vec::new(),
             devices: Vec::new(),
             clients: Vec::new(),
@@ -12961,6 +12995,7 @@ mod tests {
         assert!(ADMIN_PRESETS_HTML.contains("data-page=\"presets\""));
         assert!(ADMIN_CALLS_HTML.contains("data-page=\"calls\""));
         assert!(ADMIN_RECORDING_HTML.contains("data-page=\"recording\""));
+        assert!(ADMIN_ANTENNAS_HTML.contains("data-page=\"antennas\""));
         assert!(ADMIN_SYSTEM_HTML.contains("data-page=\"system\""));
 
         for page in [
@@ -12970,8 +13005,10 @@ mod tests {
             ADMIN_PRESETS_HTML,
             ADMIN_CALLS_HTML,
             ADMIN_RECORDING_HTML,
+            ADMIN_ANTENNAS_HTML,
             ADMIN_SYSTEM_HTML,
         ] {
+            assert!(page.contains("/admin/antennas/"));
             assert!(page.contains("/admin/clients/"));
             assert!(page.contains("/admin/routing/"));
             assert!(page.contains("/admin/presets/"));
@@ -14088,6 +14125,7 @@ mod tests {
     #[test]
     fn admin_warnings_report_unadvertised_buttons() {
         let admin_state = PersistedAdminState {
+            antennas: Vec::new(),
             channels: Vec::new(),
             devices: Vec::new(),
             clients: vec![DesiredClientConfig {
@@ -14287,6 +14325,7 @@ mod tests {
     #[test]
     fn normalize_admin_state_preserves_open_channel_zero() {
         let mut state = PersistedAdminState {
+            antennas: Vec::new(),
             channels: vec![channel_config(CHANNEL_PROGRAM, "Program")],
             devices: Vec::new(),
             clients: Vec::new(),
@@ -14336,6 +14375,7 @@ mod tests {
         bad_pa_bridge.talk_mode = TalkMode::Open;
 
         let admin_state = PersistedAdminState {
+            antennas: Vec::new(),
             channels: default_workflow_channels(),
             devices: Vec::new(),
             clients: vec![pa_regular_tx, bad_talent, bad_program_bridge, bad_pa_bridge],
@@ -14387,6 +14427,7 @@ mod tests {
     async fn admin_state_saves_and_loads_json() {
         let path = temp_state_path("roundtrip");
         let state = PersistedAdminState {
+            antennas: Vec::new(),
             channels: vec![
                 ChannelConfig {
                     id: 0,
