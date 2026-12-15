@@ -49,11 +49,11 @@ gemeinsamen Gehäuse hinter dem Stream Deck.
 
 - Vorhanden: `clients/pi` wählt das USB-Headset über Suchmuster mit
   `--input-device` / `--output-device`. Die lokale API auf Port `41001` bietet
-  `channels/:id` (Talk-Kachel: `down`/`up`/`toggle`), `talk`, `buttons/:id`,
+  `channels/:id` (Kanal-Taste: `down`/`up`/`toggle`), `talk`, `buttons/:id`,
   `calls/:id`, `reply`, `alerts` und `state`.
 - **Deck-Bridge** `clients/deck` (erste Version):
   - Taste drücken/loslassen → `POST /channels/<id>/down` / `up` bzw. `toggle`
-    (Talk auf einen Kanal, wie die Kacheln der App)
+    (Talk auf einen Kanal, wie die Tasten der App)
   - `GET /state` alle 250 ms → Beschriftung und Farbe der Tasten (spricht,
     rastend, Ruf). Reihenfolge aus `channel_order`, eigener Kanal aus
     `own_channel`, Rufer samt ihrem eigenen Kanal aus `channel_rosters`.
@@ -174,11 +174,11 @@ the Stream Deck in a shared enclosure.
 
 - Existing: `clients/pi` with `--input-device` / `--output-device` pattern
   matching selects the USB headset. The local API on port `41001` exposes
-  `channels/:id` (talk tile: `down`/`up`/`toggle`), `talk`, `buttons/:id`,
+  `channels/:id` (channel key: `down`/`up`/`toggle`), `talk`, `buttons/:id`,
   `calls/:id`, `reply`, `alerts` and `state`.
 - **Deck bridge** `clients/deck` (first version):
   - key down/up → `POST /channels/<id>/down` / `up` or `toggle` (talk on one
-    channel, like the app's tiles)
+    channel, like the app's keys)
   - polls `GET /state` every 250 ms → key labels and colors (talking,
     latched, call). Order from `channel_order`, own channel from
     `own_channel`, callers with their own channel from `channel_rosters`.

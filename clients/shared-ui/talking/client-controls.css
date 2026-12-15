@@ -637,10 +637,6 @@ h2 {
   gap: 10px;
 }
 
-.route-group + .route-group {
-  margin-top: 12px;
-}
-
 /* One panel key: display button on the left, volume knob on the right. */
 .panel-key {
   display: grid;
@@ -661,7 +657,8 @@ h2 {
   align-content: center;
   gap: 1px;
   min-width: 0;
-  min-height: 62px;
+  /* Room for two lines of name plus the caller: a call must not move keys. */
+  min-height: 74px;
   padding: 16px 6px 5px;
   border: 2px solid #0f1113;
   border-radius: 5px;
@@ -699,7 +696,7 @@ h2 {
   white-space: nowrap;
 }
 
-/* LED row above the text; on listen keys it shows the volume. */
+/* LED row above the text: how loud I hear this key. */
 .key-leds {
   position: absolute;
   inset: 5px 6px auto;
@@ -714,7 +711,7 @@ h2 {
   background: var(--led-off);
 }
 
-.listen-tile.selected .key-leds i.lit {
+.route-tile.selected .key-leds i.lit {
   background: var(--led-blue);
 }
 
@@ -722,8 +719,15 @@ h2 {
   background: var(--led-yellow);
 }
 
-.listen-tile:not(.selected) .key-leds i.lit {
+.route-tile:not(.selected) .key-leds i.lit {
   background: #4a5257;
+}
+
+/* No talk key, only listening: a flat window instead of a raised key. */
+.listen-tile {
+  border-style: dashed;
+  border-color: #59636a;
+  background: transparent;
 }
 
 /* Not listening: dark display. The text line also says "off". */
@@ -809,7 +813,6 @@ h2 {
 }
 
 .tx-tile {
-  padding-top: 5px;
   touch-action: none;
 }
 
@@ -827,34 +830,32 @@ h2 {
   grid-template-columns: 1fr;
 }
 
-/* The station's own channel: always listened, cannot be deselected. */
+/* Own channel: only there while someone without a key here calls. */
 .listen-tile.own {
-  cursor: default;
+  border-style: solid;
   border-color: #dfe5e8;
 }
 
 /* Someone keyed this channel, or calls me: steady yellow, whether listened to
-   or not. While they are actually speaking the tile blinks. A call on my own
-   channel lights the caller's talk tile; holding it answers. */
-.tx-tile.calling:not(.live),
-.listen-tile.incoming {
+   or not. While they are actually speaking the key blinks. */
+.route-tile.calling,
+.route-tile.incoming {
   border-color: var(--call);
   box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.6);
 }
 
-/* Yellow fill on a listen tile: a call on a channel I am not listening to. */
-.tx-tile.calling:not(.live),
-.listen-tile.incoming:not(.selected) {
+/* Yellow fill: a call for me, or on a channel I am not listening to. */
+.route-tile.calling:not(.live),
+.route-tile.incoming:not(.selected):not(.live) {
   background: var(--call-bg);
   color: #fff3b0;
 }
 
-.tx-tile.calling.speaking:not(.live),
-.listen-tile.incoming.speaking {
+.route-tile.speaking {
   animation: incoming-blink 0.8s ease-in-out infinite;
 }
 
-/* Talking, or replying on the own channel tile: red like a tally. */
+/* Talking, or replying on the own channel key: red like a tally. */
 .route-tile.live,
 .route-tile.live:hover {
   background: var(--live);
@@ -871,8 +872,7 @@ h2 {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tx-tile.calling.speaking:not(.live),
-  .listen-tile.incoming.speaking {
+  .route-tile.speaking {
     animation: none;
   }
 }

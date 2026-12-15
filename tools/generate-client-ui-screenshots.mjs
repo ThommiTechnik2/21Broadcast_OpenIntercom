@@ -67,6 +67,27 @@ function json(value) {
   return JSON.stringify(value, null, 2);
 }
 
+// Channels of the sample show. `own` is the own channel of the station shown;
+// `callers` hold their talk key to it.
+function sampleRosters(own, ownName, callers = []) {
+  const member = (user_id, name, own_channel, active = false) => ({
+    user_id, name, present: true, transmitting: active, keyed: active, own_channel
+  });
+  const rosters = [
+    { channel_id: 1, name: 'Programm', members: [] },
+    { channel_id: 2, name: 'Bildtechnik', members: [member(20, 'Bildtechnik', 2)] },
+    { channel_id: 3, name: 'Kameras', members: [member(22, 'Kamera 1', 5, true)] },
+    { channel_id: 4, name: 'Regie', members: [member(10, 'Regie', 4)] },
+    { channel_id: 5, name: 'Kamera 1', members: [member(22, 'Kamera 1', 5)] },
+    { channel_id: 6, name: 'PA', members: [] }
+  ].filter(roster => roster.channel_id !== own);
+  return [...rosters, {
+    channel_id: own,
+    name: ownName,
+    members: callers.map(([id, name, channel]) => member(id, name, channel, true))
+  }];
+}
+
 function baseClientState(overrides = {}) {
   return {
     build: {
@@ -80,14 +101,14 @@ function baseClientState(overrides = {}) {
     user_id: 10,
     client_uid: 'docs-client',
     name: 'Regie',
-    listen: [1, 2, 4],
-    tx: [2, 4],
+    listen: [1, 3, 4],
+    tx: [2, 3, 5],
     own_channel: 4,
-    channel_order: [4, 2, 1],
+    channel_order: [3, 4, 2, 5, 1, 6],
     keyed_channels: [],
     latched_channels: [],
-    vol: { 1: 0.7, 2: 1.0, 4: 1.0 },
-    talker_vol: { 20: 0.8 },
+    vol: { 1: 0.4, 2: 1.0, 4: 1.0 },
+    talker_vol: {},
     codec: 'pcm48',
     opus_profile: 'speech_48_high',
     talk_mode: 'ptt',
@@ -95,33 +116,7 @@ function baseClientState(overrides = {}) {
     priority: true,
     priority_channels: [4],
     processing: { preset: 'voice', engine: 'built_in', pipeline: [] },
-    channel_rosters: [
-      {
-        channel_id: 1,
-        name: 'Programm',
-        members: [
-          { user_id: 10, name: 'Regie', present: true, transmitting: false },
-          { user_id: 30, name: 'Programm-Bridge', present: true, transmitting: true }
-        ]
-      },
-      {
-        channel_id: 2,
-        name: 'Produktion',
-        members: [
-          { user_id: 10, name: 'Regie', present: true, transmitting: false },
-          { user_id: 20, name: 'Bildtechnik', present: true, transmitting: false }
-        ]
-      },
-      {
-        channel_id: 4,
-        name: 'Regie',
-        members: [
-          { user_id: 10, name: 'Regie', present: true, transmitting: false },
-          { user_id: 11, name: 'AL', present: true, transmitting: false },
-          { user_id: 20, name: 'Bildtechnik', present: true, transmitting: true, keyed: true, own_channel: 2 }
-        ]
-      }
-    ],
+    channel_rosters: sampleRosters(4, 'Regie', [[20, 'Bildtechnik', 2]]),
     emergency: null,
     supported_codecs: ['pcm16', 'pcm24', 'pcm48', 'opus'],
     buttons: [
@@ -134,10 +129,10 @@ function baseClientState(overrides = {}) {
       },
       {
         id: '2',
-        label: 'AL',
+        label: 'Kameras',
         color: '#137a45',
         mode: 'momentary',
-        actions: [{ type: 'transmit', channels: [2], users: [] }]
+        actions: [{ type: 'transmit', channels: [3], users: [] }]
       },
       {
         id: '3',
@@ -229,11 +224,19 @@ const controlStates = {
   tauri: baseClientState({
     user_id: 10,
     name: 'Regie',
-    regular_talk_active: false
+    regular_talk_active: false,
+    active_buttons: [],
+    active_direct_calls: [],
+    ifb: { enabled: false, program: [], interrupt: [], duck_gain: 0.18 }
   }),
   desktop: baseClientState({
     user_id: 11,
     name: 'AL',
+    listen: [1, 3, 7],
+    tx: [2, 3, 4, 5],
+    own_channel: 7,
+    channel_rosters: sampleRosters(7, 'AL', [[20, 'Bildtechnik', 2]]),
+    ifb: { enabled: true, program: [1], interrupt: [7], duck_gain: 0.18 },
     regular_talk_active: false,
     latched_channels: [4],
     active_buttons: [],
@@ -242,10 +245,13 @@ const controlStates = {
     last_direct_caller: null
   }),
   pi: baseClientState({
-    user_id: 20,
+    user_id: 23,
     name: 'Kamera 2',
-    listen: [2, 4],
-    tx: [2],
+    listen: [3, 8],
+    tx: [3, 4],
+    own_channel: 8,
+    channel_rosters: sampleRosters(8, 'Kamera 2', [[10, 'Regie', 4]]),
+    ifb: { enabled: false, program: [], interrupt: [], duck_gain: 0.18 },
     regular_talk_active: false,
     active_buttons: [],
     active_direct_calls: [],
@@ -263,6 +269,9 @@ const controlStates = {
     }
   })
 };
+
+// Leave room for the channel keys on the phone.
+controlStates.tauri.buttons = controlStates.tauri.buttons.slice(0, 3);
 
 const mobileSettings = {
   app_title: 'Intercom Suite',

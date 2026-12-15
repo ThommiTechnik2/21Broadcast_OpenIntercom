@@ -34,10 +34,10 @@ Admin öffnen: `http://<server>:40002/admin/`
      gesetzt und lässt sich an der Sprechstelle nicht abwählen.
    - *Sprechmodus*: **PTT** für den Normalbetrieb. *Offen* bedeutet offenes
      Mikrofon auf **alle** Sprechkanäle.
-   - Routing-Tabelle: pro Kanal *Hören* und *Sprechen* anhaken. Nur mit
-     *Sprechen* gibt es für den Kanal eine Sprechen-Kachel.
-   - *Reihenfolge der Tasten an der Sprechstelle*: Reihenfolge der Kacheln per Drag & Drop
-     oder ↑/↓. Gilt für Sprechen- und Hören-Kacheln gleich; die Kanal-IDs
+   - Routing-Tabelle: pro Kanal *Hören* und *Sprechen* anhaken. Ohne
+     *Sprechen* ist die Taste nur zum Hören.
+   - *Reihenfolge der Tasten an der Sprechstelle*: Reihenfolge per Drag & Drop
+     oder ↑/↓. Die Kanal-IDs
      ändern sich nicht. *Nach Kanal-ID sortieren* stellt die
      Sortierung nach ID wieder her.
    - *Taste hinzufügen*: Sondertasten, *Verhalten* = *Tastend* oder
@@ -62,65 +62,53 @@ starten. Er beginnt mit den Standardkanälen; die Sprechstellen melden sich neu 
 
 ### Bedienung an der Sprechstelle
 
-Die Oberfläche hat zwei Kachelfelder.
+Jeder Kanal hat **eine Taste** zum Sprechen und Hören, daneben sitzt ein
+Drehregler für die Hörlautstärke.
 
-**Sprechen** – eine Kachel pro Kanal, auf dem gesprochen werden darf:
+![Kanal-Tasten einer Sprechstelle](assets/client-ui/desktop-operator-console.png)
 
 | Geste | Wirkung |
 | --- | --- |
-| Halten | Sprechen auf diesem Kanal, solange gedrückt (Kachel rot) |
-| Doppeltippen | Rastend: bleibt offen (Kachel rot, „gerastet“) |
-| Antippen einer rastenden Kachel | Wieder schließen |
+| Taste halten | Sprechen auf diesem Kanal, solange gedrückt (rot) |
+| Taste doppeltippen | Rastend: bleibt offen (rot, „gerastet“) |
+| Rastende Taste antippen | Wieder schließen |
+| Regler ziehen oder Mausrad | Lauter / leiser, von −40 bis +6 dB, ganz unten „aus“ |
+| Regler antippen | Mithören aus / an |
+| Regler doppeltippen | Zurück auf 0 dB |
+| Pfeiltasten, wenn der Regler gewählt ist | ±1 dB, Eingabetaste: Mithören aus / an |
 
-Mehrere Kacheln können gleichzeitig offen sein. Bei *Stumm* sind alle
-Sprechen-Kacheln gesperrt. Steht die Sprechstelle auf *Offen*, erscheint unten
+Mehrere Tasten können gleichzeitig offen sein. Bei *Stumm* ist das Sprechen
+gesperrt. Steht die Sprechstelle auf *Offen*, erscheint unten
 der grüne Balken „Mikrofon offen · LIVE“; Antippen schaltet zurück auf PTT.
-
-**Hören** – eine Kachel pro Kanal:
 
 | Darstellung | Bedeutung |
 | --- | --- |
-| Helle Schrift, blaue LEDs | Kanal wird gehört; Antippen schaltet ab bzw. an |
-| Graue Schrift, „aus“ | Kanal wird nicht gehört |
-| Weißer Rahmen, „eigener Kanal“ | Eigener Kanal: immer gehört, steht vorn |
-| Gelber Rahmen | Jemand hat auf diesem Kanal die Taste gedrückt |
+| Blaue LEDs | Kanal wird gehört |
+| Graue LEDs, „aus“ | Kanal wird nicht mitgehört |
+| Graue LEDs, „nur Rufe“ | Kanal einer Station: nicht mitgehört, ihre Rufe an Dich hörst Du trotzdem |
+| Gestrichelter Rahmen, „nur Hören“ | Kein Sprechrecht; Antippen schaltet das Mithören aus / an |
+| Gelber Rahmen, „▶ Name“ | Jemand hat auf diesem Kanal die Taste gedrückt |
+| Gelbe Fläche, „▶ Name“ | Ruf an Dich, oder auf einem Kanal, den Du nicht mithörst |
 | Gelb blinkend | … und spricht gerade |
-| Gelbe Fläche | Ruf auf einem Kanal, den Du gerade **nicht** hörst: antippen zum Mithören |
 
-Spricht jemand, steht der Name in der Unterzeile („▶ BiMi“).
 *Zugewiesen/Alle* blendet alle Kanäle ein.
 
-**Lautstärke:** Neben jeder Taste sitzt ein Drehregler, von −40 bis +6 dB.
-Ganz unten ist „aus“. Bei 0 dB zeigt er nach oben. Das Kopfhörer-Symbol heißt:
-Er stellt immer ein, wie laut **Du hörst**, nie wie laut Du sendest. Deine
-Sendelautstärke ist *Mikrofon-Gain* und gilt für alle Ziele.
-
-| Bedienung | Wirkung |
-| --- | --- |
-| Ziehen nach oben / unten | lauter / leiser |
-| Mausrad über dem Regler | lauter / leiser |
-| Doppelklick | zurück auf 0 dB |
-| Pfeiltasten, wenn der Regler gewählt ist | ±1 dB |
-
-- Neben einer **Hören**-Taste regelt er den Kanal.
-- Neben einer **Sprechen**-Taste regelt er, wie laut Du **diese Station** hörst,
-  egal auf welchem Kanal sie ankommt. Gehört der Kanal keiner Station
-  (Konferenzkanal), regelt er den Kanal, gleich wie der Hören-Regler.
-
-Die LED-Reihe in den Hören-Tasten zeigt den eingestellten Wert, keinen Audiopegel. Der Server
-speichert die Werte pro Sprechstelle. Der Admin kann die Regler über die Option
-*Lautstärken* in den Einstellungen der Sprechstelle sperren.
+**Lautstärke:** Der Regler stellt immer ein, wie laut **Du hörst**, nie wie laut
+Du sendest. Deine Sendelautstärke ist *Mikrofon-Gain* und gilt für alle Ziele.
+Gehört der Kanal einer Station, regelt er diese Station, egal auf welchem Kanal
+sie ankommt, und alles andere auf ihrem Kanal. Spricht die Station auf ihrem
+eigenen Kanal, wirkt die Einstellung doppelt. Die LED-Reihe zeigt den
+eingestellten Wert, keinen Audiopegel. Der Server speichert die Werte pro
+Sprechstelle. Der Admin kann die Regler über die Option *Lautstärken* sperren.
 
 **Gerufen werden und antworten:** Ruft jemand auf Deinem eigenen Kanal,
-leuchtet – wie beim Riedel – **die Sprechen-Kachel des Rufers** gelb, mit
-„▶ Name“ darunter (blinkend, solange er spricht). **Diese Kachel halten** =
-antworten: Du sprichst auf seinem eigenen Kanal, den er immer hört.
+leuchtet – wie beim Riedel – **die Taste des Rufers** gelb. **Diese Taste
+halten** = antworten: Du sprichst auf seinem eigenen Kanal, den er immer hört.
 
-Hat der Rufer keinen eigenen Kanal oder hast Du dafür keine Sprechen-Kachel,
-leuchtet stattdessen Deine eigene Hören-Kachel
-(„▶ Name · halten zum Antworten“).
-**Halten** spricht dann per Direktruf zurück (Auto-Reverse), auch ohne
-Sprechrecht. Rufen mehrere, geht die Antwort an alle.
+Hat der Rufer keinen eigenen Kanal oder hast Du dafür keine Taste, erscheint am
+Ende die Taste **Antworten** mit seinem Namen. **Halten** spricht dann per
+Direktruf zurück (Auto-Reverse), auch ohne Sprechrecht. Rufen mehrere, geht die
+Antwort an alle. Sonst hat der eigene Kanal keine Taste, er wird immer gehört.
 
 ### Live-Sprechmatrix (Admin)
 
@@ -158,8 +146,8 @@ Desktop- und Pi-Client bieten lokal dieselben Aktionen wie die Oberfläche:
 
 | Aufruf (POST) | Wirkung |
 | --- | --- |
-| `/channels/<id>/down`, `/channels/<id>/up` | Sprechen-Kachel halten / loslassen |
-| `/channels/<id>/toggle` | Sprechen-Kachel rastend an/aus |
+| `/channels/<id>/down`, `/channels/<id>/up` | Taste halten / loslassen |
+| `/channels/<id>/toggle` | Taste rastend an/aus |
 | `/calls/<user>/down`, `/calls/<user>/up` | Direktruf an Teilnehmer halten / loslassen |
 | `/reply/down`, `/reply/up` | Dem letzten Direktrufer antworten |
 
@@ -194,10 +182,10 @@ Open the admin at `http://<server>:40002/admin/`.
      and cannot be deselected on the client.
    - *Sprechmodus* (talk mode): **PTT** for normal operation. *Offen* (open) means an open mic to
      **all** talk channels.
-   - Routing table: tick *Hören* (listen) and *Sprechen* (talk, gives a talk
-     tile) per channel.
-   - *Reihenfolge der Tasten an der Sprechstelle* (tile order): drag & drop or ↑/↓. Applies to talk and
-     listen tiles alike; channel IDs stay unchanged. *Nach Kanal-ID sortieren*
+   - Routing table: tick *Hören* (listen) and *Sprechen* (talk) per channel.
+     Without *Sprechen* the key is listen-only.
+   - *Reihenfolge der Tasten an der Sprechstelle* (key order): drag & drop or ↑/↓.
+     Channel IDs stay unchanged. *Nach Kanal-ID sortieren*
      restores ID sorting.
    - *Taste hinzufügen* (add key): extra keys; *Verhalten* (mode) *Tastend*
      (momentary) or *Rastend* (latching); *Exklusiv* (exclusive) silences every other talk path of the station while active.
@@ -219,56 +207,53 @@ with the default channels; clients enroll again.
 
 ### Operating a station
 
-The UI has two tile areas.
+Every channel has **one key** for talking and listening, with a knob for the
+listening volume next to it.
 
-**Sprechen** (talk) – one tile per channel the station may talk on:
+![Channel keys of a station](assets/client-ui/desktop-operator-console.png)
 
 | Gesture | Effect |
 | --- | --- |
-| Hold | Talk on this channel while pressed (tile red) |
-| Double-tap | Latch: stays open (tile red, "gerastet") |
-| Tap a latched tile | Close it |
+| Hold the key | Talk on this channel while pressed (red) |
+| Double-tap the key | Latch: stays open (red, "gerastet") |
+| Tap a latched key | Close it |
+| Drag the knob or scroll over it | Louder / quieter, −40 to +6 dB, "aus" (off) at the bottom |
+| Tap the knob | Listening off / on |
+| Double-tap the knob | Back to 0 dB |
+| Arrow keys on a focused knob | ±1 dB, Enter: listening off / on |
 
-Several tiles can be open at once. *Stumm* (mute) locks all talk tiles. In
+Several keys can be open at once. *Stumm* (mute) locks talking. In
 *Offen* (open) talk mode a green "Mikrofon offen · LIVE" bar appears; tapping it returns to PTT.
-
-**Hören** (listen) – one tile per channel:
 
 | Look | Meaning |
 | --- | --- |
-| Bright text, blue LEDs | Listening; tap to toggle |
-| Gray text, "aus" (off) | Not listening |
-| White frame, "eigener Kanal" | Own channel: always listened, shown first |
-| Yellow ring | Someone keyed this channel |
+| Blue LEDs | Listening to the channel |
+| Gray LEDs, "aus" (off) | Not listening |
+| Gray LEDs, "nur Rufe" (calls only) | A station's channel: not monitored, but you still hear its calls to you |
+| Dashed frame, "nur Hören" (listen only) | No talk rights; tap to switch listening off / on |
+| Yellow ring, "▶ Name" | Someone keyed this channel |
+| Yellow fill, "▶ Name" | A call to you, or on a channel you are not listening to |
 | Blinking yellow | … and is speaking |
-| Yellow fill | A call on a channel you are **not** listening to: tap to listen |
 
-While someone talks, the subline shows the name ("▶ BiMi").
 *Zugewiesen/Alle* (assigned/all) shows every channel.
 
-**Volume:** every key has a knob next to it, from −40 to +6 dB, with "aus" (off) at
-the bottom. At 0 dB it points straight up. Drag it up or down, scroll over it,
-double-click for 0 dB, or use the arrow keys (±1 dB). The headphones symbol
-means it always sets how loud **you hear**, never how loud you send. Your send
-level is *Mikrofon-Gain* and applies to every destination.
-
-- Next to a **Hören** key it sets the channel level.
-- Next to a **Sprechen** key it sets how loud you hear **that station**, whichever
-  channel it arrives on. If no station owns the channel (party line), it sets
-  the channel level, same as the listen knob.
-
-The LED row on listen keys shows the setting, not an audio level. The server stores the
-values per station. The admin can lock the knobs by turning off *Lautstärken* (volumes).
+**Volume:** the knob always sets how loud **you hear**, never how loud you send.
+Your send level is *Mikrofon-Gain* and applies to every destination. If a
+station owns the channel, the knob sets that station, whichever channel it
+arrives on, and everything else on its channel. If the station talks on its own
+channel, the setting applies twice. The LED row shows the setting, not an audio
+level. The server stores the values per station. The admin can lock the knobs by
+turning off *Lautstärken* (volumes).
 
 **Being called and replying:** when someone calls on your own channel,
-**the caller's talk tile** lights yellow, Riedel-style, with "▶ Name"
-underneath (blinking while they speak). **Hold that tile** to reply: you
+**the caller's key** lights yellow, Riedel-style. **Hold that key** to reply: you
 talk on their own channel, which they always hear.
 
-If the caller has no own channel, or you have no talk tile for it, your own
-listen tile lights instead ("▶ Name · halten zum Antworten"). **Holding** it talks
+If the caller has no own channel, or you have no key for it, the key
+**Antworten** (reply) appears at the end with their name. **Holding** it talks
 back as a direct call (auto-reverse), even without talk rights. With several
-callers the reply goes to all of them.
+callers the reply goes to all of them. Otherwise the own channel has no key; it
+is always listened to.
 
 ### Live talk matrix (admin)
 
@@ -306,7 +291,7 @@ Desktop and Pi clients expose the same actions locally:
 
 | Request (POST) | Effect |
 | --- | --- |
-| `/channels/<id>/down`, `/channels/<id>/up` | Hold / release a talk tile |
-| `/channels/<id>/toggle` | Latch / unlatch a talk tile |
+| `/channels/<id>/down`, `/channels/<id>/up` | Hold / release a key |
+| `/channels/<id>/toggle` | Latch / unlatch a key |
 | `/calls/<user>/down`, `/calls/<user>/up` | Hold / release a direct call |
 | `/reply/down`, `/reply/up` | Reply to the last direct caller |

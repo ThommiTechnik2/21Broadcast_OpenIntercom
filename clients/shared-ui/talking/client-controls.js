@@ -60,6 +60,8 @@ function setShowAllChannels(value) {
   writeChannelViewPreference(showAllChannels);
   if ($('show-all-channels')) $('show-all-channels').checked = showAllChannels;
   if (!state) return;
+  rememberedRouteChannels.clear();
+  invalidateRenderKey('routes');
   invalidateRenderKey('channels');
   renderChannels();
   updateRenderKey('channels', channelRenderKey());
@@ -901,16 +903,14 @@ const rememberedRouteChannels = new Set();
 function routeTileChannels() {
   for (const id of displayedChannels()) rememberedRouteChannels.add(id);
   const own = ownChannel();
-  if (own !== null) rememberedRouteChannels.add(own);
-  const ids = orderedChannels([...rememberedRouteChannels]);
-  // Without an admin tile order, the station's own channel leads.
-  if (own === null || (state?.channel_order || []).length) return ids;
-  return [own, ...ids.filter(id => id !== own)];
+  // The own channel needs no key: it is always listened to, and calls on it
+  // light the caller's key.
+  return orderedChannels([...rememberedRouteChannels].filter(id => id !== own || (state?.tx || []).includes(id)));
 }
 
 // --- Reply (auto-reverse) ------------------------------------------------------
-// Someone calls on my own channel: holding that tile talks straight back to
-// them as a direct call, even without a talk key for their channel. The
+// Someone without a key here calls on my own channel: its tile appears, and
+// holding it talks straight back to them as a direct call. The
 // callers are captured on press, so letting go of their key mid-answer does
 // not cut the reply.
 const replyTargets = new Set();
@@ -935,11 +935,11 @@ function callRouting() {
   return { byTile, unmapped };
 }
 
-function ownChannelTile(id, incoming, subline) {
+function replyTile(subline) {
   const tile = document.createElement('button');
   tile.type = 'button';
   tile.className = 'route-tile listen-tile';
-  tile.innerHTML = `<span class="route-tile-name">${escapeHtml(channelName(id))}</span><span class="route-tile-sub">${escapeHtml(subline)}</span>`;
+  tile.innerHTML = `<span class="route-tile-name">Antworten</span><span class="route-tile-sub">${escapeHtml(subline)}</span>`;
   tile.classList.toggle('live', replyTargets.size > 0);
   let targets = [];
   bindPressHold(tile, () => {
@@ -1015,64 +1015,64 @@ function incomingTalkers(id) {
 }
 
 function renderRoutePanel() {
-  const talkBox = $('talk-tiles');
-  const listenBox = $('listen-tiles');
-  if (!talkBox || !listenBox) return;
-  talkBox.innerHTML = '';
-  listenBox.innerHTML = '';
-  const ids = routeTileChannels();
+  const box = $('channel-keys');
+  if (!box) return;
+  box.innerHTML = '';
+  const own = ownChannel();
   const talking = activeTalkChannels();
-  const canEdit = allowed('allow_channels');
-  // Talk tiles are talk keys, one per channel this client may talk to.
-  const talkIds = orderedChannels(state.tx || []);
-  const muted = state.talk_mode === 'muted';
-  if (!talkIds.length) {
-    talkBox.innerHTML = '<span class="muted">Keine Sprechkanäle zugewiesen.</span>';
-  }
+  const canTalk = state.talk_mode !== 'muted' && locks().allow_local_api !== false;
+  const tx = new Set((state.tx || []).map(Number));
   const calls = callRouting();
-  for (const id of talkIds) {
-    const latched = latchedChannel(id);
-    const tile = talkKeyTile(id, !muted && locks().allow_local_api !== false);
-    const callers = calls.byTile.get(id) || [];
-    if (callers.length) {
-      // Riedel-style: the caller's key lights up; holding it answers.
-      tile.classList.add('calling');
-      tile.classList.toggle('speaking', callers.some(member => member.transmitting));
-      tile.insertAdjacentHTML('beforeend', `<span class="route-tile-sub">▶ ${escapeHtml(callers.map(talkerName).join(', '))}</span>`);
-    }
-    tile.classList.toggle('live', talking.has(id));
-    tile.classList.toggle('latched', latched);
-    tile.setAttribute('aria-pressed', latched ? 'true' : 'false');
-    tile.title = muted
-      ? 'Stumm'
-      : latched ? 'Gerastet – antippen zum Schließen' : 'Halten zum Sprechen, doppelt tippen zum Rasten';
-    talkBox.appendChild(panelKey(tile, talkGainTarget(id), channelName(id)));
-  }
+  const ids = routeTileChannels();
   for (const id of ids) {
-    const own = id === ownChannel();
-    const selected = own || (state.listen || []).includes(id);
-    // Show incoming talk on every channel, listened to or not: a call on a
-    // channel you are not monitoring is exactly the one you must not miss.
-    // Calls on the own channel show on the caller's talk tile when there is
-    // one; only the rest stay on the own tile.
-    const incoming = own ? calls.unmapped : incomingTalkers(id);
+    const target = keyGainTarget(id);
+    const listening = id === own || (state.listen || []).includes(id);
+    // Riedel-style: a call on my own channel lights the caller's key; holding
+    // it answers. Talk on the channel itself shows whether listened to or not:
+    // what you are not monitoring is exactly what you must not miss.
+    const callers = calls.byTile.get(id) || [];
+    const others = id === own ? [] : incomingTalkers(id)
+      .filter(member => !callers.some(caller => caller.user_id === member.user_id));
+    const incoming = [...callers, ...others];
+    const latched = latchedChannel(id);
+    // Calls of a station arrive on my own channel, listened to this one or not.
+    const off = own !== null && channelOwners(id).length ? 'nur Rufe' : 'aus';
     const subline = incoming.length
-      ? `▶ ${incoming.map(talkerName).join(', ')}${own ? ' · halten zum Antworten' : ''}`
-      : own ? 'eigener Kanal' : selected ? '' : 'aus';
-    const tile = own
-      ? ownChannelTile(id, incoming, subline)
-      : routeTile(id, 'listen', canEdit, subline);
-    tile.classList.toggle('selected', selected);
-    tile.classList.toggle('own', own);
+      ? `▶ ${incoming.map(talkerName).join(', ')}`
+      : latched ? 'gerastet' : !listening ? off : tx.has(id) ? '' : 'nur Hören';
+    const tile = tx.has(id)
+      ? talkKeyTile(id, canTalk, subline)
+      : routeTile(id, 'listen', allowed('allow_channels'), subline);
+    tile.classList.toggle('selected', listening);
+    tile.classList.toggle('calling', callers.length > 0);
     tile.classList.toggle('incoming', incoming.length > 0);
     tile.classList.toggle('speaking', incoming.some(member => member.transmitting));
-    tile.setAttribute('aria-pressed', selected ? 'true' : 'false');
-    tile.title = own
-      ? (incoming.length ? 'Halten, um dem Rufer zu antworten' : 'Eigener Kanal – wird immer gehört')
-      : incoming.length && !selected
-        ? 'Hier spricht jemand – antippen zum Mithören'
-        : selected ? 'Antippen: nicht mehr hören' : 'Antippen: mithören';
-    listenBox.appendChild(panelKey(tile, { kind: 'vol', ids: [id] }, channelName(id)));
+    if (tx.has(id)) {
+      tile.classList.toggle('live', talking.has(id));
+      tile.classList.toggle('latched', latched);
+      tile.setAttribute('aria-pressed', latched ? 'true' : 'false');
+      tile.title = state.talk_mode === 'muted'
+        ? 'Stumm'
+        : latched ? 'Gerastet – antippen zum Schließen' : 'Halten zum Sprechen, doppelt tippen zum Rasten';
+    } else {
+      tile.setAttribute('aria-pressed', listening ? 'true' : 'false');
+      tile.title = listening ? 'Nur Hören – antippen: nicht mehr hören' : 'Nur Hören – antippen: mithören';
+    }
+    box.appendChild(panelKey(tile, target, channelName(id), id === own ? null : id));
+  }
+  // Last, so that it cannot push another key under a finger.
+  if (calls.unmapped.length || replyTargets.size) {
+    const subline = calls.unmapped.length
+      ? `▶ ${calls.unmapped.map(talkerName).join(', ')}`
+      : '';
+    const tile = replyTile(subline);
+    tile.classList.add('selected', 'own');
+    tile.classList.toggle('calling', calls.unmapped.length > 0);
+    tile.classList.toggle('speaking', calls.unmapped.some(member => member.transmitting));
+    tile.title = 'Halten, um dem Rufer zu antworten';
+    box.appendChild(panelKey(tile, [{ kind: 'vol', id: own }], channelName(own), null));
+  } else if (!ids.length) {
+    box.innerHTML = '<span class="muted">Keine Kanäle zugewiesen.</span>';
   }
   const summary = $('talk-target-summary');
   if (summary) {
@@ -1082,9 +1082,8 @@ function renderRoutePanel() {
 }
 
 // --- Volume knobs ----------------------------------------------------------
-// One knob per key, like on a hardware panel. Next to a station's talk key it
-// sets how loud that station is for me (talker gain), because its calls may
-// arrive on my own channel. Everywhere else it sets the channel's level.
+// One knob per key, like on a hardware panel: turning sets how loud I hear
+// this key, a tap switches listening to the channel on and off.
 const GAIN_MAX_DB = 6; // Server and UI limit the gain to 2.0.
 const GAIN_MIN_DB = -40; // One step below is off.
 const GAIN_OFF_DB = GAIN_MIN_DB - 1;
@@ -1092,6 +1091,9 @@ const KNOB_PIXELS_PER_DB = 4;
 const KNOB_WHEEL_PIXELS_PER_DB = 40;
 const GAIN_SAVE_INTERVAL_MS = 200;
 const GAIN_CONFIRM_MS = 2500;
+const KNOB_TAP_PIXELS = 4;
+const KNOB_DOUBLE_TAP_MS = 300;
+let knobTap = null; // Outlives a rebuild of the keys between two taps.
 
 function gainToDb(gain) {
   const value = Number(gain ?? 1);
@@ -1119,20 +1121,24 @@ function channelOwners(id) {
 }
 
 function ownersKey() {
-  return (state?.tx || []).map(id => `${id}:${channelOwners(id).join(',')}`).join(';');
+  return displayedChannels().map(id => `${id}:${channelOwners(id).join(',')}`).join(';');
 }
 
-function talkGainTarget(id) {
-  const owners = channelOwners(id);
-  return owners.length ? { kind: 'talker_vol', ids: owners } : { kind: 'vol', ids: [Number(id)] };
+// What the knob of a channel key sets: the stations it reaches, whose calls
+// arrive on my own channel, and whatever else is said on the channel.
+function keyGainTarget(id) {
+  return [
+    ...channelOwners(id).map(user => ({ kind: 'talker_vol', id: user })),
+    { kind: 'vol', id: Number(id) }
+  ];
 }
 
 function targetKey(target) {
-  return `${target.kind}:${target.ids.join(',')}`;
+  return target.map(({ kind, id }) => `${kind}:${id}`).join(',');
 }
 
 function targetDb(target) {
-  return gainToDb(state?.[target.kind]?.[target.ids[0]]);
+  return gainToDb(state?.[target[0].kind]?.[target[0].id]);
 }
 
 function applyPendingGains() {
@@ -1146,20 +1152,18 @@ function applyPendingGains() {
   }
 }
 
-function panelKey(tile, target, name) {
+// `listenId`: the channel a tap on the knob switches, or null.
+function panelKey(tile, target, name, listenId) {
   const key = document.createElement('div');
   key.className = 'panel-key';
   key.dataset.gainTarget = targetKey(target);
-  // Listen keys only: on a talk key the row would look like a send level.
-  if (tile.classList.contains('listen-tile')) {
-    const leds = document.createElement('span');
-    leds.className = 'key-leds';
-    leds.setAttribute('aria-hidden', 'true');
-    leds.innerHTML = '<i></i>'.repeat(8);
-    tile.prepend(leds);
-  }
+  const leds = document.createElement('span');
+  leds.className = 'key-leds';
+  leds.setAttribute('aria-hidden', 'true');
+  leds.innerHTML = '<i></i>'.repeat(8);
+  tile.prepend(leds);
   key.appendChild(tile);
-  key.appendChild(volumeKnob(target, name));
+  key.appendChild(volumeKnob(target, name, listenId));
   showKeyGain(key, targetDb(target));
   return key;
 }
@@ -1183,7 +1187,7 @@ function setTargetDb(target, db) {
   if (!state || next === targetDb(target)) return;
   const gain = dbToGain(next);
   // Kept until sent, then a little longer until the server's state shows it.
-  for (const id of target.ids) pendingGains.set(`${target.kind}:${id}`, { kind: target.kind, id, gain, until: Infinity });
+  for (const { kind, id } of target) pendingGains.set(`${kind}:${id}`, { kind, id, gain, until: Infinity });
   applyPendingGains();
   // Update in place: a rebuild would drop keyboard focus and the drag.
   const wanted = targetKey(target);
@@ -1197,17 +1201,19 @@ function setTargetDb(target, db) {
 // Marks every knob as a listening level.
 const HEADPHONES_ICON = '<svg class="knob-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15v-2a8 8 0 0 1 16 0v2" fill="none" stroke="currentColor" stroke-width="2.6"/><rect x="2.5" y="13.5" width="5.5" height="8" rx="2" fill="currentColor"/><rect x="16" y="13.5" width="5.5" height="8" rx="2" fill="currentColor"/></svg>';
 
-function volumeKnob(target, name) {
-  const enabled = allowed('allow_volumes') && locks().allow_local_api !== false;
-  const what = target.kind === 'talker_vol'
-    ? `Hörlautstärke von ${target.ids.map(id => displayNameForUser(id)).join(', ')}`
-    : `Hörlautstärke Kanal ${name}`;
+function volumeKnob(target, name, listenId) {
+  const canTurn = allowed('allow_volumes') && locks().allow_local_api !== false;
+  const canToggle = listenId !== null && allowed('allow_channels') && locks().allow_local_api !== false;
+  const enabled = canTurn || canToggle;
+  const what = `Hörlautstärke ${name}`;
   const wrap = document.createElement('div');
   wrap.className = 'knob-wrap';
   wrap.innerHTML = `<div class="volume-knob" role="slider"><span class="knob-cap"></span>${HEADPHONES_ICON}</div><span class="knob-value" aria-hidden="true"></span>`;
   const knob = wrap.firstElementChild;
   knob.tabIndex = enabled ? 0 : -1;
-  knob.title = enabled ? `${what} – nach oben/unten ziehen oder Mausrad, Doppelklick für 0 dB` : 'Lautstärken vom Admin gesperrt';
+  knob.title = !enabled
+    ? 'Lautstärken vom Admin gesperrt'
+    : [what, canTurn && 'ziehen oder Mausrad: lauter/leiser', canToggle && 'antippen: Mithören an/aus', canTurn && 'Doppelklick: 0 dB'].filter(Boolean).join(' – ');
   knob.setAttribute('aria-label', what);
   knob.setAttribute('aria-valuemin', String(GAIN_OFF_DB));
   knob.setAttribute('aria-valuemax', String(GAIN_MAX_DB));
@@ -1217,12 +1223,33 @@ function volumeKnob(target, name) {
   }
 
   let drag = null;
+  const toggleListening = () => {
+    if (canToggle) toggleRoute('listen', listenId);
+  };
+  const tap = () => {
+    const key = targetKey(target);
+    const second = knobTap?.key === key;
+    if (knobTap) window.clearTimeout(knobTap.timer);
+    if (knobTap && !second) knobTap.run();
+    knobTap = null;
+    if (second) {
+      if (canTurn) setTargetDb(target, 0);
+      return;
+    }
+    const run = () => {
+      knobTap = null;
+      toggleListening();
+    };
+    knobTap = { key, run, timer: window.setTimeout(run, KNOB_DOUBLE_TAP_MS) };
+  };
   const endDrag = event => {
     if (!drag || (event?.pointerId !== undefined && event.pointerId !== drag.pointerId)) return;
+    const tapped = event?.type === 'pointerup' && !drag.moved;
     drag = null;
     knobDragging = false;
     knob.classList.remove('turning');
     window.removeEventListener('blur', endDrag);
+    if (tapped) tap();
     invalidateRenderKey('routes');
     refreshSoon();
   };
@@ -1238,14 +1265,16 @@ function volumeKnob(target, name) {
   });
   knob.addEventListener('pointermove', event => {
     if (!drag || event.pointerId !== drag.pointerId) return;
-    setTargetDb(target, drag.db + (drag.y - event.clientY) / KNOB_PIXELS_PER_DB);
+    const distance = drag.y - event.clientY;
+    if (Math.abs(distance) >= KNOB_TAP_PIXELS) drag.moved = true;
+    if (canTurn && drag.moved) setTargetDb(target, drag.db + distance / KNOB_PIXELS_PER_DB);
   });
   knob.addEventListener('pointerup', endDrag);
   knob.addEventListener('pointercancel', endDrag);
   knob.addEventListener('lostpointercapture', endDrag);
-  knob.addEventListener('dblclick', () => setTargetDb(target, 0));
   let wheel = 0;
   knob.addEventListener('wheel', event => {
+    if (!canTurn) return;
     event.preventDefault();
     // Mouse wheels may report lines instead of pixels.
     wheel -= event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY;
@@ -1255,6 +1284,12 @@ function volumeKnob(target, name) {
     setTargetDb(target, targetDb(target) + steps);
   }, { passive: false });
   knob.addEventListener('keydown', event => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      if (!event.repeat) toggleListening();
+      return;
+    }
+    if (!canTurn) return;
     const db = targetDb(target);
     const next = {
       ArrowUp: db + 1, ArrowRight: db + 1, ArrowDown: db - 1, ArrowLeft: db - 1,
@@ -1321,12 +1356,12 @@ function setLatchedLocally(id, latched) {
   state.latched_channels = [...list].sort((a, b) => a - b);
 }
 
-function talkKeyTile(id, enabled) {
+function talkKeyTile(id, enabled, subline) {
   const tile = document.createElement('button');
   tile.type = 'button';
   tile.className = 'route-tile tx-tile';
   tile.disabled = !enabled;
-  tile.innerHTML = `<span class="route-tile-name">${escapeHtml(channelName(id))}</span>${latchedChannel(id) ? '<span class="route-tile-sub">gerastet</span>' : ''}`;
+  tile.innerHTML = `<span class="route-tile-name">${escapeHtml(channelName(id))}</span>${subline ? `<span class="route-tile-sub">${escapeHtml(subline)}</span>` : ''}`;
   let pressStartedAt = 0;
   let unlatching = false;
   bindPressHold(tile, () => {

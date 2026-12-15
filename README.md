@@ -75,24 +75,24 @@ Für native App, Mobil-Builds, Pi und ESP32 den Anleitungen unten folgen.
 
 ### Bedienung auf einen Blick
 
-- **Sprechen-Kachel halten** = sprechen, **doppeltippen** = rastend,
-  rastende Kachel antippen = schließen.
-- **Hören-Kachel antippen** = mithören an/aus. Der **eigene Kanal** steht
-  vorn und wird immer gehört.
+- Jeder Kanal hat **eine Taste** und daneben einen Lautstärkeregler.
+- **Taste halten** = sprechen, **doppeltippen** = rastend,
+  rastende Taste antippen = schließen.
+- **Regler ziehen** = lauter/leiser, **Regler antippen** = mithören an/aus.
 - **Gelb** = jemand ruft auf diesem Kanal, **blinkend** = er spricht.
-- Ruft Dich jemand, leuchtet **die Sprechen-Kachel des Rufers** gelb: halten = antworten.
+- Ruft Dich jemand, leuchtet **die Taste des Rufers** gelb: halten = antworten.
 - Im Admin zeigt die **Live-Sprechmatrix**, wer wohin spricht und wer zuhört.
 
 Ausführlich: [Bedienung](docs/operation.md#deutsch).
 
 ### Neu in dieser Version
 
-- Talk direkt auf den Kanal-Kacheln (halten / doppeltippen), ohne separate
-  Talk-Taste.
+- Sprechen und Hören in einer Taste pro Kanal (halten / doppeltippen), mit
+  Lautstärkeregler daneben.
 - Eigener Kanal pro Sprechstelle, immer gehört. Ein Ruf darauf lässt die
-  Sprechen-Kachel des Rufers leuchten; halten = antworten (Rückfall:
+  Taste des Rufers leuchten; halten = antworten (Rückfall:
   Auto-Reverse per Direktruf).
-- Kachel-Reihenfolge pro Client im Admin festlegbar.
+- Tasten-Reihenfolge pro Client im Admin festlegbar.
 - Ruf-Anzeige auf allen Sprechstellen, auch ohne Stimme (Taste gedrückt
   genügt).
 - Live-Sprechmatrix für EIC/Kommando im Admin.
@@ -207,13 +207,13 @@ below.
 
 ### Operation at a glance
 
-- **Hold a talk tile** to talk, **double-tap** to latch, tap a latched tile
-  to close it.
-- **Tap a listen tile** to listen on/off. The station's **own channel**
-  comes first and is always listened.
-- **Yellow** = someone calls on this channel, **blinking** = they are
-  speaking.
-- When someone calls you, **their talk tile** lights yellow: hold it to reply.
+- Every channel has **one key** with a volume knob next to it.
+- **Hold the key** to talk, **double-tap** to latch, tap a latched key to close
+  it.
+- **Drag the knob** for louder/quieter, **tap the knob** to switch listening
+  on/off.
+- **Yellow** = someone calls on this channel, **blinking** = they are speaking.
+- When someone calls you, **their key** lights yellow: hold it to reply.
 - In the admin, the **live talk matrix** shows who talks where and who
   listens.
 
@@ -221,11 +221,11 @@ Details: [Operation](docs/operation.md#english).
 
 ### New in this version
 
-- Talk directly on the channel tiles (hold / double-tap), no separate talk
-  key.
+- One key per channel for talking and listening (hold / double-tap), with a
+  volume knob next to it.
 - Own channel per station, always listened. A call on it lights the caller's
-  talk tile; hold it to reply (fallback: auto-reverse via direct call).
-- Tile order per client, set in the admin.
+  key; hold it to reply (fallback: auto-reverse via direct call).
+- Key order per client, set in the admin.
 - Call indication on every station, even without voice (a pressed key is
   enough).
 - Live talk matrix for the EIC/command position in the admin.

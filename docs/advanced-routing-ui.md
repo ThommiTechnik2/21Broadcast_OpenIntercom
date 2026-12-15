@@ -49,7 +49,7 @@ Bereiche auf:
   Pegel, Warnungen, Zustand der Warteschlangen, Limiter, Tasten.
 - Client-Editor: Soll-Konfiguration eines Clients mit strukturierten
   Bedienelementen für Codec, Sprechmodus, Priorität, Routing, eigenen Kanal,
-  Kachel-Reihenfolge, Tasten, IFB und Sprecher-Verstärkungen.
+  Tasten-Reihenfolge, Zusatztasten, IFB und Sprecher-Verstärkungen.
 - Live-Sprechmatrix (Übersicht und Routing-Seite): Sprechstellen als Zeilen,
   Kanäle als Spalten; zeigt Hören/Sprechen-Rechte, aktives Sprechen,
   Direktrufe und Kanäle ohne Zuhörer.
@@ -73,9 +73,9 @@ das maßgebliche `config_update` zurückschickt.
 Die Client-Oberfläche soll sich an den Aufgaben im Einsatz orientieren:
 
 - Status und Diagnose
-- Sprechen-Kacheln pro Kanal (halten = sprechen, doppeltippen = rastend)
-- Hören-Kacheln pro Kanal mit Ruf-Anzeige; eigener Kanal immer gehört
-- Ruf auf dem eigenen Kanal: Sprechen-Kachel des Rufers leuchtet, halten =
+- Eine Taste pro Kanal (halten = sprechen, doppeltippen = rastend) mit
+  Ruf-Anzeige und Lautstärkeregler; eigener Kanal immer gehört
+- Ruf auf dem eigenen Kanal: Taste des Rufers leuchtet, halten =
   antworten
 - dedizierte Tasten, Stummschaltung
 - lokale Mikrofon-/Lautsprecher-Verstärkung
@@ -230,7 +230,7 @@ The admin UI now separates the advanced controls into clearer areas:
 - Dashboard: live talk matrix (who talks where, who listens), online/offline,
   meters, warnings, queue health, limiter, buttons.
 - Client editor: desired config for one client with structured controls for
-  codec, talk mode, priority, routing, own channel, tile order, buttons, IFB,
+  codec, talk mode, priority, routing, own channel, key order, buttons, IFB,
   and talker gains.
 - Live talk matrix (dashboard and routing page): station rows by channel
   columns; shows listen/talk rights, active talk, direct calls, and channels
@@ -252,9 +252,9 @@ after the server returns the authoritative `config_update`.
 The client UI should stay organized around field tasks:
 
 - status and diagnostics
-- talk tiles per channel (hold to talk, double-tap to latch)
-- listen tiles per channel with call indication; own channel always listened
-- call on the own channel: the caller's talk tile lights up, hold to reply
+- one key per channel (hold to talk, double-tap to latch) with call indication
+  and volume knob; own channel always listened
+- call on the own channel: the caller's key lights up, hold to reply
 - dedicated buttons, mute
 - local mic/speaker gain
 - IFB state

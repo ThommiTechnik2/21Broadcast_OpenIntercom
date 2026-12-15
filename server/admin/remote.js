@@ -127,7 +127,7 @@
       row('remote-title', `Fernansicht · ${name}`),
       ...(values.length ? [row('remote-values', values.join('  ·  '))] : []),
       ...findings(panel).map((text) => row('remote-finding', text)),
-      row('remote-note', 'Regler, Hören und Stumm wirken sofort an der Sprechstelle. Sprechen ist hier gesperrt.')
+      row('remote-note', 'Regler, Mithören und Stumm wirken sofort an der Sprechstelle. Sprechen ist hier gesperrt.')
     );
   }
 
@@ -138,8 +138,8 @@
       .remote-title{font-weight:700;font-size:16px}
       .remote-values,.remote-note{color:#b8c4d2}
       .remote-finding{color:#ffd27a;font-weight:600}
-      #talk-tiles .route-tile,#buttons,#alerts button,#cue-list button{pointer-events:none}
-      #talk-tiles .route-tile,#buttons{opacity:.75}
+      #channel-keys .tx-tile,#channel-keys .own,#buttons,#alerts button,#cue-list button{pointer-events:none}
+      #channel-keys .tx-tile,#buttons{opacity:.75}
     `;
     document.head.append(style);
     const banner = document.createElement('section');

@@ -26,7 +26,7 @@ erweiterten Endpunkte nicht aktiviert sind.
 ### Tauri-Bedienkonsole
 
 Paketierte Tauri-Clients nutzen die gemeinsame Bedienkonsole über Tauri-IPC.
-Die Hauptansicht zeigt aktive Meldungen, IFB/Rufe, die Sprechen- und Hören-Kacheln,
+Die Hauptansicht zeigt aktive Meldungen, IFB/Rufe, die Kanal-Tasten,
 Server-Tasten und Stummschaltung. Bedienung siehe
 [Bedienung](operation.md#deutsch).
 
@@ -47,10 +47,15 @@ Die lokale HTTP-Oberfläche des Desktop-Clients liefert dieselbe Bedienkonsole
 über die lokale API aus. Der Transportweg unterscheidet sich von der
 paketierten Tauri-App, das Bedienlayout bleibt aber gleich.
 
-Im Beispiel: „Regie“ ist rastend offen (rot, „gerastet“) und zugleich der
-eigene Kanal (weißer Innenrahmen bei Hören). Bildtechnik ruft auf diesem Kanal,
-deshalb leuchtet die zugehörige Sprechen-Kachel „Produktion“ gelb. Auf
-„Programm“ spricht gerade die Programm-Bridge.
+Im Beispiel ist der AL angemeldet:
+
+- **Kameras** (gelber Rahmen): Kamera 1 spricht auf der Konferenz.
+- **Regie** (rot): Der AL spricht zur Regie, die Taste ist gerastet.
+- **Bildtechnik** (gelbe Fläche): Die Bildtechnik ruft den AL. Taste halten =
+  antworten.
+- **Kamera 1** („nur Rufe“): Der Kanal wird nicht mitgehört, Rufe von Kamera 1
+  kommen trotzdem an.
+- **Programm** (gestrichelt): Kanal nur zum Hören, auf −8 dB gestellt.
 
 ![Desktop-Bedienkonsole](assets/client-ui/desktop-operator-console.png)
 
@@ -94,8 +99,7 @@ ports hidden unless advanced endpoints are enabled.
 ### Tauri Operator Console
 
 Packaged Tauri clients use the shared operator console through Tauri IPC. The
-main surface shows active alerts, IFB/calls, the talk and listen tiles, server
-buttons, and mute. See [Operation](operation.md#english).
+main surface shows active alerts, IFB/calls, the channel keys, server buttons, and mute. See [Operation](operation.md#english).
 
 ![Tauri operator console](assets/client-ui/tauri-operator-console.png)
 
@@ -114,10 +118,15 @@ The desktop local HTTP UI serves the same operator console over the local API.
 The transport is different from packaged Tauri, but the operator layout remains
 the same.
 
-The user interface is in German. In the example, "Regie" (director) is latched
-open (red, "gerastet") and is also the own channel (white inner frame under
-"Hören"). "Bildtechnik" calls on it, so their talk tile "Produktion" lights yellow.
-The program bridge is speaking on "Programm".
+The user interface is in German. The example shows the station "AL":
+
+- **Kameras** (yellow ring): camera 1 is talking on the conference.
+- **Regie** (red): AL is talking to the director, the key is latched.
+- **Bildtechnik** (yellow fill): video control is calling AL. Hold the key to
+  reply.
+- **Kamera 1** ("nur Rufe", calls only): the channel is not monitored, but calls
+  from camera 1 still arrive.
+- **Programm** (dashed): a listen-only channel, set to −8 dB.
 
 ![Desktop operator console](assets/client-ui/desktop-operator-console.png)
 
