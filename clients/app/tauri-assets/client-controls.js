@@ -1151,11 +1151,14 @@ function panelKey(tile, target, name) {
   const key = document.createElement('div');
   key.className = 'panel-key';
   key.dataset.gainTarget = targetKey(target);
-  const leds = document.createElement('span');
-  leds.className = 'key-leds';
-  leds.setAttribute('aria-hidden', 'true');
-  leds.innerHTML = '<i></i>'.repeat(8);
-  tile.prepend(leds);
+  // Listen keys only: on a talk key the row would look like a send level.
+  if (tile.classList.contains('listen-tile')) {
+    const leds = document.createElement('span');
+    leds.className = 'key-leds';
+    leds.setAttribute('aria-hidden', 'true');
+    leds.innerHTML = '<i></i>'.repeat(8);
+    tile.prepend(leds);
+  }
   key.appendChild(tile);
   key.appendChild(volumeKnob(target, name));
   showKeyGain(key, targetDb(target));
@@ -1192,14 +1195,17 @@ function setTargetDb(target, db) {
   scheduleGainSave();
 }
 
+// Marks every knob as a listening level.
+const HEADPHONES_ICON = '<svg class="knob-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15v-2a8 8 0 0 1 16 0v2" fill="none" stroke="currentColor" stroke-width="2.6"/><rect x="2.5" y="13.5" width="5.5" height="8" rx="2" fill="currentColor"/><rect x="16" y="13.5" width="5.5" height="8" rx="2" fill="currentColor"/></svg>';
+
 function volumeKnob(target, name) {
   const enabled = allowed('allow_volumes') && locks().allow_local_api !== false;
   const what = target.kind === 'talker_vol'
-    ? `Volume of ${target.ids.map(id => displayNameForUser(id)).join(', ')}`
-    : `Volume of channel ${name}`;
+    ? `Listening volume of ${target.ids.map(id => displayNameForUser(id)).join(', ')}`
+    : `Listening volume of channel ${name}`;
   const wrap = document.createElement('div');
   wrap.className = 'knob-wrap';
-  wrap.innerHTML = '<div class="volume-knob" role="slider"><span class="knob-cap"></span></div><span class="knob-value" aria-hidden="true"></span>';
+  wrap.innerHTML = `<div class="volume-knob" role="slider"><span class="knob-cap"></span>${HEADPHONES_ICON}</div><span class="knob-value" aria-hidden="true"></span>`;
   const knob = wrap.firstElementChild;
   knob.tabIndex = enabled ? 0 : -1;
   knob.title = enabled ? `${what} - drag up/down or scroll, double-click for 0 dB` : 'Volumes locked by admin';

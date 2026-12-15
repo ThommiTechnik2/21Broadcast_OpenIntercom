@@ -84,7 +84,9 @@ Die Unterzeile zeigt, wer spricht („▶ BiMi“), sonst wie viele Teilnehmer
 den Kanal hören („2 present“). *Assigned/All* blendet alle Kanäle ein.
 
 **Lautstärke:** Neben jeder Taste sitzt ein Drehregler, von −40 bis +6 dB.
-Ganz unten ist „off“. Bei 0 dB zeigt er nach oben.
+Ganz unten ist „off“. Bei 0 dB zeigt er nach oben. Das Kopfhörer-Symbol heißt:
+Er stellt immer ein, wie laut **Du hörst**, nie wie laut Du sendest. Deine
+Sendelautstärke ist *Mic Gain* und gilt für alle Ziele.
 
 | Bedienung | Wirkung |
 | --- | --- |
@@ -98,7 +100,7 @@ Ganz unten ist „off“. Bei 0 dB zeigt er nach oben.
   egal auf welchem Kanal sie ankommt. Gehört der Kanal keiner Station
   (Konferenzkanal), regelt er den Kanal, gleich wie der Listen-Regler.
 
-Die LED-Reihe in der Taste zeigt den eingestellten Wert, keinen Audiopegel. Der Server
+Die LED-Reihe in den Listen-Tasten zeigt den eingestellten Wert, keinen Audiopegel. Der Server
 speichert die Werte pro Sprechstelle. Der Admin kann die Regler über die Option
 *Volumes* beim Client sperren.
 
@@ -214,14 +216,16 @@ listen ("2 present"). *Assigned/All* shows every channel.
 
 **Volume:** every key has a knob next to it, from −40 to +6 dB, with "off" at
 the bottom. At 0 dB it points straight up. Drag it up or down, scroll over it,
-double-click for 0 dB, or use the arrow keys (±1 dB).
+double-click for 0 dB, or use the arrow keys (±1 dB). The headphones symbol
+means it always sets how loud **you hear**, never how loud you send. Your send
+level is *Mic Gain* and applies to every destination.
 
 - Next to a **Listen** key it sets the channel level.
 - Next to a **Talk** key it sets how loud you hear **that station**, whichever
   channel it arrives on. If no station owns the channel (party line), it sets
   the channel level, same as the listen knob.
 
-The LED row shows the setting, not an audio level. The server stores the
+The LED row on listen keys shows the setting, not an audio level. The server stores the
 values per station. The admin can lock the knobs by turning off volumes.
 
 **Being called and replying:** when someone calls on your own channel,

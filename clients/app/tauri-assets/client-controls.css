@@ -33,7 +33,6 @@
   --lcd: #07090b;
   --lcd-text: #c9f3ff;
   --lcd-dim: #87949b;
-  --led-green: #43e06b;
   --led-yellow: #f5d742;
   --led-blue: #58b7ff;
   --led-off: #24292d;
@@ -700,7 +699,7 @@ h2 {
   white-space: nowrap;
 }
 
-/* LED row above the text; on talk and listen keys it shows the volume. */
+/* LED row above the text; on listen keys it shows the volume. */
 .key-leds {
   position: absolute;
   inset: 5px 6px auto;
@@ -713,10 +712,6 @@ h2 {
   height: 4px;
   border-radius: 1px;
   background: var(--led-off);
-}
-
-.tx-tile .key-leds i.lit {
-  background: var(--led-green);
 }
 
 .listen-tile.selected .key-leds i.lit {
@@ -743,6 +738,7 @@ h2 {
 }
 
 .volume-knob {
+  position: relative;
   width: 40px;
   height: 40px;
   padding: 4px;
@@ -772,9 +768,19 @@ h2 {
   top: 2px;
   left: calc(50% - 1.5px);
   width: 3px;
-  height: 11px;
+  height: 7px;
   border-radius: 2px;
   background: #ffffff;
+}
+
+/* Stays upright while the cap turns. */
+.knob-icon {
+  position: absolute;
+  inset: 13px;
+  width: 14px;
+  height: 14px;
+  color: #e3e8eb;
+  pointer-events: none;
 }
 
 .volume-knob:focus-visible,
@@ -803,6 +809,7 @@ h2 {
 }
 
 .tx-tile {
+  padding-top: 5px;
   touch-action: none;
 }
 
