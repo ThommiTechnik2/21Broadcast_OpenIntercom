@@ -1020,6 +1020,15 @@ function incomingTalkers(id) {
     .filter(member => (member.keyed || member.transmitting) && Number(member.user_id) !== self);
 }
 
+// Who lights the key of a channel besides the calls to me. A call to another
+// station is not my business, so its key only shows the station itself, e.g. a
+// 4-wire talking on its line. On conferences everyone counts.
+function talkersOnKey(id) {
+  const owners = channelOwners(id);
+  return incomingTalkers(id)
+    .filter(member => !owners.length || owners.includes(Number(member.user_id)));
+}
+
 function renderRoutePanel() {
   const box = $('channel-keys');
   if (!box) return;
@@ -1037,7 +1046,7 @@ function renderRoutePanel() {
     // it answers. Talk on the channel itself shows whether listened to or not:
     // what you are not monitoring is exactly what you must not miss.
     const callers = calls.byTile.get(id) || [];
-    const others = id === own ? [] : incomingTalkers(id)
+    const others = id === own ? [] : talkersOnKey(id)
       .filter(member => !callers.some(caller => caller.user_id === member.user_id));
     const incoming = [...callers, ...others];
     const latched = latchedChannel(id);

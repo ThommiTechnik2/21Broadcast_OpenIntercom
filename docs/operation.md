@@ -88,7 +88,7 @@ der grüne Balken „Mikrofon offen · LIVE“; Antippen schaltet zurück auf PT
 | Graue LEDs ohne Text | Taste einer Sprechstelle: Ihre Rufe an Dich hörst Du immer |
 | Blaue LEDs, „Mithören“ | Du hörst zusätzlich, was andere zu dieser Sprechstelle sagen |
 | Gestrichelter Rahmen, „nur Hören“ | Kein Sprechrecht; Antippen schaltet das Mithören aus / an |
-| Gelber Rahmen, „▶ Name“ | Jemand hat auf diesem Kanal die Taste gedrückt |
+| Gelber Rahmen, „▶ Name“ | Jemand spricht auf dieser Konferenz oder 4-Draht-Leitung |
 | Gelbe Fläche, „▶ Name“ | Ruf an Dich, oder auf einem Kanal, den Du nicht mithörst |
 | Gelb blinkend | … und spricht gerade |
 
@@ -100,6 +100,9 @@ Gehört der Kanal einer Station, regelt er diese Station, egal auf welchem Kanal
 sie ankommt, und alles andere auf ihrem Kanal. Die LED-Reihe zeigt den
 eingestellten Wert, keinen Audiopegel. Der Server speichert die Werte pro
 Sprechstelle. Der Admin kann die Regler über die Option *Lautstärken* sperren.
+
+Ruft jemand eine andere Sprechstelle, bleibt deren Taste bei Dir dunkel, auch
+wenn Du ihren Kanal mithörst.
 
 **Gerufen werden und antworten:** Ruft jemand auf Deinem eigenen Kanal,
 leuchtet – wie beim Riedel – **die Taste des Rufers** gelb. **Diese Taste
@@ -232,7 +235,7 @@ Several keys can be open at once. *Stumm* (mute) locks talking. In
 | Gray LEDs without text | A station's key: you always hear its calls to you |
 | Blue LEDs, "Mithören" (monitoring) | You also hear what others say to this station |
 | Dashed frame, "nur Hören" (listen only) | No talk rights; tap to switch listening off / on |
-| Yellow ring, "▶ Name" | Someone keyed this channel |
+| Yellow ring, "▶ Name" | Someone is talking on this conference or 4-wire line |
 | Yellow fill, "▶ Name" | A call to you, or on a channel you are not listening to |
 | Blinking yellow | … and is speaking |
 
@@ -244,6 +247,9 @@ station owns the channel, the knob sets that station, whichever channel it
 arrives on, and everything else on its channel. The LED row shows the setting, not an audio
 level. The server stores the values per station. The admin can lock the knobs by
 turning off *Lautstärken* (volumes).
+
+When someone calls another station, that station's key stays dark on your panel,
+even if you monitor its channel.
 
 **Being called and replying:** when someone calls on your own channel,
 **the caller's key** lights yellow, Riedel-style. **Hold that key** to reply: you

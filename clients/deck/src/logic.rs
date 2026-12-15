@@ -81,6 +81,23 @@ pub fn incoming(state: &ClientState, channel: u16) -> Vec<Member> {
         .unwrap_or_default()
 }
 
+/// Who lights the dial of a channel. A call to another station is not our
+/// business, so its dial only shows the station itself, e.g. a 4-wire talking
+/// on its line. On conferences everyone counts.
+pub fn talkers(state: &ClientState, channel: u16) -> Vec<Member> {
+    let owners: HashSet<u16> = state
+        .channel_rosters
+        .iter()
+        .filter(|roster| roster.channel_id == channel)
+        .flat_map(|roster| &roster.members)
+        .filter(|m| m.own_channel == Some(channel) && m.user_id != state.user_id)
+        .map(|m| m.user_id)
+        .collect();
+    let mut talkers = incoming(state, channel);
+    talkers.retain(|m| owners.is_empty() || owners.contains(&m.user_id));
+    talkers
+}
+
 /// Calls on the own channel: shown on the caller's talk key when this
 /// station has one for the caller's own channel, otherwise "unmapped".
 #[derive(Debug, Default)]
@@ -301,6 +318,38 @@ mod tests {
             calls.unmapped.iter().map(|m| m.user_id).collect::<Vec<_>>(),
             vec![9]
         );
+    }
+
+    #[test]
+    fn calls_to_other_stations_stay_dark() {
+        let mut s = state();
+        let quiet = |user_id, own| Member {
+            keyed: false,
+            transmitting: false,
+            ..member(user_id, own)
+        };
+        let roster = |channel_id, members| Roster {
+            channel_id,
+            name: None,
+            members,
+        };
+        s.channel_rosters = vec![
+            // AL (3) calls Regie (1).
+            roster(1, vec![quiet(1, Some(1)), member(3, Some(2))]),
+            // Exp. (15) talks on its own line while Regie talks to it.
+            roster(15, vec![member(15, Some(15)), member(1, Some(1))]),
+            // Camera 1 (31) talks on the conference.
+            roster(50, vec![member(31, Some(31))]),
+        ];
+        let ids = |channel| {
+            talkers(&s, channel)
+                .iter()
+                .map(|m| m.user_id)
+                .collect::<Vec<_>>()
+        };
+        assert!(ids(1).is_empty());
+        assert_eq!(ids(15), vec![15]);
+        assert_eq!(ids(50), vec![31]);
     }
 
     #[test]

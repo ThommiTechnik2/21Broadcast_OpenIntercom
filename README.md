@@ -79,7 +79,8 @@ Für native App, Mobil-Builds, Pi und ESP32 den Anleitungen unten folgen.
 - **Taste halten** = sprechen, **doppeltippen** = rastend,
   rastende Taste antippen = schließen.
 - **Regler ziehen** = lauter/leiser, **Regler antippen** = mithören an/aus.
-- **Gelb** = jemand ruft auf diesem Kanal, **blinkend** = er spricht.
+- **Gelb** = jemand ruft Dich oder spricht auf dieser Konferenz oder Leitung,
+  **blinkend** = er spricht gerade. Rufe an andere siehst Du nicht.
 - Ruft Dich jemand, leuchtet **die Taste des Rufers** gelb: halten = antworten.
 - Im Admin zeigt die **Live-Sprechmatrix**, wer wohin spricht und wer zuhört.
 
@@ -213,7 +214,8 @@ below.
   it.
 - **Drag the knob** for louder/quieter, **tap the knob** to switch listening
   on/off.
-- **Yellow** = someone calls on this channel, **blinking** = they are speaking.
+- **Yellow** = someone calls you or uses this conference or line, **blinking** =
+  they are speaking. Calls to others are not shown.
 - When someone calls you, **their key** lights yellow: hold it to reply.
 - In the admin, the **live talk matrix** shows who talks where and who
   listens.

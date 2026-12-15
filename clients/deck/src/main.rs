@@ -475,7 +475,7 @@ impl Ui {
                     let incoming = if own {
                         calls.unmapped.clone()
                     } else {
-                        logic::incoming(view, channel)
+                        logic::talkers(view, channel)
                     };
                     let state = if let Some(first) = incoming.first() {
                         format!("> {}", logic::member_name(first))
