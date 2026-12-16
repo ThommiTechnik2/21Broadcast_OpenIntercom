@@ -1433,7 +1433,7 @@ function clientDetailHtml(userId) {
           ${(caps.supports_processing || caps.supports_native_voice_processing) ? `<fieldset><legend>Bearbeitung in der Sprechstelle</legend><label class="check"><input id="processing-native" type="checkbox"> Sprachbearbeitung des Betriebssystems nutzen, wenn vorhanden</label></fieldset>` : ''}
           ${caps.supports_esp32_audio ? `<fieldset class="wide"><legend>ESP32-Audiohardware</legend>${esp32AudioEditorHtml()}</fieldset>` : ''}
           ${caps.supports_stereo ? `<fieldset class="wide"><legend>Stereo hören</legend><label class="check"><input id="stereo-enabled" type="checkbox"> Stereo hören</label><div id="stereo-pan-wrap">${panEditorHtml(cfg)}</div></fieldset>` : ''}
-          ${caps.supports_ifb ? `<fieldset class="wide"><legend>IFB</legend><label class="check"><input id="ifb-enabled" type="checkbox"> IFB eingeschaltet</label><label>Gain beim Absenken<input id="ifb-duck-gain" type="number" min="0" max="1" step="any" value="${cfg.ifb?.duck_gain ?? 0.125}"></label><div class="table-wrap">${ifbRoutingHtml(cfg)}</div></fieldset>` : ''}
+          <fieldset class="wide"><legend>IFB</legend><p class="muted">Ruft jemand auf einem Unterbrechungs-Kanal, wird der Programmton leiser, bis die Sprechtaste wieder los ist.</p><label class="check"><input id="ifb-enabled" type="checkbox"> IFB eingeschaltet</label><label>Programm absenken um (dB)<input id="ifb-duck-db" type="number" min="0" max="60" step="any" value="${duckGainToDb(cfg.ifb?.duck_gain ?? 0.125)}"></label><div class="table-wrap">${ifbRoutingHtml(cfg)}</div></fieldset>
           <fieldset class="wide"><legend>Was darf die Sprechstelle selbst ändern?</legend>${lockoutHtml(cfg.lockout, caps)}</fieldset>
         </div>
       </details>
@@ -1577,10 +1577,20 @@ function editorRoutingHtml(cfg, { includeIfb = true } = {}) {
     ${includeIfb ? `<td><input data-ifb-program="${ch}" type="checkbox" ${ifbProgram.has(ch) ? 'checked' : ''}></td><td><input data-ifb-interrupt="${ch}" type="checkbox" ${ifbInterrupt.has(ch) ? 'checked' : ''}></td>` : ''}
   </tr>`).join('')}</tbody></table></div>`;
 }
+// The server mixes the IFB, so it works for every kind of station, 4-wires
+// included. It stores a gain, the editor shows how many dB that takes away.
+function duckGainToDb(gain) {
+  const value = Number(gain);
+  return value > 0.001 ? Math.round(-200 * Math.log10(value)) / 10 : 60;
+}
+function duckDbToGain(db) {
+  const value = Math.max(0, Math.min(60, Number(db) || 0));
+  return Number((10 ** (-value / 20)).toFixed(4));
+}
 function ifbRoutingHtml(cfg) {
   const ifbProgram = new Set(cfg.ifb?.program || []);
   const ifbInterrupt = new Set(cfg.ifb?.interrupt || []);
-  return `<table><thead><tr><th>Kanal</th><th>Programm</th><th>Unterbrechung</th></tr></thead><tbody>${allChannelIds([cfg]).map((ch) => `<tr><td>${esc(channelLabel(ch))}</td><td><input data-ifb-program="${ch}" type="checkbox" ${ifbProgram.has(ch) ? 'checked' : ''}></td><td><input data-ifb-interrupt="${ch}" type="checkbox" ${ifbInterrupt.has(ch) ? 'checked' : ''}></td></tr>`).join('')}</tbody></table>`;
+  return `<table><thead><tr><th>Kanal</th><th>Programm (wird leiser)</th><th>Unterbrechung (löst aus)</th></tr></thead><tbody>${allChannelIds([cfg]).map((ch) => `<tr><td>${esc(channelLabel(ch))}</td><td><input data-ifb-program="${ch}" type="checkbox" ${ifbProgram.has(ch) ? 'checked' : ''}></td><td><input data-ifb-interrupt="${ch}" type="checkbox" ${ifbInterrupt.has(ch) ? 'checked' : ''}></td></tr>`).join('')}</tbody></table>`;
 }
 function panEditorHtml(cfg) {
   const pan = cfg.stereo?.channel_pan || {};
@@ -2020,7 +2030,7 @@ async function saveClientEditor(e) {
     priority: $('priority').checked,
     priority_channels: checkedNumbers('[data-editor-priority]', 'editorPriority'),
     buttons: hasButtons ? readButtons() : existing.buttons || [],
-    ifb: hasIfb ? { enabled: $('ifb-enabled').checked, program: checkedNumbers('[data-ifb-program]', 'ifbProgram'), interrupt: checkedNumbers('[data-ifb-interrupt]', 'ifbInterrupt'), duck_gain: Number($('ifb-duck-gain').value) } : existing.ifb || defaultClient(id).ifb,
+    ifb: hasIfb ? { enabled: $('ifb-enabled').checked, program: checkedNumbers('[data-ifb-program]', 'ifbProgram'), interrupt: checkedNumbers('[data-ifb-interrupt]', 'ifbInterrupt'), duck_gain: duckDbToGain($('ifb-duck-db').value) } : existing.ifb || defaultClient(id).ifb,
     lockout: lockoutBody(),
     stereo: hasStereo ? { enabled: $('stereo-enabled').checked, channel_pan: readPanMap() } : existing.stereo || defaultClient(id).stereo,
     processing: processingBody(existing.processing || defaultProcessing()),

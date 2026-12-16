@@ -13109,6 +13109,70 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn call_dims_the_program_on_a_presenter_line() {
+        let state = ServerState::default();
+        let line = |listen: &[ChannelId], tx: ChannelId, port: u16| Session {
+            role: ClientRole::Bridge,
+            talk_mode: TalkMode::Open,
+            addr: Some(SocketAddr::from(([127, 0, 0, 1], port))),
+            listen_channels: listen.iter().copied().collect(),
+            tx_channels: [tx].into(),
+            output_codec: Codec::Pcm48,
+            ..Session::new()
+        };
+        let mut presenter = line(&[14, 60], 14, 50014);
+        presenter.own_channel = Some(14);
+        presenter.ifb = IfbConfig {
+            enabled: true,
+            program: vec![60],
+            interrupt: vec![14],
+            duck_gain: 0.063,
+        };
+        let mut director = line(&[1], 14, 50001);
+        director.role = ClientRole::Client;
+        state.sessions.write().await.extend([
+            (14, presenter),
+            (60, line(&[], 60, 50060)),
+            (1, director),
+        ]);
+        // What the presenter hears while these stations send.
+        let hears = |sources: Vec<(UserId, ChannelId, i16)>| {
+            let state = &state;
+            async move {
+                for (user_id, channel, level) in sources {
+                    state
+                        .sources
+                        .write()
+                        .await
+                        .entry(user_id)
+                        .or_insert_with(SourceQueue::new)
+                        .push(
+                            AudioTarget::Channel(channel),
+                            vec![level; MIX_SAMPLES_PER_FRAME],
+                        );
+                }
+                let outputs = build_mixes(state).await;
+                outputs
+                    .iter()
+                    .find(|output| output.user_id == 14)
+                    .unwrap()
+                    .samples[0]
+            }
+        };
+
+        assert_eq!(hears(vec![(60, 60, 10_000)]).await, 10_000);
+        // Its own voice on its own channel does not dim anything.
+        assert_eq!(hears(vec![(60, 60, 10_000), (14, 14, 5_000)]).await, 10_000);
+        // 24 dB down as long as the key is pressed, even between words.
+        let dimmed = hears(vec![(60, 60, 10_000), (1, 14, 0)]).await;
+        assert!((629..=631).contains(&dimmed), "{dimmed}");
+        // The caller comes through at full level.
+        let called = hears(vec![(60, 60, 10_000), (1, 14, 5_000)]).await;
+        assert!((5_629..=5_631).contains(&called), "{called}");
+        assert_eq!(hears(vec![(60, 60, 10_000)]).await, 10_000);
+    }
+
+    #[tokio::test]
     async fn virtual_tts_source_emits_every_frame_without_live_queue_expiry() {
         let state = Arc::new(ServerState::default());
         let mut listener = Session::new();

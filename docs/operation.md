@@ -44,6 +44,13 @@ Admin öffnen: `http://<server>:40002/admin/`
      *Rastend*. *Exklusiv* = während die Taste aktiv ist, schweigen alle
      anderen Sprechwege dieser Sprechstelle.
    - *Sprechstelle speichern*.
+   - **Programmton im Ohr (IFB):** Das n-1 oder PGM kommt über eine eigene
+     4-Draht-Sprechstelle herein, die nur auf ihrem Kanal *spricht*. Wer es
+     hören soll, bekommt dort *Hören* und unter *Weitere Einstellungen* → *IFB*
+     den Haken *IFB eingeschaltet*. *Programm* ist der Kanal, der leiser wird,
+     *Unterbrechung* der eigene Kanal, auf dem gerufen wird. Gedimmt wird,
+     solange jemand dort die Sprechtaste hält. Beispiel Moderator (14) mit
+     n-1 (60): Programm 60, Unterbrechung 14, 24 dB.
 3. **Geräte-ID ändern:** beim Bearbeiten der Sprechstelle die *ID* ändern und
    speichern. Das verbundene Gerät übernimmt die neue ID.
 4. **Offline vorbereiten und Gerät zuweisen:** Sprechstellen lassen sich fertig
@@ -194,6 +201,14 @@ Open the admin at `http://<server>:40002/admin/`.
    - *Taste hinzufügen* (add key): extra keys; *Verhalten* (mode) *Tastend*
      (momentary) or *Rastend* (latching); *Exklusiv* (exclusive) silences every other talk path of the station while active.
    - *Sprechstelle speichern* (save).
+   - **Program in the ear (IFB):** the n-1 (mix-minus) or program feed comes in
+     through a 4-wire station of its own that only *talks* on its channel. The
+     listener gets *Hören* there and, under *Weitere Einstellungen* (more
+     settings) → *IFB*, the tick *IFB eingeschaltet* (IFB on). *Programm* is the
+     channel that gets quieter, *Unterbrechung* (interrupt) the station's own
+     channel on which it is called. It stays dimmed while someone holds the talk
+     key there. Example presenter (14) with n-1 (60): program 60, interrupt 14,
+     24 dB.
 3. **Change a device's ID:** edit *ID* in the client editor and save;
    the connected device takes over the new ID.
 4. **Prepare offline, then assign a device:** stations can be set up completely
