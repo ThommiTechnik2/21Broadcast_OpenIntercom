@@ -36,13 +36,17 @@ pub fn talk_channels(state: &ClientState) -> Vec<u16> {
     ordered_channels(state.tx.iter().copied(), &state.channel_order)
 }
 
-/// Listen controls: listened or talk channels plus the own channel. Without
-/// an admin order the own channel leads, like in the client UI.
+/// Listen controls: listened or talk channels, the IFB lines and the own
+/// channel. A channel switched off here stays, otherwise there would be no way
+/// to get the program back. Without an admin order the own channel leads, like in the client UI.
 pub fn listen_channels(state: &ClientState) -> Vec<u16> {
     let ids = state
         .listen
         .iter()
         .chain(&state.tx)
+        .chain(&state.ifb.program)
+        .chain(&state.ifb.interrupt)
+        .chain(&state.switched_off)
         .copied()
         .chain(state.own_channel);
     let mut ordered = ordered_channels(ids, &state.channel_order);
@@ -106,12 +110,17 @@ pub fn calls_reach_me(state: &ClientState, channel: u16) -> bool {
         .any(|ch| Some(*ch) == state.own_channel || state.listen.contains(ch))
 }
 
+/// Program sound in the ear, dimmed by the IFB.
+pub fn is_program(state: &ClientState, channel: u16) -> bool {
+    state.ifb.enabled && state.ifb.program.contains(&channel)
+}
+
 /// Who lights the dial of a channel. A call to another station is not our
 /// business, so its dial only shows the station itself, e.g. a 4-wire talking
 /// on its line. On conferences everyone counts. Program sound runs all the
 /// time and is nobody calling, so it stays dark.
 pub fn talkers(state: &ClientState, channel: u16) -> Vec<Member> {
-    if state.ifb.enabled && state.ifb.program.contains(&channel) {
+    if is_program(state, channel) {
         return Vec::new();
     }
     let owners: HashSet<u16> = owners(state, channel).map(|m| m.user_id).collect();
@@ -673,6 +682,18 @@ mod tests {
         plain.own_channel = None;
         d.swipe(&plain, true, t0);
         assert_eq!(d.page(), 0);
+    }
+
+    #[test]
+    fn switched_off_channels_stay_within_reach() {
+        let mut s = busy();
+        assert_eq!(keyless_channels(&s), vec![40, 16, 17]);
+        // The program line is known from the IFB, even after a restart.
+        s.ifb.program = vec![16];
+        s.listen = vec![40];
+        assert_eq!(keyless_channels(&s), vec![40, 16]);
+        s.switched_off = vec![17];
+        assert_eq!(keyless_channels(&s), vec![40, 16, 17]);
     }
 
     #[test]

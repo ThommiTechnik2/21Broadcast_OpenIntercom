@@ -141,6 +141,10 @@ pub struct ClientState {
     pub channel_order: Vec<u16>,
     pub channel_rosters: Vec<Roster>,
     pub ifb: Ifb,
+    /// Channels switched off on this deck, so that they can be switched on
+    /// again. Filled in by the deck, not part of `/state`.
+    #[serde(skip)]
+    pub switched_off: Vec<u16>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -148,6 +152,7 @@ pub struct ClientState {
 pub struct Ifb {
     pub enabled: bool,
     pub program: Vec<u16>,
+    pub interrupt: Vec<u16>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]

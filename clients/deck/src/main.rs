@@ -176,6 +176,7 @@ struct Ui {
     released: HashMap<u16, Instant>,
     latched: HashMap<u16, (bool, Instant)>,
     listen: Option<(Vec<u16>, Instant)>,
+    switched_off: HashSet<u16>,
     /// What the last ON AIR press asked for.
     on_air: Option<(bool, Instant)>,
     gains: HashMap<Gain, (f32, Instant)>,
@@ -193,6 +194,13 @@ impl Ui {
     fn view(&self, state: &ClientState, now: Instant) -> ClientState {
         let fresh = |at: &Instant| now.saturating_duration_since(*at) < OVERRIDE_TTL;
         let mut view = state.clone();
+        // Channels the server no longer has stay away.
+        view.switched_off = self
+            .switched_off
+            .iter()
+            .copied()
+            .filter(|ch| view.channel_rosters.iter().any(|r| r.channel_id == *ch))
+            .collect();
         for (channel, (latched, at)) in &self.latched {
             if fresh(at) {
                 view.latched_channels.retain(|ch| ch != channel);
@@ -350,7 +358,11 @@ impl Ui {
         }
         let mut listen = view.listen.clone();
         if let Some(index) = listen.iter().position(|ch| *ch == channel) {
+            if logic::is_program(view, channel) {
+                return; // no stray touch may cut the program; the dial still can
+            }
             listen.remove(index);
+            self.switched_off.insert(channel);
         } else {
             listen.push(channel);
             listen.sort_unstable();
@@ -584,5 +596,44 @@ impl Ui {
             },
             banner,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    /// Tapping the program line on the touch strip and tapping it again.
+    #[test]
+    fn tapping_the_strip_twice_brings_a_channel_back() {
+        let raw = json!({
+            "user_id": 12, "own_channel": 12, "tx": [1], "listen": [12, 17],
+            "channel_rosters": [{ "channel_id": 17, "members": [] }],
+        });
+        let mut state: ClientState = serde_json::from_value(raw.clone()).unwrap();
+        let (commands, _rx) = mpsc::channel();
+        let mut ui = Ui::default();
+        let now = Instant::now();
+        ui.dials.swipe(&state, true, now);
+        let mut tap = |state: &ClientState, at: Instant| {
+            let view = ui.view(state, at);
+            let dial = (0..4)
+                .find(|dial| ui.encoder_channel(&view, *dial) == Some(17))
+                .expect("17 has a dial");
+            let update = DeviceStateUpdate::TouchScreenPress(u16::from(dial) * 200 + 50, 50);
+            ui.handle(update, &view, &raw, at, &commands);
+            ui.view(state, at).listen
+        };
+        assert_eq!(tap(&state, now), vec![12]);
+        // The client has taken it over by the second tap.
+        state.listen = vec![12];
+        assert_eq!(tap(&state, now + Duration::from_secs(3)), vec![12, 17]);
+        // The program can be switched on, but not off.
+        state.ifb.enabled = true;
+        state.ifb.program = vec![17];
+        assert_eq!(tap(&state, now + Duration::from_secs(6)), vec![12, 17]);
+        state.listen = vec![12, 17];
+        assert_eq!(tap(&state, now + Duration::from_secs(9)), vec![12, 17]);
     }
 }
