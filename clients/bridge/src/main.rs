@@ -204,6 +204,8 @@ fn base_config() -> ClientConfig {
         keyed_channels: Vec::new(),
         latched_channels: Vec::new(),
         own_channel: None,
+        on_air_channel: None,
+        on_air: false,
         channel_order: Vec::new(),
         priority: false,
         priority_channels: Vec::new(),

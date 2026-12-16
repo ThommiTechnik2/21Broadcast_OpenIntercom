@@ -453,6 +453,12 @@ pub enum ControlMessage {
         channel: ChannelId,
         action: ChannelTalkAction,
     },
+    /// Puts the microphone on the station's on-air channel or takes it off.
+    /// States the wish instead of toggling, so a repeated press is harmless.
+    OnAir {
+        user_id: UserId,
+        active: bool,
+    },
     Priority {
         user_id: UserId,
         active: bool,
@@ -1738,6 +1744,12 @@ pub enum ControlEvent {
         /// The station's own channel; always listened, not deselectable.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         own_channel: Option<ChannelId>,
+        /// Where the ON AIR key sends the microphone; no key without it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        on_air_channel: Option<ChannelId>,
+        /// ON AIR is pressed. A talk key interrupts it while it is in use.
+        #[serde(default)]
+        on_air: bool,
         /// Tile order set by the admin; unlisted channels follow by ID.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         channel_order: Vec<ChannelId>,
@@ -1875,6 +1887,12 @@ pub struct SessionStatus {
     pub talking_users: Vec<UserId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub own_channel: Option<ChannelId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub on_air_channel: Option<ChannelId>,
+    /// ON AIR is pressed; the microphone is on air right now only if
+    /// `talking_channels` has the on-air channel.
+    #[serde(default)]
+    pub on_air: bool,
     pub priority: bool,
     #[serde(default)]
     pub priority_channels: Vec<ChannelId>,

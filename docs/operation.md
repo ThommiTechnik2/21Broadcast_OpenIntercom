@@ -53,6 +53,13 @@ Admin öffnen: `http://<server>:40002/admin/`
      n-1 (60): Programm 60, Unterbrechung 14, 24 dB. Die Leitung gehört auf
      PCM 48, sonst läuft der Programmton durch Noise Gate und Kompressor. Die
      Programm-Taste leuchtet nicht gelb, ihr Regler stellt die Lautstärke.
+   - **ON-AIR-Taste für Kommentatoren:** *ON-AIR-Leitung* ist der Kanal der
+     4-Draht-Sprechstelle, deren Ausgang aufs Tonpult geht, meist dieselbe
+     Leitung, über die das Programm kommt. Die Sprechstelle bekommt dann die Taste
+     **ON AIR**. Auf diesem Kanal darf sie kein *Sprechen* haben, sonst geht
+     auch eine Sprechtaste auf Sendung. Stelle die Sprechstelle auf PCM 48 und
+     *PTT*. Was vom Pult zurückkommt, muss ein n-1 ohne den Kommentator sein,
+     sonst hört er sich verzögert selbst.
 3. **Geräte-ID ändern:** beim Bearbeiten der Sprechstelle die *ID* ändern und
    speichern. Das verbundene Gerät übernimmt die neue ID.
 4. **Offline vorbereiten und Gerät zuweisen:** Sprechstellen lassen sich fertig
@@ -123,6 +130,20 @@ Ende die Taste **Antworten** mit seinem Namen. **Halten** spricht dann per
 Direktruf zurück (Auto-Reverse), auch ohne Sprechrecht. Rufen mehrere, geht die
 Antwort an alle. Sonst hat der eigene Kanal keine Taste, er wird immer gehört.
 
+**ON AIR (Kommentatoren):** Die Taste gibt es nur, wenn im Admin eine
+ON-AIR-Leitung eingetragen ist. Sie liegt immer unten.
+
+| Aktion | Wirkung |
+| --- | --- |
+| Antippen | Das Mikrofon geht aufs Pult, die Taste wird rot |
+| Noch einmal antippen | Mikrofon zu |
+| Dabei eine Sprechtaste halten oder rasten | Das Mikrofon geht **nur** dorthin, nicht auf Sendung. Die Taste zeigt „unterbrochen“. Danach ist es von selbst wieder auf Sendung |
+| *Stumm* | Schaltet ON AIR aus |
+
+Rot heißt: Der Server hat es bestätigt. Ob am Pult der Regler offen ist, weiß
+GreenLine nicht. Nach einem Neustart oder einer verlorenen Verbindung (länger als
+etwa 3 Sekunden) ist ON AIR **immer aus** und muss neu gedrückt werden.
+
 ### Live-Sprechmatrix (Admin)
 
 Auf der *Übersicht* und der Seite *Routing* zeigt die Matrix, wer gerade
@@ -161,6 +182,7 @@ Desktop- und Pi-Client bieten lokal dieselben Aktionen wie die Oberfläche:
 | --- | --- |
 | `/channels/<id>/down`, `/channels/<id>/up` | Taste halten / loslassen |
 | `/channels/<id>/toggle` | Taste rastend an/aus |
+| `/on-air/on`, `/on-air/off`, `/on-air/toggle` | ON AIR an / aus / wechseln |
 | `/calls/<user>/down`, `/calls/<user>/up` | Direktruf an Teilnehmer halten / loslassen |
 | `/reply/down`, `/reply/up` | Dem letzten Direktrufer antworten |
 
@@ -213,6 +235,13 @@ Open the admin at `http://<server>:40002/admin/`.
      24 dB. Set the line to PCM 48, otherwise program sound passes the noise gate
      and compressor. The program key does not light yellow; its knob sets the
      volume.
+   - **ON AIR key for commentators:** *ON-AIR-Leitung* (on-air line) is the
+     channel of the 4-wire station whose output goes to the sound desk, usually
+     the line that brings the program in. The station then gets the key
+     **ON AIR**. It must not have *Sprechen* (talk) on that channel, otherwise a
+     talk key goes on air too. Set the station to PCM 48 and *PTT*. What comes
+     back from the desk must be a mix-minus without the commentator, otherwise
+     they hear themselves delayed.
 3. **Change a device's ID:** edit *ID* in the client editor and save;
    the connected device takes over the new ID.
 4. **Prepare offline, then assign a device:** stations can be set up completely
@@ -282,6 +311,20 @@ back as a direct call (auto-reverse), even without talk rights. With several
 callers the reply goes to all of them. Otherwise the own channel has no key; it
 is always listened to.
 
+**ON AIR (commentators):** the key only exists if the admin has set an on-air
+line. It is always at the bottom.
+
+| Action | Effect |
+| --- | --- |
+| Tap | The microphone goes to the desk, the key turns red |
+| Tap again | Microphone closed |
+| Meanwhile hold or latch a talk key | The microphone goes **only** there, not on air. The key shows "unterbrochen" (interrupted). Afterwards it is back on air by itself |
+| *Stumm* (mute) | Switches ON AIR off |
+
+Red means the server has confirmed it. GreenLine does not know whether the fader
+at the desk is open. After a restart or a lost connection (longer than about
+3 seconds) ON AIR is **always off** and has to be pressed again.
+
 ### Live talk matrix (admin)
 
 On *Übersicht* (dashboard) and the *Routing* page the matrix shows who is talking
@@ -320,5 +363,6 @@ Desktop and Pi clients expose the same actions locally:
 | --- | --- |
 | `/channels/<id>/down`, `/channels/<id>/up` | Hold / release a key |
 | `/channels/<id>/toggle` | Latch / unlatch a key |
+| `/on-air/on`, `/on-air/off`, `/on-air/toggle` | ON AIR on / off / switch |
 | `/calls/<user>/down`, `/calls/<user>/up` | Hold / release a direct call |
 | `/reply/down`, `/reply/up` | Reply to the last direct caller |

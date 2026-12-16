@@ -132,6 +132,12 @@ pub struct ClientState {
     pub keyed_channels: Vec<u16>,
     pub latched_channels: Vec<u16>,
     pub own_channel: Option<u16>,
+    /// Set when the station has an ON AIR key.
+    pub on_air_channel: Option<u16>,
+    /// ON AIR is pressed, as confirmed by the server.
+    pub on_air: bool,
+    /// The microphone is on air right now, not interrupted by a talk key.
+    pub on_air_live: bool,
     pub channel_order: Vec<u16>,
     pub channel_rosters: Vec<Roster>,
     pub ifb: Ifb,

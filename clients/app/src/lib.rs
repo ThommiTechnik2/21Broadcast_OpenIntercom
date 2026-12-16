@@ -934,6 +934,7 @@ mod mobile {
                 client_button_down,
                 client_button_toggle,
                 client_channel_talk,
+                client_on_air,
                 client_button_up,
                 client_call_down,
                 client_call_toggle,
@@ -1384,6 +1385,16 @@ mod mobile {
     ) -> std::result::Result<client_core::OkResponse, String> {
         mobile_runtime_api(&state)?
             .queue_channel_talk(channel, action)
+            .map_err(|err| err.to_string())
+    }
+
+    #[tauri::command]
+    async fn client_on_air(
+        state: tauri::State<'_, MobileAppState>,
+        active: bool,
+    ) -> std::result::Result<client_core::OkResponse, String> {
+        mobile_runtime_api(&state)?
+            .queue_on_air(active)
             .map_err(|err| err.to_string())
     }
 

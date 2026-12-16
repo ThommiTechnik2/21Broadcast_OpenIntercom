@@ -234,33 +234,46 @@ impl KeyGesture {
     }
 }
 
-/// What a key shows: a channel, or the page switch when there are more talk
-/// channels than keys.
+/// What a key shows: a channel, the page switch when there are more talk
+/// channels than keys, or ON AIR.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum KeySlot {
     Channel(u16),
     NextPage { page: usize, pages: usize },
+    OnAir,
     Empty,
 }
 
-pub fn key_slots(channels: &[u16], page: usize) -> Vec<KeySlot> {
-    if channels.len() <= KEYS {
-        let mut slots: Vec<KeySlot> = channels.iter().map(|ch| KeySlot::Channel(*ch)).collect();
-        slots.resize(KEYS, KeySlot::Empty);
-        return slots;
+/// ON AIR keeps the corner at the lower right on every page, so that it is
+/// found without looking.
+pub fn key_slots(channels: &[u16], on_air: bool, page: usize) -> Vec<KeySlot> {
+    let keys = KEYS - usize::from(on_air);
+    let mut slots: Vec<KeySlot>;
+    if channels.len() <= keys {
+        slots = channels.iter().map(|ch| KeySlot::Channel(*ch)).collect();
+        slots.resize(keys, KeySlot::Empty);
+    } else {
+        let per_page = keys - 1;
+        let pages = channels.len().div_ceil(per_page);
+        let page = page % pages;
+        slots = channels
+            .iter()
+            .skip(page * per_page)
+            .take(per_page)
+            .map(|ch| KeySlot::Channel(*ch))
+            .collect();
+        slots.resize(per_page, KeySlot::Empty);
+        slots.push(KeySlot::NextPage { page, pages });
     }
-    let per_page = KEYS - 1;
-    let pages = channels.len().div_ceil(per_page);
-    let page = page % pages;
-    let mut slots: Vec<KeySlot> = channels
-        .iter()
-        .skip(page * per_page)
-        .take(per_page)
-        .map(|ch| KeySlot::Channel(*ch))
-        .collect();
-    slots.resize(per_page, KeySlot::Empty);
-    slots.push(KeySlot::NextPage { page, pages });
+    if on_air {
+        slots.push(KeySlot::OnAir);
+    }
     slots
+}
+
+/// The keys of a station.
+pub fn station_keys(state: &ClientState, page: usize) -> Vec<KeySlot> {
+    key_slots(&talk_channels(state), state.on_air_channel.is_some(), page)
 }
 
 /// Channels without a talk key: listen only and the own channel.
@@ -359,7 +372,7 @@ impl Dials {
 }
 
 fn key_channel(state: &ClientState, key_page: usize, key: usize) -> Option<u16> {
-    match key_slots(&talk_channels(state), key_page).get(key) {
+    match station_keys(state, key_page).get(key) {
         Some(KeySlot::Channel(channel)) => Some(*channel),
         _ => None,
     }
@@ -563,13 +576,35 @@ mod tests {
     #[test]
     fn pages_keys() {
         let few = [1, 2, 3];
-        assert_eq!(key_slots(&few, 0)[2], KeySlot::Channel(3));
-        assert_eq!(key_slots(&few, 0)[7], KeySlot::Empty);
+        assert_eq!(key_slots(&few, false, 0)[2], KeySlot::Channel(3));
+        assert_eq!(key_slots(&few, false, 0)[7], KeySlot::Empty);
         let many: Vec<u16> = (1..=10).collect();
-        let first = key_slots(&many, 0);
+        let first = key_slots(&many, false, 0);
         assert_eq!(first[6], KeySlot::Channel(7));
         assert_eq!(first[7], KeySlot::NextPage { page: 0, pages: 2 });
-        assert_eq!(key_slots(&many, 1)[0], KeySlot::Channel(8));
+        assert_eq!(key_slots(&many, false, 1)[0], KeySlot::Channel(8));
+    }
+
+    #[test]
+    fn on_air_keeps_its_place() {
+        let few: Vec<u16> = (1..=7).collect();
+        let keys = key_slots(&few, true, 0);
+        assert_eq!(keys[6], KeySlot::Channel(7));
+        assert_eq!(keys[7], KeySlot::OnAir);
+        let many: Vec<u16> = (1..=8).collect();
+        for page in 0..2 {
+            let keys = key_slots(&many, true, page);
+            assert_eq!(keys.len(), KEYS);
+            assert_eq!(keys[6], KeySlot::NextPage { page, pages: 2 });
+            assert_eq!(keys[7], KeySlot::OnAir);
+        }
+        assert_eq!(key_slots(&many, true, 1)[0], KeySlot::Channel(7));
+        // The dial below ON AIR has no second channel.
+        let mut s = busy();
+        s.on_air_channel = Some(64);
+        let mut d = Dials::default();
+        d.push(&s, 0, 3, Instant::now());
+        assert_eq!(d.channel(&s, 0, 3), Some(4));
     }
 
     /// Ten talk keys (two key pages), own channel 40 and listen only 16, 17.

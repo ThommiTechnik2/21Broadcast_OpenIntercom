@@ -989,6 +989,8 @@ mod tests {
             talking_channels: Vec::new(),
             talking_users: Vec::new(),
             own_channel: None,
+            on_air_channel: None,
+            on_air: false,
             priority: false,
             priority_channels: Vec::new(),
             processing: common::ProcessingConfig::default(),

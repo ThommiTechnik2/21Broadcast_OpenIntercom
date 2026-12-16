@@ -435,6 +435,10 @@ struct Session {
     /// Per-channel talk keys latched open (runtime only).
     latched_channels: HashSet<ChannelId>,
     own_channel: Option<ChannelId>,
+    on_air_channel: Option<ChannelId>,
+    /// ON AIR key pressed (runtime only). Never survives a lost connection, so
+    /// that nobody goes on air without pressing the key again.
+    on_air: bool,
     channel_order: Vec<ChannelId>,
     priority: bool,
     priority_channels: HashSet<ChannelId>,
@@ -511,6 +515,8 @@ impl Session {
             keyed_channels: HashSet::new(),
             latched_channels: HashSet::new(),
             own_channel: None,
+            on_air_channel: None,
+            on_air: false,
             channel_order: Vec::new(),
             priority: false,
             priority_channels: HashSet::new(),
@@ -555,6 +561,8 @@ impl Session {
             keyed_channels,
             latched_channels,
             own_channel: self.own_channel,
+            on_air_channel: self.on_air_channel,
+            on_air: self.on_air,
             channel_order: self.channel_order.clone(),
             priority: self.priority,
             priority_channels,
@@ -599,7 +607,8 @@ impl Session {
         })
     }
 
-    fn effective_tx_channels(&self) -> HashSet<ChannelId> {
+    /// Channels opened by talking: talk keys, buttons or an open microphone.
+    fn talk_channels(&self) -> HashSet<ChannelId> {
         let mut tx = HashSet::new();
         let regular_active = self.talk_mode == TalkMode::Open
             || (self.talk_mode == TalkMode::Ptt && self.regular_talk_active);
@@ -619,6 +628,22 @@ impl Session {
         tx
     }
 
+    /// Where the ON AIR key sends the microphone right now. Talking to someone
+    /// takes it off air until the talk key is released, so that a word to the
+    /// director never goes out.
+    fn live_on_air_channel(&self) -> Option<ChannelId> {
+        let live =
+            self.on_air && self.talk_mode != TalkMode::Muted && self.talk_targets().is_empty();
+        self.on_air_channel.filter(|_| live)
+    }
+
+    /// Channels the microphone reaches right now, on air included.
+    fn effective_tx_channels(&self) -> HashSet<ChannelId> {
+        let mut tx = self.talk_channels();
+        tx.extend(self.live_on_air_channel());
+        tx
+    }
+
     /// A 4-wire line on a bridge is open all the time, so it only counts as
     /// talking while there is signal on it (VOX). `signal` is the activity
     /// detected on its input.
@@ -627,8 +652,14 @@ impl Session {
     }
 
     fn active_tx_targets(&self) -> HashSet<AudioTarget> {
+        let mut targets = self.talk_targets();
+        targets.extend(self.live_on_air_channel().map(AudioTarget::Channel));
+        targets
+    }
+
+    fn talk_targets(&self) -> HashSet<AudioTarget> {
         let mut targets = self
-            .effective_tx_channels()
+            .talk_channels()
             .into_iter()
             .map(AudioTarget::Channel)
             .collect::<HashSet<_>>();
@@ -1044,6 +1075,7 @@ impl ClientTemplateClientConfig {
     fn to_desired(&self, user_id: UserId) -> DesiredClientConfig {
         DesiredClientConfig {
             own_channel: None,
+            on_air_channel: None,
             channel_order: Vec::new(),
             user_id,
             client_uid: None,
@@ -1081,6 +1113,10 @@ struct DesiredClientConfig {
     /// `listen`, so calls on it are heard; clients cannot deselect it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     own_channel: Option<ChannelId>,
+    /// Line to the sound desk for the ON AIR key, for commentators. It is kept
+    /// apart from `tx`, so no talk key and no open microphone reaches it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    on_air_channel: Option<ChannelId>,
     /// Operator-facing tile order on the client; channels not listed follow
     /// in ID order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -1121,6 +1157,7 @@ impl DesiredClientConfig {
     fn new(user_id: UserId) -> Self {
         Self {
             own_channel: None,
+            on_air_channel: None,
             channel_order: Vec::new(),
             user_id,
             client_uid: None,
@@ -2043,6 +2080,8 @@ struct ClientConfigPut {
     #[serde(default)]
     own_channel: Option<ChannelId>,
     #[serde(default)]
+    on_air_channel: Option<ChannelId>,
+    #[serde(default)]
     channel_order: Vec<ChannelId>,
     listen: Vec<ChannelId>,
     tx: Vec<ChannelId>,
@@ -2078,6 +2117,8 @@ struct ClientConfigPatch {
     name: Option<String>,
     #[serde(default, deserialize_with = "deserialize_present")]
     own_channel: Option<Option<ChannelId>>,
+    #[serde(default, deserialize_with = "deserialize_present")]
+    on_air_channel: Option<Option<ChannelId>>,
     channel_order: Option<Vec<ChannelId>>,
     listen: Option<Vec<ChannelId>>,
     tx: Option<Vec<ChannelId>>,
@@ -3123,6 +3164,8 @@ async fn admin_remote_api_js() -> impl IntoResponse {
 struct ClientPanelResponse {
     #[serde(flatten)]
     config: ControlEvent,
+    /// The microphone is on air right now, not interrupted by a talk key.
+    on_air_live: bool,
     online: bool,
     server_connection: &'static str,
     channel_rosters: Vec<ChannelPresenceRoster>,
@@ -3152,7 +3195,14 @@ async fn client_panel_handler(
         )));
     };
     let online = session.addr.is_some();
+    let on_air_live = state
+        .sessions
+        .read()
+        .await
+        .get(&user_id)
+        .is_some_and(|session| session.live_on_air_channel().is_some());
     Ok(Json(ClientPanelResponse {
+        on_air_live,
         config,
         online,
         server_connection: if online { "connected" } else { "disconnected" },
@@ -3210,6 +3260,7 @@ async fn put_client_handler(
 ) -> Result<Json<DesiredClientConfig>, AdminApiError> {
     let desired = DesiredClientConfig {
         own_channel: body.own_channel,
+        on_air_channel: body.on_air_channel,
         channel_order: body.channel_order,
         user_id,
         client_uid: body
@@ -3257,6 +3308,9 @@ async fn patch_client_handler(
     }
     if let Some(own_channel) = body.own_channel {
         desired.own_channel = own_channel;
+    }
+    if let Some(on_air_channel) = body.on_air_channel {
+        desired.on_air_channel = on_air_channel;
     }
     if let Some(channel_order) = body.channel_order {
         desired.channel_order = channel_order;
@@ -4589,6 +4643,32 @@ fn workflow_validation_warnings(admin_state: &PersistedAdminState) -> Vec<AdminW
             }
         }
 
+        if let Some(channel) = client.on_air_channel {
+            let mut warn = |message: String| {
+                warnings.push(AdminWarning {
+                    user_id: client.user_id,
+                    message,
+                });
+            };
+            if !admin_state.channels.iter().any(|known| known.id == channel) {
+                warn(format!("ON-AIR-Kanal {channel} gibt es nicht"));
+            }
+            if client.tx.contains(&channel) {
+                warn(format!(
+                    "ON-AIR-Kanal {channel} ist zugleich Sprechkanal; dann geht auch die Sprechtaste auf Sendung"
+                ));
+            }
+            if client.talk_mode == TalkMode::Open && !client.tx.is_empty() {
+                warn("ON AIR kommt nie durch: Im Sprechmodus „Offen“ ist das Mikrofon dauernd auf den Sprechkanälen".to_string());
+            }
+            if client.talk_mode == TalkMode::Muted {
+                warn("ON AIR geht nicht: Der Sprechmodus ist „Stumm“".to_string());
+            }
+            if client.codec != Codec::Pcm48 {
+                warn("ON AIR ist nur mit PCM 48 sendefähig; bei anderen Codecs bearbeitet die Intercom den Ton".to_string());
+            }
+        }
+
         if client.ifb.enabled {
             if client.ifb.program.is_empty() {
                 warnings.push(AdminWarning {
@@ -5108,9 +5188,12 @@ async fn handle_control_connection(
     };
 
     if let Some(user_id) = registered_user {
-        unregister_control_client(&state, user_id, &event_tx).await;
-        clear_active_buttons(&state, user_id).await;
-        clear_emergency_for_source(&state, user_id).await;
+        // A dead connection may time out long after the station is back on a new
+        // one. It must not close the keys, or ON AIR, of the new one then.
+        if unregister_control_client(&state, user_id, &event_tx).await {
+            clear_active_buttons(&state, user_id).await;
+            clear_emergency_for_source(&state, user_id).await;
+        }
     }
 
     result
@@ -5172,6 +5255,8 @@ async fn apply_control(state: &ServerState, control: ControlMessage) -> ControlR
             session.client_uid = enrollment.client_uid.clone();
             session.enrollment = enrollment.status;
             session.role = role;
+            // A new connection starts off air; the operator presses again.
+            session.on_air = false;
             session.supported_codecs = supported_codecs;
             session.advertised_buttons = advertised_buttons.clone();
             session.capabilities = capabilities.clone();
@@ -5366,6 +5451,9 @@ async fn apply_control(state: &ServerState, control: ControlMessage) -> ControlR
             channel,
             action,
         } => apply_channel_talk_event(state, user_id, channel, action).await,
+        ControlMessage::OnAir { user_id, active } => {
+            apply_on_air_event(state, user_id, active).await
+        }
         ControlMessage::Priority { user_id, active } => {
             if let Err(message) = ensure_control_allowed(
                 state,
@@ -5464,6 +5552,7 @@ async fn desired_baseline_for_user(state: &ServerState, user_id: UserId) -> Desi
 
     DesiredClientConfig {
         own_channel: None,
+        on_air_channel: None,
         channel_order: Vec::new(),
         user_id,
         client_uid: (!session.client_uid.is_empty()).then(|| session.client_uid.clone()),
@@ -5799,6 +5888,10 @@ fn apply_desired_to_session_fields(desired: &DesiredClientConfig, session: &mut 
     session.role = desired.role;
     session.listen_channels = desired.listen.iter().copied().collect();
     session.own_channel = desired.own_channel;
+    if session.on_air_channel != desired.on_air_channel || desired.talk_mode == TalkMode::Muted {
+        session.on_air = false;
+    }
+    session.on_air_channel = desired.on_air_channel;
     session.channel_order = desired.channel_order.clone();
     if let Some(channel) = desired.own_channel {
         session.listen_channels.insert(channel);
@@ -5903,6 +5996,33 @@ async fn apply_channel_talk_event(
     }
     session.last_seen = Instant::now();
     drop(sessions);
+    push_config_update(state, user_id).await;
+    ControlResponse::Ack
+}
+
+async fn apply_on_air_event(state: &ServerState, user_id: UserId, active: bool) -> ControlResponse {
+    let mut sessions = state.sessions.write().await;
+    let Some(session) = sessions.get_mut(&user_id) else {
+        return ControlResponse::Error {
+            message: format!("Sprechstelle {user_id} gibt es nicht"),
+        };
+    };
+    if active {
+        if session.on_air_channel.is_none() {
+            return ControlResponse::Error {
+                message: "Für diese Sprechstelle ist keine ON-AIR-Leitung eingerichtet".into(),
+            };
+        }
+        if session.talk_mode == TalkMode::Muted {
+            return ControlResponse::Error {
+                message: "Das Mikrofon ist stumm; ON AIR geht erst ohne Stummschaltung".into(),
+            };
+        }
+    }
+    session.on_air = active;
+    session.last_seen = Instant::now();
+    drop(sessions);
+    tracing::info!(user_id, active, "ON AIR key");
     push_config_update(state, user_id).await;
     ControlResponse::Ack
 }
@@ -6790,6 +6910,7 @@ async fn clear_active_buttons(state: &ServerState, user_id: UserId) {
     if let Some(session) = sessions.get_mut(&user_id) {
         session.active_buttons.clear();
         session.regular_talk_active = false;
+        session.on_air = false;
         session.active_direct_calls.clear();
     }
     drop(sessions);
@@ -7158,6 +7279,9 @@ fn remove_open_channel(client: &mut DesiredClientConfig) {
     client.vol.remove(&CHANNEL_OPEN);
     if client.own_channel == Some(CHANNEL_OPEN) {
         client.own_channel = None;
+    }
+    if client.on_air_channel == Some(CHANNEL_OPEN) {
+        client.on_air_channel = None;
     }
 }
 
@@ -7553,7 +7677,16 @@ async fn register_control_client(
     user_id: UserId,
     sender: mpsc::UnboundedSender<ControlEvent>,
 ) {
-    state.control_clients.write().await.insert(user_id, sender);
+    let previous = state
+        .control_clients
+        .write()
+        .await
+        .insert(user_id, sender.clone());
+    // The old connection no longer cleans up, see `unregister_control_client`.
+    if previous.is_some_and(|previous| !previous.same_channel(&sender)) {
+        clear_active_buttons(state, user_id).await;
+        clear_emergency_for_source(state, user_id).await;
+    }
 }
 
 /// Drops the live session of a station ID that its device has left.
@@ -7564,17 +7697,19 @@ async fn retire_session(state: &ServerState, user_id: UserId) {
     state.sessions.write().await.remove(&user_id);
 }
 
+/// Returns false when another connection has taken over the station.
 async fn unregister_control_client(
     state: &ServerState,
     user_id: UserId,
     sender: &mpsc::UnboundedSender<ControlEvent>,
-) {
+) -> bool {
     let mut clients = state.control_clients.write().await;
-    if clients
-        .get(&user_id)
-        .is_some_and(|current| current.same_channel(sender))
-    {
-        clients.remove(&user_id);
+    match clients.get(&user_id) {
+        Some(current) if !current.same_channel(sender) => false,
+        _ => {
+            clients.remove(&user_id);
+            true
+        }
     }
 }
 
@@ -8816,6 +8951,8 @@ async fn status_snapshot(state: &ServerState) -> (Vec<SessionStatus>, StatusMetr
                     users
                 },
                 own_channel: session.own_channel,
+                on_air_channel: session.on_air_channel,
+                on_air: session.on_air,
                 priority: session.priority,
                 priority_channels,
                 processing: session.processing.clone(),
@@ -10035,6 +10172,15 @@ async fn build_mixes(state: &ServerState) -> Vec<MixOutput> {
             )
         })
         .collect::<HashMap<_, _>>();
+    // Like a talk key, an emergency call takes its caller off air.
+    if let Some(emergency) = emergency.as_ref() {
+        let on_air = sessions
+            .get(&emergency.source)
+            .and_then(Session::live_on_air_channel);
+        if let (Some(channel), Some(route)) = (on_air, sender_routes.get_mut(&emergency.source)) {
+            route.2.remove(&AudioTarget::Channel(channel));
+        }
+    }
     let own_channels = sessions
         .iter()
         .filter_map(|(&user_id, session)| Some((user_id, session.own_channel?)))
@@ -13172,6 +13318,158 @@ mod tests {
         assert_eq!(hears(vec![(60, 60, 10_000)]).await, 10_000);
     }
 
+    /// Commentator 12 with a talk key to Regie (1) and the desk on line 64.
+    async fn commentator_state() -> ServerState {
+        let state = ServerState::default();
+        let mut desired = DesiredClientConfig::new(12);
+        desired.listen = vec![12, 64];
+        desired.tx = vec![1];
+        desired.on_air_channel = Some(64);
+        desired.codec = Codec::Pcm48;
+        apply_desired_client(&state, desired).await;
+        let listener = |channel: ChannelId, port: u16| Session {
+            addr: Some(SocketAddr::from(([127, 0, 0, 1], port))),
+            listen_channels: [channel].into(),
+            output_codec: Codec::Pcm48,
+            ..Session::new()
+        };
+        state
+            .sessions
+            .write()
+            .await
+            .extend([(1, listener(1, 50001)), (64, listener(64, 50064))]);
+        state
+    }
+
+    /// What Regie and the desk get while the commentator's microphone sends to
+    /// both, as it does for a moment whenever a key changes.
+    async fn regie_and_desk(state: &ServerState) -> (i16, i16) {
+        for channel in [1, 64] {
+            state
+                .sources
+                .write()
+                .await
+                .entry(12)
+                .or_insert_with(SourceQueue::new)
+                .push(
+                    AudioTarget::Channel(channel),
+                    vec![5_000; MIX_SAMPLES_PER_FRAME],
+                );
+        }
+        let (mut regie, mut desk) = (0, 0);
+        for _ in 0..2 {
+            for output in build_mixes(state).await {
+                match output.user_id {
+                    1 => regie = regie.max(output.samples[0]),
+                    64 => desk = desk.max(output.samples[0]),
+                    _ => {}
+                }
+            }
+        }
+        (regie, desk)
+    }
+
+    async fn on_air(state: &ServerState, active: bool) -> ControlResponse {
+        apply_control(
+            state,
+            ControlMessage::OnAir {
+                user_id: 12,
+                active,
+            },
+        )
+        .await
+    }
+
+    async fn is_on_air(state: &ServerState) -> bool {
+        state.sessions.read().await[&12].on_air
+    }
+
+    #[tokio::test]
+    async fn on_air_key_opens_the_desk_and_talk_keys_interrupt_it() {
+        let state = commentator_state().await;
+        let key = |action| apply_channel_talk_event(&state, 12, 1, action);
+        assert_eq!(regie_and_desk(&state).await, (0, 0));
+        assert!(matches!(on_air(&state, true).await, ControlResponse::Ack));
+        // A second "on" changes nothing.
+        assert!(matches!(on_air(&state, true).await, ControlResponse::Ack));
+        assert_eq!(regie_and_desk(&state).await, (0, 5_000));
+
+        key(ChannelTalkAction::Down).await;
+        assert_eq!(regie_and_desk(&state).await, (5_000, 0));
+        assert!(is_on_air(&state).await);
+        key(ChannelTalkAction::Up).await;
+        assert_eq!(regie_and_desk(&state).await, (0, 5_000));
+
+        apply_direct_call_event(&state, 12, 1, true, false).await;
+        assert_eq!(regie_and_desk(&state).await, (0, 0));
+        apply_direct_call_event(&state, 12, 1, false, false).await;
+        assert_eq!(regie_and_desk(&state).await, (0, 5_000));
+
+        let emergency =
+            |active| apply_emergency_event(&state, 12, active, EmergencyTarget::All, 1.0, false);
+        emergency(true).await;
+        assert_eq!(regie_and_desk(&state).await.1, 0);
+        emergency(false).await;
+        assert_eq!(regie_and_desk(&state).await, (0, 5_000));
+
+        on_air(&state, false).await;
+        assert_eq!(regie_and_desk(&state).await, (0, 0));
+    }
+
+    #[tokio::test]
+    async fn on_air_is_refused_or_ends_when_it_must() {
+        let state = commentator_state().await;
+        let edit = |change: fn(&mut DesiredClientConfig)| {
+            let state = &state;
+            async move {
+                let mut desired = desired_client(state, 12).await.unwrap();
+                change(&mut desired);
+                apply_desired_client(state, desired).await;
+            }
+        };
+        on_air(&state, true).await;
+        // Any other setting leaves a running programme alone.
+        edit(|desired| desired.name = "Komm 1".into()).await;
+        assert!(is_on_air(&state).await);
+
+        edit(|desired| desired.talk_mode = TalkMode::Muted).await;
+        assert!(!is_on_air(&state).await);
+        assert!(matches!(
+            on_air(&state, true).await,
+            ControlResponse::Error { .. }
+        ));
+        edit(|desired| desired.talk_mode = TalkMode::Ptt).await;
+        assert!(!is_on_air(&state).await);
+
+        on_air(&state, true).await;
+        edit(|desired| desired.on_air_channel = Some(65)).await;
+        assert!(!is_on_air(&state).await);
+        edit(|desired| desired.on_air_channel = None).await;
+        assert!(matches!(
+            on_air(&state, true).await,
+            ControlResponse::Error { .. }
+        ));
+    }
+
+    #[tokio::test]
+    async fn on_air_ends_with_its_connection_but_not_with_an_older_one() {
+        let state = commentator_state().await;
+        let (old, _old_rx) = mpsc::unbounded_channel();
+        let (new, _new_rx) = mpsc::unbounded_channel();
+        register_control_client(&state, 12, old.clone()).await;
+        on_air(&state, true).await;
+        // The station comes back on a new connection: off.
+        register_control_client(&state, 12, new.clone()).await;
+        assert!(!is_on_air(&state).await);
+        // It goes on air again, then the old connection times out: stays on.
+        on_air(&state, true).await;
+        assert!(!unregister_control_client(&state, 12, &old).await);
+        assert!(is_on_air(&state).await);
+        assert!(unregister_control_client(&state, 12, &new).await);
+        clear_active_buttons(&state, 12).await;
+        assert!(!is_on_air(&state).await);
+    }
+
     #[tokio::test]
     async fn virtual_tts_source_emits_every_frame_without_live_queue_expiry() {
         let state = Arc::new(ServerState::default());
@@ -13701,6 +13999,7 @@ mod tests {
         let state = ServerState::default();
         let desired = DesiredClientConfig {
             own_channel: None,
+            on_air_channel: None,
             channel_order: Vec::new(),
             user_id: 1,
             client_uid: None,
@@ -13895,6 +14194,7 @@ mod tests {
         let state = ServerState::default();
         let desired = DesiredClientConfig {
             own_channel: None,
+            on_air_channel: None,
             channel_order: Vec::new(),
             user_id: 1,
             client_uid: None,
@@ -14222,6 +14522,7 @@ mod tests {
         let state = ServerState::default();
         let desired_1 = DesiredClientConfig {
             own_channel: None,
+            on_air_channel: None,
             channel_order: Vec::new(),
             user_id: 1,
             client_uid: None,
@@ -14275,6 +14576,7 @@ mod tests {
         };
         let desired_2 = DesiredClientConfig {
             own_channel: None,
+            on_air_channel: None,
             channel_order: Vec::new(),
             user_id: 2,
             client_uid: None,
@@ -14387,6 +14689,7 @@ mod tests {
         let state = ServerState::default();
         let desired = DesiredClientConfig {
             own_channel: None,
+            on_air_channel: None,
             channel_order: Vec::new(),
             user_id: 22,
             client_uid: None,
@@ -14455,6 +14758,7 @@ mod tests {
 
         let desired = DesiredClientConfig {
             own_channel: None,
+            on_air_channel: None,
             channel_order: Vec::new(),
             user_id: 55,
             client_uid: None,
@@ -14498,6 +14802,7 @@ mod tests {
             name: "Refs".to_string(),
             clients: vec![DesiredClientConfig {
                 own_channel: None,
+                on_air_channel: None,
                 channel_order: Vec::new(),
                 user_id: 10,
                 client_uid: None,
@@ -14610,6 +14915,7 @@ mod tests {
             devices: Vec::new(),
             clients: vec![DesiredClientConfig {
                 own_channel: None,
+                on_air_channel: None,
                 channel_order: Vec::new(),
                 user_id: 1,
                 client_uid: None,
@@ -14682,6 +14988,8 @@ mod tests {
             talking_channels: Vec::new(),
             talking_users: Vec::new(),
             own_channel: None,
+            on_air_channel: None,
+            on_air: false,
             priority: false,
             priority_channels: Vec::new(),
             processing: ProcessingConfig::default(),
@@ -14940,6 +15248,7 @@ mod tests {
             devices: Vec::new(),
             clients: vec![DesiredClientConfig {
                 own_channel: None,
+                on_air_channel: None,
                 channel_order: Vec::new(),
                 user_id: 7,
                 client_uid: None,
@@ -14985,6 +15294,7 @@ mod tests {
                 name: "Refs".to_string(),
                 clients: vec![DesiredClientConfig {
                     own_channel: None,
+                    on_air_channel: None,
                     channel_order: Vec::new(),
                     user_id: 8,
                     client_uid: None,

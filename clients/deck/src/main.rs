@@ -4,6 +4,8 @@
 //! - 8 keys = talk keys in the admin tile order: hold to talk, double-tap to
 //!   latch, tap a latched key to close it. A call on the own channel lights
 //!   the caller's key yellow (blinking while they speak); holding it replies.
+//!   A station with an on-air line has ON AIR at the lower right: one press on,
+//!   one press off.
 //! - 4 encoders = listen level of the upper key row; a push moves one to the
 //!   key below until it is pushed again or left alone for ten seconds.
 //! - touch strip = names and levels for the encoders, tap a segment = listen
@@ -141,11 +143,18 @@ fn run_deck(args: &Args, shared: &Mutex<Shared>, commands: &Sender<Command>) -> 
 
     loop {
         let updates = reader.read(Some(Duration::from_millis(40)))?;
-        let (snapshot, error) = {
+        let (mut snapshot, error) = {
             let shared = shared.lock().unwrap();
             (shared.state.clone(), shared.error.clone())
         };
         let now = Instant::now();
+        if error.is_some() {
+            // Nobody knows whether the microphone is still on air.
+            if let Some((state, _)) = &mut snapshot {
+                state.on_air = false;
+                state.on_air_live = false;
+            }
+        }
         if let Some((state, raw)) = &snapshot {
             ui.dials.expire(state, now);
             for update in updates {
@@ -167,6 +176,8 @@ struct Ui {
     released: HashMap<u16, Instant>,
     latched: HashMap<u16, (bool, Instant)>,
     listen: Option<(Vec<u16>, Instant)>,
+    /// What the last ON AIR press asked for.
+    on_air: Option<(bool, Instant)>,
     gains: HashMap<Gain, (f32, Instant)>,
     pressed_slots: HashMap<u8, KeySlot>,
     key_page: usize,
@@ -226,7 +237,7 @@ impl Ui {
     ) {
         match update {
             DeviceStateUpdate::ButtonDown(key) => {
-                let slots = logic::key_slots(&logic::talk_channels(view), self.key_page);
+                let slots = logic::station_keys(view, self.key_page);
                 match slots.get(key as usize).copied().unwrap_or(KeySlot::Empty) {
                     KeySlot::Channel(channel) if !logic::muted(view) => {
                         let latched = view.latched_channels.contains(&channel);
@@ -243,6 +254,7 @@ impl Ui {
                         self.key_page = (page + 1) % pages;
                         self.dials.reset();
                     }
+                    KeySlot::OnAir => self.press_on_air(view, now, commands),
                     _ => {}
                 }
             }
@@ -311,6 +323,21 @@ impl Ui {
                 action.path()
             )));
         }
+    }
+
+    /// The next press counts from the last one, even if the poll has not shown
+    /// its result yet.
+    fn press_on_air(&mut self, view: &ClientState, now: Instant, commands: &Sender<Command>) {
+        let pressed = match self.on_air {
+            Some((on, at)) if now.saturating_duration_since(at) < OVERRIDE_TTL => on,
+            _ => view.on_air,
+        };
+        if !pressed && logic::muted(view) {
+            return;
+        }
+        self.on_air = Some((!pressed, now));
+        let path = if pressed { "/on-air/off" } else { "/on-air/on" };
+        let _ = commands.send(Command::Post(path.into()));
     }
 
     fn encoder_channel(&self, view: &ClientState, encoder: u8) -> Option<u16> {
@@ -412,7 +439,7 @@ impl Ui {
         let active = logic::active_talk(view, &self.held, &self.released_recently(now));
         let calls = logic::call_routing(view);
         let muted = logic::muted(view);
-        let mut looks: Vec<KeyLook> = logic::key_slots(&logic::talk_channels(view), self.key_page)
+        let mut looks: Vec<KeyLook> = logic::station_keys(view, self.key_page)
             .into_iter()
             .map(|slot| match slot {
                 KeySlot::Channel(channel) => {
@@ -456,6 +483,36 @@ impl Ui {
                 }
                 KeySlot::NextPage { page, pages } => {
                     blank("mehr", &format!("{}/{} >", page + 1, pages))
+                }
+                // Red only as reported by the server, never on the press alone.
+                KeySlot::OnAir => {
+                    let live = view.on_air_live && active.is_empty();
+                    let (sub, bg, fg, border) = if live {
+                        (
+                            "AUF SENDUNG",
+                            render::LIVE,
+                            render::WHITE,
+                            Some(render::WHITE),
+                        )
+                    } else if view.on_air {
+                        (
+                            "unterbrochen",
+                            render::BG,
+                            render::WHITE,
+                            Some(render::LIVE),
+                        )
+                    } else if muted {
+                        ("stumm", render::BG_EMPTY, render::MUTED_TEXT, None)
+                    } else {
+                        ("aus", render::BG_EMPTY, render::WHITE, None)
+                    };
+                    KeyLook {
+                        title: "ON AIR".into(),
+                        sub: sub.into(),
+                        bg,
+                        fg,
+                        border,
+                    }
                 }
                 KeySlot::Empty => blank("", ""),
             })

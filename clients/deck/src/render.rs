@@ -329,6 +329,18 @@ mod preview {
         save("k2", key("AL-Funk", "> AL", CALL, INK));
         save("k3", key("Regie", "GERASTET", LIVE, WHITE));
         save("k4", key("Bildtechnik", "SPRICHT", LIVE, WHITE));
+        let on_air = |sub: &str, bg, border| {
+            key_image(&KeyLook {
+                title: "ON AIR".into(),
+                sub: sub.into(),
+                bg,
+                fg: WHITE,
+                border,
+            })
+        };
+        save("k5", on_air("aus", BG_EMPTY, None));
+        save("k6", on_air("AUF SENDUNG", LIVE, Some(WHITE)));
+        save("k7", on_air("unterbrochen", BG, Some(LIVE)));
         let seg = |name: &str, state: &str, listening, own, incoming, db| {
             let lower = name == "Grafik";
             Some(SegmentLook {

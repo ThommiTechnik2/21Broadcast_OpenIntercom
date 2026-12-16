@@ -316,7 +316,7 @@ function defaultEsp32Audio() {
 }
 function defaultClient(userId) {
   return {
-    user_id: userId || nextUserId(), client_uid: null, role: 'client', name: '', own_channel: null, listen: [], tx: [], vol: {}, talker_vol: {},
+    user_id: userId || nextUserId(), client_uid: null, role: 'client', name: '', own_channel: null, on_air_channel: null, listen: [], tx: [], vol: {}, talker_vol: {},
     codec: 'pcm16', opus_profile: 'speech_24_standard', talk_mode: 'ptt', priority: false,
     priority_channels: [], buttons: [], ifb: { enabled: false, program: [], interrupt: [], duck_gain: 0.125 },
     lockout: defaultLockout(), stereo: { enabled: false, channel_pan: {} }, processing: defaultProcessing(),
@@ -1389,6 +1389,7 @@ function clientDetailHtml(userId) {
         <label>Feste Geräte-UID<span class="readonly-value" title="${esc(deviceUid || 'Kein Gerät verknüpft')}">${esc(deviceUid || 'Kein Gerät verknüpft')}</span><input id="client-uid" type="hidden" value="${esc(deviceUid || '')}"></label>
         <label>Anzeigename<input id="client-name" type="text" value="${esc(cfg.name)}" placeholder="Optional" autocomplete="off"></label>
         <label title="Der eigene Kanal der Sprechstelle (ihre Adresse). Er wird immer gehört und lässt sich an der Sprechstelle nicht abwählen.">Eigener Kanal<select id="own-channel"><option value="">Keiner</option>${allChannelIds([cfg]).map((ch) => `<option value="${ch}" ${cfg.own_channel === ch ? 'selected' : ''}>${esc(channelLabel(ch))}</option>`).join('')}</select></label>
+        <label title="Für Kommentatoren: Die Leitung zum Tonpult. Die Sprechstelle bekommt damit eine Taste ON AIR, die das Mikrofon auf diesen Kanal legt. Gib dafür keinen Kanal an, auf dem die Sprechstelle auch spricht.">ON-AIR-Leitung<select id="on-air-channel"><option value="">Keine (keine ON-AIR-Taste)</option>${[...new Set([...allChannelIds([cfg]), ...(cfg.on_air_channel == null ? [] : [cfg.on_air_channel])])].sort((a, b) => a - b).map((ch) => `<option value="${ch}" ${cfg.on_air_channel === ch ? 'selected' : ''}>${esc(channelLabel(ch))}</option>`).join('')}</select></label>
         <label>Rolle<select id="client-role"><option value="client">Sprechstelle</option><option value="bridge">Bridge</option></select></label>
         ${capability.fallback ? `<label>Gerätetyp<select id="client-type-default"><option value="desktop">Desktop</option><option value="mobile">Mobilgerät</option><option value="pi">Pi</option><option value="esp32">ESP32</option><option value="bridge">Bridge</option></select></label>` : `<label>Gerätetyp<span class="readonly-value">${esc(de(caps.client_kind || 'unknown'))}</span></label>`}
         <label>Codec<select id="codec">${codecOptionsHtml(live, cfg, supportedCodecs)}</select></label>
@@ -2019,6 +2020,7 @@ async function saveClientEditor(e) {
     role: $('client-role').value,
     name: $('client-name').value.trim(),
     own_channel: $('own-channel').value === '' ? null : Number($('own-channel').value),
+    on_air_channel: $('on-air-channel').value === '' ? null : Number($('on-air-channel').value),
     channel_order: tileOrderTouched ? currentTileOrder() : (existing.channel_order || []),
     listen: checkedNumbers('[data-editor-listen]', 'editorListen'),
     tx: checkedNumbers('[data-editor-tx]', 'editorTx'),

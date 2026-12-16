@@ -745,6 +745,12 @@ async function refresh() {
     rebuildDerivedState();
     render();
   } catch (err) {
+    // Without an answer nobody knows whether the microphone is still on air.
+    if (state?.on_air) {
+      state.on_air = false;
+      state.on_air_live = false;
+      render();
+    }
     setText('status-tag', 'Serverfehler');
     const statusTag = $('status-tag');
     if (statusTag) statusTag.className = 'tag error';
@@ -789,7 +795,7 @@ function renderStatus() {
     statusTag.textContent = serverConnectionLabel(connection);
     statusTag.className = `tag ${serverConnectionClass(connection)}`;
   }
-  setText('operator-state', activeChannels.length ? 'Spricht' : state.talk_mode === 'muted' ? 'Stumm' : 'Bereit');
+  setText('operator-state', activeChannels.length ? 'Spricht' : onAirLive() ? 'ON AIR' : state.talk_mode === 'muted' ? 'Stumm' : 'Bereit');
   setText('client-title', state.name ? `${state.user_id} ${state.name}` : `Sprechstelle ${state.user_id}`);
   setText('identity-card-value', assignedClientLabel());
   setText(
@@ -798,7 +804,9 @@ function renderStatus() {
       ? 'Sprechtasten gesperrt (stumm)'
       : activeChannels.length || activeTalkUsers().length
         ? `Spricht zu ${talkTargetText(activeChannels, activeTalkUsers())}`
-        : state.talk_mode === 'open'
+        : onAirLive()
+          ? 'Mikrofon geht auf Sendung'
+          : state.talk_mode === 'open'
           ? 'Mikrofon offen auf allen Sprechkanälen'
           : 'Sprechtaste halten · doppelt tippen zum Rasten'
   );
@@ -1957,7 +1965,44 @@ function renderIfb() {
     : '<span class="muted">Ausgeschaltet</span>';
 }
 
+// On air as confirmed by the server, and not interrupted by a talk key here.
+function onAirLive() {
+  return !!state?.on_air && !!state.on_air_live && !activeTalkChannels().size && !activeTalkUsers().length;
+}
+
+function renderOnAir() {
+  const button = $('on-air');
+  if (!button) return;
+  button.hidden = state.on_air_channel == null;
+  if (button.hidden) return;
+  const muted = state.talk_mode === 'muted';
+  const pressed = !!state.on_air;
+  const live = onAirLive();
+  const sub = live
+    ? 'Mikrofon geht raus · antippen zum Schließen'
+    : pressed
+      ? 'unterbrochen, solange Du intern sprichst'
+      : muted ? 'gesperrt (stumm)' : 'aus · antippen, um auf Sendung zu gehen';
+  const markup = `<span class="talk-label">ON AIR</span><span class="on-air-sub">${escapeHtml(sub)}</span>`;
+  if (button.dataset.markup !== markup) {
+    button.innerHTML = markup;
+    button.dataset.markup = markup;
+  }
+  button.classList.toggle('pressed', pressed);
+  button.classList.toggle('live', live);
+  button.setAttribute('aria-pressed', pressed ? 'true' : 'false');
+  setControl('on-air', locks().allow_local_api !== false && (pressed || !muted), muted ? 'Mikrofon ist stumm' : 'Bedienung vor Ort vom Admin gesperrt');
+}
+
+// Says on or off instead of toggling: what counts is what the key showed when
+// it was pressed. It only turns red once the server has confirmed.
+function onAirPress() {
+  if (!state || state.on_air_channel == null) return;
+  sendAction(`/on-air/${state.on_air ? 'off' : 'on'}`, { method: 'POST' });
+}
+
 function renderTalkControls() {
+  renderOnAir();
   const muted = state.talk_mode === 'muted';
   if ($('mute')) {
     $('mute').textContent = muted ? 'Stumm aufheben' : 'Stumm';
@@ -2038,6 +2083,7 @@ function openSetup() {
 }
 
 function bindEvents() {
+  $('on-air')?.addEventListener('click', onAirPress);
   $('stats-open')?.addEventListener('click', () => openModal('stats-modal'));
   $('stats-close')?.addEventListener('click', () => closeModal('stats-modal'));
   $('settings-open')?.addEventListener('click', () => {

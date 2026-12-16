@@ -609,6 +609,37 @@ h2 {
   box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.28);
 }
 
+/* Microphone to the sound desk. Red only while it really goes out; a talk key
+   in use leaves just the red frame. */
+.on-air-button {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 2px;
+  width: 100%;
+  border: 3px solid #5b6168;
+}
+
+.on-air-button[hidden] {
+  display: none;
+}
+
+.on-air-button.pressed {
+  border-color: var(--live);
+}
+
+.on-air-button.live,
+.on-air-button.live:hover {
+  background: var(--live);
+  border-color: #ffffff;
+  color: #ffffff;
+}
+
+.on-air-sub {
+  font-size: 12px;
+  font-weight: 700;
+}
+
 /* Talk / listen selection tiles. */
 .channels-panel[hidden] {
   display: none;

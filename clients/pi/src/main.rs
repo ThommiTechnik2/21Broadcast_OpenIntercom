@@ -313,6 +313,8 @@ async fn main() -> anyhow::Result<()> {
         keyed_channels: Vec::new(),
         latched_channels: Vec::new(),
         own_channel: None,
+        on_air_channel: None,
+        on_air: false,
         channel_order: Vec::new(),
         priority: false,
         priority_channels: Vec::new(),
@@ -818,6 +820,10 @@ struct StateResponse {
     keyed_channels: Vec<u16>,
     latched_channels: Vec<u16>,
     own_channel: Option<u16>,
+    on_air_channel: Option<u16>,
+    on_air: bool,
+    /// On air right now, not interrupted by a talk key.
+    on_air_live: bool,
     channel_order: Vec<u16>,
     priority: bool,
     priority_channels: Vec<u16>,
@@ -863,6 +869,9 @@ impl StateResponse {
             keyed_channels: config.keyed_channels.clone(),
             latched_channels: config.latched_channels.clone(),
             own_channel: config.own_channel,
+            on_air_channel: config.on_air_channel,
+            on_air: config.on_air,
+            on_air_live: config.live_on_air_channel().is_some(),
             channel_order: config.channel_order.clone(),
             priority: config.priority,
             priority_channels: config.priority_channels.clone(),
@@ -994,6 +1003,9 @@ fn local_api_router(state: ApiState, auth: LocalHttpAuth) -> Router {
         .route("/channels/:id/down", post(channel_down_handler))
         .route("/channels/:id/up", post(channel_up_handler))
         .route("/channels/:id/toggle", post(channel_toggle_handler))
+        .route("/on-air/on", post(on_air_on_handler))
+        .route("/on-air/off", post(on_air_off_handler))
+        .route("/on-air/toggle", post(on_air_toggle_handler))
         .route("/calls/:id/down", post(call_down_handler))
         .route("/calls/:id/up", post(call_up_handler))
         .route("/calls/:id/toggle", post(call_toggle_handler))
@@ -1186,6 +1198,35 @@ async fn channel_toggle_handler(
     Path(channel): Path<u16>,
 ) -> Result<Json<OkResponse>, ApiError> {
     send_channel_talk(&state, channel, ChannelTalkAction::Toggle).await
+}
+
+async fn on_air_on_handler(State(state): State<ApiState>) -> Result<Json<OkResponse>, ApiError> {
+    send_on_air(&state, true).await
+}
+
+async fn on_air_off_handler(State(state): State<ApiState>) -> Result<Json<OkResponse>, ApiError> {
+    send_on_air(&state, false).await
+}
+
+async fn on_air_toggle_handler(
+    State(state): State<ApiState>,
+) -> Result<Json<OkResponse>, ApiError> {
+    let active = !state.config.lock().unwrap().on_air;
+    send_on_air(&state, active).await
+}
+
+/// Off takes effect at once, on only when the server has confirmed it.
+async fn send_on_air(state: &ApiState, active: bool) -> Result<Json<OkResponse>, ApiError> {
+    let user_id = {
+        let mut config = state.config.lock().unwrap();
+        ensure_local_api_allowed(&config)?;
+        if !active {
+            config.on_air = false;
+        }
+        config.user_id
+    };
+    forward_control_message(&state.control_tx, ControlMessage::OnAir { user_id, active }).await?;
+    Ok(Json(OkResponse { ok: true }))
 }
 
 /// Per-channel talk key (hold / latch), e.g. one Stream Deck key per channel.
@@ -1869,6 +1910,8 @@ mod tests {
             keyed_channels: Vec::new(),
             latched_channels: Vec::new(),
             own_channel: None,
+            on_air_channel: None,
+            on_air: false,
             channel_order: Vec::new(),
             priority: false,
             priority_channels: Vec::new(),

@@ -34,6 +34,9 @@ pub use ui::{
 
 pub const CONTROL_RECONNECT_INITIAL: Duration = Duration::from_millis(500);
 pub const CONTROL_RECONNECT_MAX: Duration = Duration::from_secs(5);
+/// The server sends the presence twice a second; on air, longer silence counts
+/// as a lost connection.
+const ON_AIR_SERVER_SILENCE: Duration = Duration::from_secs(3);
 pub const DEFAULT_ADMIN_PORT: u16 = 40002;
 pub const DEFAULT_AUDIO_PORT: u16 = 40000;
 pub const DEFAULT_CLIENT_BUTTON_COUNT: u16 = 6;
@@ -438,6 +441,10 @@ pub struct ClientConfig {
     /// Per-channel talk keys latched open (mirrors the server).
     pub latched_channels: Vec<u16>,
     pub own_channel: Option<u16>,
+    /// Where the ON AIR key sends the microphone; no key without it.
+    pub on_air_channel: Option<u16>,
+    /// ON AIR is pressed, as confirmed by the server.
+    pub on_air: bool,
     pub channel_order: Vec<u16>,
     pub priority: bool,
     pub priority_channels: Vec<u16>,
@@ -485,6 +492,7 @@ impl ClientConfig {
         }
     }
 
+    /// Channels opened by talking: talk keys, buttons or an open microphone.
     pub fn active_tx_channels(&self) -> Vec<u16> {
         let mut channels = HashSet::new();
         if self.talk_mode == TalkMode::Open
@@ -515,7 +523,24 @@ impl ClientConfig {
         channels
     }
 
+    /// Where the ON AIR key sends the microphone right now. Talking to someone
+    /// takes it off air until the talk key is released, so that a word to the
+    /// director never goes out. The server applies the same rule.
+    pub fn live_on_air_channel(&self) -> Option<u16> {
+        let live =
+            self.on_air && self.talk_mode != TalkMode::Muted && self.talk_targets().is_empty();
+        self.on_air_channel.filter(|_| live)
+    }
+
+    /// Everything the microphone reaches right now, on air included.
     pub fn active_tx_targets(&self) -> Vec<AudioTarget> {
+        match self.live_on_air_channel() {
+            Some(channel) => vec![AudioTarget::Channel(channel)],
+            None => self.talk_targets(),
+        }
+    }
+
+    fn talk_targets(&self) -> Vec<AudioTarget> {
         let mut targets = self
             .active_tx_channels()
             .into_iter()
@@ -1211,8 +1236,20 @@ pub async fn run_control_connection(
         connected_once = true;
         reconnect_delay = CONTROL_RECONNECT_INITIAL;
 
+        let mut last_heard = tokio::time::Instant::now();
+        let mut on_air_check = tokio::time::interval(Duration::from_millis(500));
         let session_result: anyhow::Result<()> = loop {
             tokio::select! {
+                _ = on_air_check.tick() => {
+                    // A pulled cable goes unnoticed for minutes. On air that would
+                    // leave the key lit, and the microphone back on air by itself
+                    // as soon as the cable is in again.
+                    if last_heard.elapsed() > ON_AIR_SERVER_SILENCE
+                        && config.lock().unwrap().on_air
+                    {
+                        break Err(anyhow!("server went silent while on air"));
+                    }
+                }
                 maybe_request = control_rx.recv() => {
                     let Some(request) = maybe_request else {
                         return Ok(());
@@ -1228,6 +1265,7 @@ pub async fn run_control_connection(
                     let Some(reply) = maybe_reply else {
                         break Err(anyhow!("control WebSocket closed"));
                     };
+                    last_heard = tokio::time::Instant::now();
                     match reply {
                         Ok(Message::Text(text)) => {
                             handle_control_text(&config, &mut pending_responses, &text);
@@ -1247,7 +1285,11 @@ pub async fn run_control_connection(
 
         fail_pending_control_responses(&mut pending_responses);
         if let Err(err) = session_result {
-            config.lock().unwrap().active_buttons.clear();
+            {
+                let mut config = config.lock().unwrap();
+                config.active_buttons.clear();
+                config.on_air = false;
+            }
             tracing::warn!(%err, "control WebSocket disconnected; reconnecting");
             notify_connection_event(&connection_events, ClientConnectionEvent::Disconnected);
             notify_connection_event(&connection_events, ClientConnectionEvent::Reconnecting);
@@ -1386,6 +1428,8 @@ pub fn apply_control_event(config: &Arc<Mutex<ClientConfig>>, event: ControlEven
             keyed_channels,
             latched_channels,
             own_channel,
+            on_air_channel,
+            on_air,
             channel_order,
             priority,
             priority_channels,
@@ -1432,6 +1476,8 @@ pub fn apply_control_event(config: &Arc<Mutex<ClientConfig>>, event: ControlEven
             config.keyed_channels = keyed_channels;
             config.latched_channels = latched_channels;
             config.own_channel = own_channel;
+            config.on_air_channel = on_air_channel;
+            config.on_air = on_air;
             config.channel_order = channel_order;
             config.priority = priority;
             config.priority_channels = priority_channels;
@@ -2262,6 +2308,8 @@ mod tests {
             keyed_channels: Vec::new(),
             latched_channels: Vec::new(),
             own_channel: None,
+            on_air_channel: None,
+            on_air: false,
             channel_order: Vec::new(),
             priority: false,
             priority_channels: Vec::new(),
@@ -2330,6 +2378,8 @@ mod tests {
             keyed_channels: Vec::new(),
             latched_channels: Vec::new(),
             own_channel: None,
+            on_air_channel: None,
+            on_air: false,
             channel_order: Vec::new(),
             priority: false,
             priority_channels: Vec::new(),
@@ -2378,6 +2428,8 @@ mod tests {
             keyed_channels: Vec::new(),
             latched_channels: Vec::new(),
             own_channel: None,
+            on_air_channel: None,
+            on_air: false,
             channel_order: Vec::new(),
             priority: false,
             priority_channels: Vec::new(),
@@ -2428,6 +2480,8 @@ mod tests {
             keyed_channels: Vec::new(),
             latched_channels: Vec::new(),
             own_channel: None,
+            on_air_channel: None,
+            on_air: false,
             channel_order: Vec::new(),
             priority: false,
             priority_channels: Vec::new(),
@@ -2578,6 +2632,8 @@ mod tests {
             keyed_channels: Vec::new(),
             latched_channels: Vec::new(),
             own_channel: None,
+            on_air_channel: None,
+            on_air: false,
             channel_order: Vec::new(),
             priority: false,
             priority_channels: Vec::new(),
@@ -2613,6 +2669,99 @@ mod tests {
         task.abort();
 
         assert_eq!(event, Some(ClientConnectionEvent::Reconnecting));
+    }
+
+    fn commentator() -> ClientConfig {
+        let mut config = ClientConfig {
+            user_id: 1,
+            client_uid: "test-client".to_string(),
+            role: ClientRole::Client,
+            name: String::new(),
+            listen: vec![1],
+            tx: vec![1],
+            codec: Codec::Pcm16,
+            opus_profile: OpusProfile::default(),
+            talk_mode: TalkMode::Ptt,
+            last_non_muted_talk_mode: TalkMode::Ptt,
+            regular_talk_active: false,
+            keyed_channels: Vec::new(),
+            latched_channels: Vec::new(),
+            own_channel: None,
+            on_air_channel: None,
+            on_air: false,
+            channel_order: Vec::new(),
+            priority: false,
+            priority_channels: Vec::new(),
+            processing: ProcessingConfig::default(),
+            channel_rosters: Vec::new(),
+            emergency: None,
+            vol: HashMap::new(),
+            talker_vol: HashMap::new(),
+            buttons: Vec::new(),
+            active_buttons: Vec::new(),
+            active_direct_calls: Vec::new(),
+            last_direct_caller: None,
+            direct_call_history: Vec::new(),
+            active_alerts: Vec::new(),
+            recent_alerts: Vec::new(),
+            advertised_buttons: Vec::new(),
+            capabilities: ClientCapabilities::default(),
+            ifb: IfbConfig::default(),
+            lockout: ClientLockoutPolicy::default(),
+            stereo: StereoConfig::default(),
+            esp32_audio: Esp32AudioConfig::default(),
+        };
+        config.user_id = 12;
+        config.tx = vec![1];
+        config.on_air_channel = Some(64);
+        config.on_air = true;
+        config
+    }
+
+    #[test]
+    fn talk_key_takes_the_microphone_off_air() {
+        let mut config = commentator();
+        assert_eq!(config.active_tx_targets(), vec![AudioTarget::Channel(64)]);
+        config.keyed_channels = vec![1];
+        assert_eq!(config.active_tx_targets(), vec![AudioTarget::Channel(1)]);
+        assert_eq!(config.live_on_air_channel(), None);
+        config.keyed_channels.clear();
+        assert_eq!(config.live_on_air_channel(), Some(64));
+        config.set_talk_mode(TalkMode::Muted);
+        assert!(config.active_tx_targets().is_empty());
+        config.set_talk_mode(TalkMode::Ptt);
+        config.on_air = false;
+        assert!(config.active_tx_targets().is_empty());
+    }
+
+    /// A pulled cable: the connection stays open, but nothing arrives.
+    #[tokio::test]
+    async fn silent_server_takes_the_microphone_off_air() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let (stream, _) = listener.accept().await.unwrap();
+            let _ws = tokio_tungstenite::accept_async(stream).await.unwrap();
+            std::future::pending::<()>().await;
+        });
+        let (_control_tx, control_rx) = mpsc::channel(1);
+        let (event_tx, mut event_rx) = mpsc::channel(8);
+        let config = Arc::new(Mutex::new(commentator()));
+        let task = tokio::spawn(run_control_connection(
+            format!("ws://{addr}"),
+            control_rx,
+            Arc::clone(&config),
+            Some(event_tx),
+        ));
+        let limit = ON_AIR_SERVER_SILENCE + Duration::from_secs(2);
+        tokio::time::timeout(limit, async {
+            while event_rx.recv().await != Some(ClientConnectionEvent::Disconnected) {}
+        })
+        .await
+        .expect("the silence should end the connection");
+        assert!(!config.lock().unwrap().on_air);
+        task.abort();
+        server.abort();
     }
 
     #[test]

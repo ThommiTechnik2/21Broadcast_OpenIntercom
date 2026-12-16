@@ -138,7 +138,7 @@
       .remote-title{font-weight:700;font-size:16px}
       .remote-values,.remote-note{color:#b8c4d2}
       .remote-finding{color:#ffd27a;font-weight:600}
-      #channel-keys .tx-tile,#channel-keys .own,#buttons,#alerts button,#cue-list button{pointer-events:none}
+      #channel-keys .tx-tile,#channel-keys .own,#on-air,#buttons,#alerts button,#cue-list button{pointer-events:none}
       #channel-keys .tx-tile,#buttons{opacity:.75}
     `;
     document.head.append(style);

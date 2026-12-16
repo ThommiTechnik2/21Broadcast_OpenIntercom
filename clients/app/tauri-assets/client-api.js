@@ -30,6 +30,9 @@
       return invoke('client_channel_talk', { channel: Number(match[1]), action: match[2] });
     }
 
+    match = path.match(/^\/on-air\/(on|off)$/);
+    if (method === 'POST' && match) return invoke('client_on_air', { active: match[1] === 'on' });
+
     match = path.match(/^\/calls\/(\d+)\/(down|up|toggle)$/);
     if (method === 'POST' && match) {
       return invoke(`client_call_${match[2]}`, { id: Number(match[1]) });

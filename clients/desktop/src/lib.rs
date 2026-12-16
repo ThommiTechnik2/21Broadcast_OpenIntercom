@@ -507,6 +507,8 @@ pub async fn run_until_shutdown_with_local_api(
         keyed_channels: Vec::new(),
         latched_channels: Vec::new(),
         own_channel: None,
+        on_air_channel: None,
+        on_air: false,
         channel_order: Vec::new(),
         priority: false,
         priority_channels: Vec::new(),
@@ -1245,6 +1247,30 @@ impl LocalClientApi {
         Ok(OkResponse { ok: true })
     }
 
+    /// ON AIR key (non-blocking, used by the mobile shell).
+    pub fn queue_on_air(&self, active: bool) -> Result<OkResponse, ApiError> {
+        let user_id = self.prepare_on_air(active)?;
+        self.try_queue_control_message(ControlMessage::OnAir { user_id, active })
+    }
+
+    /// ON AIR key, waiting for the server's answer.
+    pub async fn on_air(&self, active: bool) -> Result<OkResponse, ApiError> {
+        let user_id = self.prepare_on_air(active)?;
+        forward_control_message(&self.control_tx, ControlMessage::OnAir { user_id, active })
+            .await?;
+        Ok(OkResponse { ok: true })
+    }
+
+    /// Off takes effect at once, on only when the server has confirmed it.
+    fn prepare_on_air(&self, active: bool) -> Result<u16, ApiError> {
+        let mut config = self.config.lock().unwrap();
+        ensure_local_api_allowed(&config)?;
+        if !active {
+            config.on_air = false;
+        }
+        Ok(config.user_id)
+    }
+
     pub fn queue_direct_call(
         &self,
         target_user_id: u16,
@@ -1643,6 +1669,9 @@ fn local_ui_router(state: ApiState, auth: LocalHttpAuth) -> Router {
         .route("/channels/:id/down", post(channel_down_handler))
         .route("/channels/:id/up", post(channel_up_handler))
         .route("/channels/:id/toggle", post(channel_toggle_handler))
+        .route("/on-air/on", post(on_air_on_handler))
+        .route("/on-air/off", post(on_air_off_handler))
+        .route("/on-air/toggle", post(on_air_toggle_handler))
         .route("/calls/:id/down", post(call_down_handler))
         .route("/calls/:id/up", post(call_up_handler))
         .route("/calls/:id/toggle", post(call_toggle_handler))
@@ -1876,6 +1905,21 @@ async fn channel_toggle_handler(
         .channel_talk(id, ChannelTalkAction::Toggle)
         .await
         .map(Json)
+}
+
+async fn on_air_on_handler(State(state): State<ApiState>) -> Result<Json<OkResponse>, ApiError> {
+    state.on_air(true).await.map(Json)
+}
+
+async fn on_air_off_handler(State(state): State<ApiState>) -> Result<Json<OkResponse>, ApiError> {
+    state.on_air(false).await.map(Json)
+}
+
+async fn on_air_toggle_handler(
+    State(state): State<ApiState>,
+) -> Result<Json<OkResponse>, ApiError> {
+    let active = !state.config.lock().unwrap().on_air;
+    state.on_air(active).await.map(Json)
 }
 
 async fn call_down_handler(
@@ -3885,6 +3929,8 @@ mod tests {
             keyed_channels: Vec::new(),
             latched_channels: Vec::new(),
             own_channel: None,
+            on_air_channel: None,
+            on_air: false,
             channel_order: Vec::new(),
             priority: false,
             priority_channels: Vec::new(),
@@ -4698,6 +4744,8 @@ mod tests {
                 keyed_channels: Vec::new(),
                 latched_channels: Vec::new(),
                 own_channel: None,
+                on_air_channel: None,
+                on_air: false,
                 channel_order: Vec::new(),
                 priority: true,
                 priority_channels: Vec::new(),
