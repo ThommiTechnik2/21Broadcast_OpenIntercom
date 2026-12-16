@@ -11,8 +11,13 @@ pub const KEYS: usize = 8;
 pub const ENCODERS: usize = 4;
 /// A dial left alone this long goes back to the key right above it.
 pub const DIAL_RETURN: Duration = Duration::from_secs(10);
-pub const VOLUME_STEP: f32 = 0.05;
-pub const VOLUME_MAX: f32 = 2.0;
+/// Same range as the knobs of the client UI; one step below the lowest is off.
+pub const DB_MAX: i32 = 6;
+pub const DB_MIN: i32 = -40;
+pub const DB_OFF: i32 = DB_MIN - 1;
+/// Clicks following each other this quickly count as a fast turn.
+pub const FAST_TURN: Duration = Duration::from_millis(60);
+const FAST_STEP: i32 = 3;
 
 /// Channels sorted by the admin tile order; unlisted ones follow by ID.
 pub fn ordered_channels(ids: impl IntoIterator<Item = u16>, order: &[u16]) -> Vec<u16> {
@@ -385,10 +390,35 @@ pub fn volume(state: &ClientState, channel: u16) -> f32 {
     .unwrap_or(1.0)
 }
 
-pub fn step_volume(current: f32, detents: i8) -> f32 {
-    let next = current + VOLUME_STEP * f32::from(detents);
-    // Snap to the step grid so repeated turns do not accumulate float noise.
-    ((next / VOLUME_STEP).round() * VOLUME_STEP).clamp(0.0, VOLUME_MAX)
+pub fn gain_to_db(gain: f32) -> i32 {
+    if gain <= 0.0 {
+        return DB_OFF;
+    }
+    ((20.0 * gain.log10()).round() as i32).clamp(DB_MIN, DB_MAX)
+}
+
+pub fn db_to_gain(db: i32) -> f32 {
+    if db <= DB_OFF {
+        return 0.0;
+    }
+    let gain = 10_f32.powf(db.min(DB_MAX) as f32 / 20.0);
+    (gain * 10_000.0).round() / 10_000.0
+}
+
+pub fn db_text(db: i32) -> String {
+    match db {
+        DB_OFF => "AUS".into(),
+        1.. => format!("+{db} dB"),
+        _ => format!("{db} dB"),
+    }
+}
+
+/// One dB per click, three when turned fast. A turn stops at the lowest level;
+/// off takes one more click, so that nobody loses a caller by accident.
+pub fn step_db(db: i32, detents: i8, fast: bool) -> i32 {
+    let step = i32::from(detents) * if fast { FAST_STEP } else { 1 };
+    let lowest = if db > DB_MIN { DB_MIN } else { DB_OFF };
+    (db + step).clamp(lowest, DB_MAX)
 }
 
 #[cfg(test)]
@@ -630,9 +660,22 @@ mod tests {
     }
 
     #[test]
-    fn volume_steps_and_clamps() {
-        assert!((step_volume(1.0, 2) - 1.1).abs() < 1e-6);
-        assert_eq!(step_volume(0.02, -3), 0.0);
-        assert_eq!(step_volume(1.98, 5), VOLUME_MAX);
+    fn dials_turn_in_db() {
+        assert_eq!(step_db(0, -1, false), -1);
+        assert_eq!(step_db(0, -2, true), -6);
+        assert_eq!(step_db(5, 3, false), DB_MAX);
+        // Stops at the lowest level first, the next click is off.
+        assert_eq!(step_db(-38, -5, true), DB_MIN);
+        assert_eq!(step_db(DB_MIN, -1, true), DB_OFF);
+        assert_eq!(step_db(DB_OFF, -1, false), DB_OFF);
+        assert_eq!(step_db(DB_OFF, 1, false), DB_MIN);
+        for db in DB_OFF..=DB_MAX {
+            assert_eq!(gain_to_db(db_to_gain(db)), db);
+        }
+        assert_eq!(db_to_gain(0), 1.0);
+        assert_eq!(
+            [DB_OFF, -12, 0, 3].map(db_text),
+            ["AUS", "-12 dB", "0 dB", "+3 dB"]
+        );
     }
 }

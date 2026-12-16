@@ -10,10 +10,13 @@ use embedded_graphics::primitives::{PrimitiveStyle, PrimitiveStyleBuilder, Recta
 use embedded_graphics::text::{Alignment, Baseline, Text, TextStyleBuilder};
 use image::{DynamicImage, Rgb, RgbImage};
 
+use crate::logic;
+
 pub const KEY_SIZE: u32 = 120;
 pub const STRIP_WIDTH: u32 = 800;
 pub const STRIP_HEIGHT: u32 = 100;
 const SEGMENT: i32 = 200;
+const BAR_WIDTH: i32 = 114;
 
 pub const BG: Rgb888 = Rgb888::new(0x1f, 0x29, 0x37);
 pub const BG_EMPTY: Rgb888 = Rgb888::new(0x0b, 0x0f, 0x14);
@@ -25,6 +28,7 @@ pub const CALL_DIM: Rgb888 = Rgb888::new(0x71, 0x5c, 0x0a);
 pub const INK: Rgb888 = Rgb888::new(0x14, 0x20, 0x2e);
 pub const LISTEN: Rgb888 = Rgb888::new(0x03, 0x69, 0xa1);
 pub const REACHABLE: Rgb888 = Rgb888::new(0x43, 0xe0, 0x6b);
+pub const OFF: Rgb888 = Rgb888::new(0xff, 0x8a, 0x3d);
 pub const LOWER: Rgb888 = Rgb888::new(0xc0, 0x84, 0xfc);
 
 /// Everything a key image depends on; equal looks are not redrawn.
@@ -48,7 +52,8 @@ pub struct SegmentLook {
     pub lower: bool,
     pub own: bool,
     pub incoming: bool,
-    pub level: f32,
+    /// Listen level in dB, see `logic::DB_OFF`.
+    pub db: i32,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -211,14 +216,28 @@ pub fn strip_image(look: &StripLook) -> DynamicImage {
             &FONT_6X13,
             WHITE,
         );
-        // Level bar: 0..=2.0 mapped onto the segment, a tick marks unity gain.
-        let bar = Rectangle::new(Point::new(x + 20, 64), Size::new(160, 12));
-        fill(&mut canvas, bar, INK);
-        let filled = ((seg.level / crate::logic::VOLUME_MAX).clamp(0.0, 1.0) * 160.0) as u32;
+        // Level bar from off to the maximum, a tick marks 0 dB.
+        let width =
+            |db: i32| ((db - logic::DB_OFF) * BAR_WIDTH / (logic::DB_MAX - logic::DB_OFF)).max(0);
+        let bar = |from: i32, y: i32, width: i32, height: u32| {
+            Rectangle::new(
+                Point::new(x + 14 + from, y),
+                Size::new(width as u32, height),
+            )
+        };
+        fill(&mut canvas, bar(0, 64, BAR_WIDTH, 12), INK);
         fill(
             &mut canvas,
-            Rectangle::new(Point::new(x + 20, 64), Size::new(filled, 12)),
+            bar(0, 64, width(seg.db), 12),
             if seg.reachable { REACHABLE } else { WHITE },
+        );
+        fill(&mut canvas, bar(width(0) - 1, 61, 2, 18), CALL);
+        text(
+            &mut canvas,
+            &logic::db_text(seg.db),
+            Point::new(x + 162, 70),
+            &FONT_9X18_BOLD,
+            if seg.db == logic::DB_OFF { OFF } else { WHITE },
         );
         if seg.lower {
             text(
@@ -229,11 +248,6 @@ pub fn strip_image(look: &StripLook) -> DynamicImage {
                 LOWER,
             );
         }
-        fill(
-            &mut canvas,
-            Rectangle::new(Point::new(x + 99, 61), Size::new(2, 18)),
-            CALL,
-        );
     }
     if !look.page.is_empty() {
         text(
@@ -315,7 +329,7 @@ mod preview {
         save("k2", key("AL-Funk", "> AL", CALL, INK));
         save("k3", key("Regie", "GERASTET", LIVE, WHITE));
         save("k4", key("Bildtechnik", "SPRICHT", LIVE, WHITE));
-        let seg = |name: &str, state: &str, listening, own, incoming, level| {
+        let seg = |name: &str, state: &str, listening, own, incoming, db| {
             let lower = name == "Grafik";
             Some(SegmentLook {
                 reachable: lower,
@@ -325,17 +339,17 @@ mod preview {
                 listening,
                 own,
                 incoming,
-                level,
+                db,
             })
         };
         save(
             "strip",
             strip_image(&StripLook {
                 segments: vec![
-                    seg("BiMi", "eigener Kanal", true, true, false, 1.0),
-                    seg("Regie", "hören", true, false, false, 0.7),
-                    seg("Ton", "> Client 3", true, false, true, 1.3),
-                    seg("Grafik", "", false, false, false, 1.0),
+                    seg("BiMi", "eigener Kanal", true, true, false, 0),
+                    seg("Regie", "hören", true, false, false, logic::DB_OFF),
+                    seg("Ton", "> Client 3", true, false, true, 3),
+                    seg("Grafik", "", false, false, false, -12),
                 ],
                 page: "1/3".into(),
                 banner: None,

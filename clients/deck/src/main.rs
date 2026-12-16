@@ -171,6 +171,7 @@ struct Ui {
     pressed_slots: HashMap<u8, KeySlot>,
     key_page: usize,
     dials: Dials,
+    last_twist: HashMap<u8, Instant>,
     pending_config: Option<(Value, Instant)>,
     last_keys: Vec<Option<KeyLook>>,
     last_strip: Option<StripLook>,
@@ -254,8 +255,13 @@ impl Ui {
             }
             DeviceStateUpdate::EncoderTwist(encoder, detents) => {
                 self.dials.touch(encoder as usize, now);
+                let fast = self
+                    .last_twist
+                    .insert(encoder, now)
+                    .is_some_and(|last| now.saturating_duration_since(last) < logic::FAST_TURN);
                 if let Some(channel) = self.encoder_channel(view, encoder) {
-                    let gain = logic::step_volume(logic::volume(view, channel), detents);
+                    let db = logic::gain_to_db(logic::volume(view, channel));
+                    let gain = logic::db_to_gain(logic::step_db(db, detents, fast));
                     for target in logic::gains(view, channel) {
                         self.gains.insert(target, (gain, now));
                     }
@@ -493,7 +499,7 @@ impl Ui {
                         } else if reachable {
                             String::new()
                         } else {
-                            "aus".into()
+                            "nicht mitgehört".into()
                         };
                         SegmentLook {
                             name: logic::channel_name(view, channel),
@@ -503,7 +509,7 @@ impl Ui {
                             lower: self.dials.is_lower(dial),
                             own,
                             incoming: !incoming.is_empty(),
-                            level: logic::volume(view, channel),
+                            db: logic::gain_to_db(logic::volume(view, channel)),
                         }
                     })
             })
