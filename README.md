@@ -82,7 +82,12 @@ Für native App, Mobil-Builds, Pi und ESP32 den Anleitungen unten folgen.
 - **Gelb** = jemand ruft Dich oder spricht auf dieser Konferenz oder Leitung,
   **blinkend** = er spricht gerade. Rufe an andere siehst Du nicht.
 - Ruft Dich jemand, leuchtet **die Taste des Rufers** gelb: halten = antworten.
+- **ON AIR** (nur für Kommentatoren eingerichtet): einmal drücken = Mikrofon
+  aufs Tonpult, noch einmal = aus. Eine Sprechtaste unterbricht es, solange sie
+  offen ist. Nach einem Verbindungsverlust ist es immer aus.
 - Im Admin zeigt die **Live-Sprechmatrix**, wer wohin spricht und wer zuhört.
+
+<p><img src="docs/assets/stream-deck-on-air.jpg" alt="Stream Deck+ als Sprechstelle eines Kommentators, ON AIR ist an" width="480"></p>
 
 Ausführlich: [Bedienung](docs/operation.md#deutsch).
 
@@ -97,7 +102,13 @@ Ausführlich: [Bedienung](docs/operation.md#deutsch).
 - Ruf-Anzeige auf allen Sprechstellen, auch ohne Stimme (Taste gedrückt
   genügt).
 - Live-Sprechmatrix für EIC/Kommando im Admin.
-- Stream-Deck+-Bridge für den Raspberry Pi, fertige Pi-Pakete per GitHub Actions.
+- Stream-Deck+-Bridge für den Raspberry Pi, fertige Pi-Pakete per GitHub
+  Actions. Regler in dB für die Taste darüber, nach Druck für die untere Reihe.
+- ON-AIR-Taste für Kommentatoren in App, Browser und auf dem Stream Deck. Der
+  Weg bis zum Tonpult ist noch nicht mit echter Audio-Hardware erprobt.
+- IFB im Admin für alle Sprechstellen, auch für 4-Draht-Leitungen: Das Programm
+  wird leiser, solange jemand ruft. Absenkung in dB.
+- Grüne LEDs zeigen, welche Sprechstellen Dich rufen können.
 - Exklusive Buttons.
 - Admin: neue Clients lassen sich sofort speichern; gelöschte Offline-Clients
   verschwinden aus der Liste.
@@ -217,8 +228,13 @@ below.
 - **Yellow** = someone calls you or uses this conference or line, **blinking** =
   they are speaking. Calls to others are not shown.
 - When someone calls you, **their key** lights yellow: hold it to reply.
+- **ON AIR** (only set up for commentators): press once = microphone to the
+  sound desk, press again = off. A talk key interrupts it while it is open.
+  After a lost connection it is always off.
 - In the admin, the **live talk matrix** shows who talks where and who
   listens.
+
+<p><img src="docs/assets/stream-deck-on-air.jpg" alt="Stream Deck+ as a commentator's station, ON AIR is on" width="480"></p>
 
 Details: [Operation](docs/operation.md#english).
 
@@ -232,7 +248,13 @@ Details: [Operation](docs/operation.md#english).
 - Call indication on every station, even without voice (a pressed key is
   enough).
 - Live talk matrix for the EIC/command position in the admin.
-- Stream Deck+ bridge for the Raspberry Pi, ready-made Pi packages via GitHub Actions.
+- Stream Deck+ bridge for the Raspberry Pi, ready-made Pi packages via GitHub
+  Actions. Dials in dB for the key above, after a push for the lower row.
+- ON AIR key for commentators in the app, the browser and on the Stream Deck.
+  The path to the sound desk has not been tried with real audio hardware yet.
+- IFB in the admin for every station, 4-wire lines included: the program gets
+  quieter while someone calls. Dimming in dB.
+- Green LEDs show which stations can call you.
 - Exclusive buttons.
 - Admin: new clients save right away; deleted offline clients leave the
   list.

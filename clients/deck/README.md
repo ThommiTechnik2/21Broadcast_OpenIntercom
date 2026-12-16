@@ -18,7 +18,7 @@ entspricht den Kacheln der App, siehe [Bedienung](../../docs/operation.md#deutsc
 | Element | Funktion |
 | --- | --- |
 | 8 Tasten | Talk-Tasten in der Kachel-Reihenfolge aus dem Admin. **Halten** = sprechen, **doppeltippen** = rastend, rastende Taste antippen = schließen. |
-| Tastenfarben | Grau = bereit, **rot** = spricht („SPRICHT“/„GERASTET“), **gelb** = Ruf auf dem eigenen Kanal, die Taste des Rufers leuchtet; **gelb blinkend** = der Rufer spricht. Halten = antworten. |
+| Tastenfarben | Dunkles Blaugrau = bereit, **rot** = spricht („SPRICHT“/„GERASTET“), **gelb** = Ruf auf dem eigenen Kanal, die Taste des Rufers leuchtet; **gelb blinkend** = der Rufer spricht. Halten = antworten. |
 | ON AIR | Nur mit *ON-AIR-Leitung* im Admin: immer unten rechts, auch nach dem Blättern. Einmal drücken = auf Sendung (**rot mit weißem Rahmen**), noch einmal = aus. Roter Rahmen mit „unterbrochen“ = Du sprichst gerade intern. Es bleiben 7 Tasten für Kanäle. |
 | Mehr Kanäle als Tasten | Die letzte Taste wird zu „mehr“ und blättert weiter, mit ON AIR die vorletzte. |
 | 4 Drehregler | Hörlautstärke der Taste darüber in der **oberen** Reihe, 1 dB pro Raste (schnell gedreht 3 dB), von −40 bis +6 dB; gelbe Marke = 0 dB. Bei −40 dB hält der Regler an, erst eine Raste weiter steht „AUS“. **Drücken** = dieser Regler stellt die Taste in der **unteren** Reihe. Noch einmal drücken oder 10 Sekunden nichts tun = zurück. Gehört die Taste einer Sprechstelle, stellt der Regler auch, wie laut ihre Rufe an Dich sind. |
@@ -50,6 +50,22 @@ Der eigene Kanal wird immer gehört und lässt sich nicht abschalten.
 `install.sh` legt die Programme nach `/opt/greenline`, installiert die
 udev-Regel (Zugriff aufs Stream Deck ohne Root) und zwei systemd-Dienste,
 die beim Booten starten. Logs: `journalctl -u greenline-deck -f`.
+
+**Bluetooth-Headset (nur zum Ausprobieren):** Der Dienst findet ein
+Bluetooth-Headset nicht unter seinem Namen, sondern nur über PipeWire. Trage in
+`greenline.env` ein (1000 ist die Nummer aus `id -u`):
+
+```
+GREENLINE_INPUT=pipewire
+GREENLINE_OUTPUT=pipewire
+XDG_RUNTIME_DIR=/run/user/1000
+```
+
+Benutzt wird das Gerät, das PipeWire als Standard führt (`wpctl status`).
+PipeWire läuft nur, solange der Benutzer angemeldet ist. Für die Produktion
+gehört ein USB-Headset an den Pi. Findet der Dienst kein passendes Headset,
+startet er alle paar Sekunden neu; im Protokoll steht dann `no input device
+matched`.
 
 **Server finden:** Ist `GREENLINE_SERVER` leer, sucht der Pi den Server per
 mDNS. Das klappt nur im selben Netz, nicht über VLANs oder Router hinweg. Er
@@ -89,7 +105,7 @@ local API (`http://127.0.0.1:41001`). Operation matches the app's tiles, see
 | Element | Function |
 | --- | --- |
 | 8 keys | Talk keys in the admin tile order. **Hold** to talk, **double-tap** to latch, tap a latched key to close it. |
-| Key colors | Gray = ready, **red** = talking ("SPRICHT"/"GERASTET"), **yellow** = a call on the own channel lights the caller's key; **blinking yellow** = the caller is speaking. Hold to reply. |
+| Key colors | Dark blue-gray = ready, **red** = talking ("SPRICHT"/"GERASTET"), **yellow** = a call on the own channel lights the caller's key; **blinking yellow** = the caller is speaking. Hold to reply. |
 | ON AIR | Only with an *ON-AIR-Leitung* (on-air line) in the admin: always at the lower right, on every page. Press once = on air (**red with a white frame**), press again = off. A red frame with "unterbrochen" (interrupted) = you are talking internally. 7 keys remain for channels. |
 | More channels than keys | The last key becomes "mehr" (more) and pages on; with ON AIR the one before it. |
 | 4 encoders | Listen level of the key above in the **upper** row, 1 dB per click (3 dB when turned fast), from −40 to +6 dB; yellow tick = 0 dB. The encoder stops at −40 dB, one more click is “AUS” (off). **Press** = this encoder sets the key in the **lower** row. Press again or leave it alone for 10 seconds = back. If a station owns the key, the encoder also sets how loud its calls to you are. |
@@ -121,6 +137,21 @@ The own channel is always listened and cannot be switched off.
 `install.sh` puts the programs in `/opt/greenline`, installs the udev rule
 (Stream Deck access without root) and two systemd services that start at
 boot. Logs: `journalctl -u greenline-deck -f`.
+
+**Bluetooth headset (for trying things out only):** the service cannot find a
+Bluetooth headset by its name, only through PipeWire. Put this in
+`greenline.env` (1000 is the number shown by `id -u`):
+
+```
+GREENLINE_INPUT=pipewire
+GREENLINE_OUTPUT=pipewire
+XDG_RUNTIME_DIR=/run/user/1000
+```
+
+It uses PipeWire's default device (`wpctl status`). PipeWire only runs while the
+user is logged in. For productions, use a USB headset. If the service finds no
+matching headset, it restarts every few seconds and the log says `no input
+device matched`.
 
 **Finding the server:** with an empty `GREENLINE_SERVER` the Pi searches for the
 server by mDNS. This works within one network only, not across VLANs or routers.
