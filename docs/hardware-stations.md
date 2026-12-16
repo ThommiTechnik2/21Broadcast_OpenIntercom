@@ -67,8 +67,9 @@ Bedienung und Installation: [Deck-Bridge](../clients/deck/README.md#deutsch).
 
 #### Drehregler
 
-Die vier Drehregler stellen die Hörlautstärke pro Kanal ein, Drücken schaltet
-Listen an/aus. Die Bridge schreibt das über `PUT /config` zurück (gesammelt
+Die vier Drehregler stellen die Hörlautstärke der oberen Tastenreihe ein,
+Drücken wechselt für 10 Sekunden zur unteren Reihe. Antippen der Touch-Leiste
+schaltet das Mithören an/aus. Die Bridge schreibt das über `PUT /config` zurück (gesammelt
 alle 150 ms). Ein eigener Endpunkt `/listen/:channel/level` wäre später
 schlanker.
 
@@ -192,7 +193,8 @@ Operation and installation: [deck bridge](../clients/deck/README.md#english).
 
 #### Encoders
 
-The four encoders set the listen level per channel; pressing toggles listen.
+The four encoders set the listen level of the upper key row; pressing switches to
+the lower row for 10 seconds. Tapping the touch strip toggles listen.
 The bridge writes this back through `PUT /config` (batched every 150 ms). A
 dedicated `/listen/:channel/level` endpoint would be leaner later.
 

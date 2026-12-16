@@ -126,6 +126,7 @@ pub struct ClientState {
     pub listen: Vec<u16>,
     pub tx: Vec<u16>,
     pub vol: HashMap<u16, f32>,
+    pub talker_vol: HashMap<u16, f32>,
     pub talk_mode: String,
     pub regular_talk_active: bool,
     pub keyed_channels: Vec<u16>,
@@ -160,21 +161,30 @@ pub struct Member {
     pub transmitting: bool,
     pub keyed: bool,
     pub own_channel: Option<u16>,
+    /// Where a station may talk, only sent on its own channel.
+    pub talks_to: Vec<u16>,
 }
 
 /// Body for `PUT /config`, built from the raw `/state` so every field the
 /// operator did not touch is sent back unchanged.
-pub fn config_body(raw: &Value, listen: &[u16], vol: &HashMap<u16, f32>) -> Value {
+pub fn config_body(
+    raw: &Value,
+    listen: &[u16],
+    vol: &HashMap<u16, f32>,
+    talker_vol: &HashMap<u16, f32>,
+) -> Value {
     let field = |name: &str, default: Value| raw.get(name).cloned().unwrap_or(default);
-    let vol: serde_json::Map<String, Value> = vol
-        .iter()
-        .map(|(channel, gain)| (channel.to_string(), json!(gain)))
-        .collect();
+    let gains = |values: &HashMap<u16, f32>| {
+        values
+            .iter()
+            .map(|(id, gain)| (id.to_string(), json!(gain)))
+            .collect::<serde_json::Map<String, Value>>()
+    };
     json!({
         "listen": listen,
         "tx": field("tx", json!([])),
-        "vol": vol,
-        "talker_vol": field("talker_vol", json!({})),
+        "vol": gains(vol),
+        "talker_vol": gains(talker_vol),
         "codec": field("codec", json!("pcm16")),
         "opus_profile": field("opus_profile", json!("speech_24_standard")),
         "talk_mode": field("talk_mode", json!("ptt")),
@@ -204,12 +214,13 @@ mod tests {
 
     #[test]
     fn parses_state_with_string_volume_keys() {
-        let raw = json!({ "user_id": 2, "tx": [1, 4], "vol": { "4": 0.5 }, "own_channel": 4 });
+        let raw = json!({ "user_id": 2, "tx": [1, 4], "vol": { "4": 0.5 }, "talker_vol": { "7": 0.25 }, "own_channel": 4 });
         let state: ClientState = serde_json::from_value(raw.clone()).unwrap();
         assert_eq!(state.vol.get(&4), Some(&0.5));
-        let body = config_body(&raw, &[1, 4], &state.vol);
+        let body = config_body(&raw, &[1, 4], &state.vol, &state.talker_vol);
         assert_eq!(body["listen"], json!([1, 4]));
         assert_eq!(body["vol"]["4"], json!(0.5));
+        assert_eq!(body["talker_vol"]["7"], json!(0.25));
         assert_eq!(body["tx"], json!([1, 4]));
     }
 }

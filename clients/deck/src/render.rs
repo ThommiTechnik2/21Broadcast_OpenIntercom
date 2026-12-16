@@ -24,6 +24,8 @@ pub const CALL: Rgb888 = Rgb888::new(0xfa, 0xcc, 0x15);
 pub const CALL_DIM: Rgb888 = Rgb888::new(0x71, 0x5c, 0x0a);
 pub const INK: Rgb888 = Rgb888::new(0x14, 0x20, 0x2e);
 pub const LISTEN: Rgb888 = Rgb888::new(0x03, 0x69, 0xa1);
+pub const REACHABLE: Rgb888 = Rgb888::new(0x43, 0xe0, 0x6b);
+pub const LOWER: Rgb888 = Rgb888::new(0xc0, 0x84, 0xfc);
 
 /// Everything a key image depends on; equal looks are not redrawn.
 #[derive(Debug, Clone, PartialEq)]
@@ -40,6 +42,10 @@ pub struct SegmentLook {
     pub name: String,
     pub state: String,
     pub listening: bool,
+    /// Not monitored, but its calls come through: green level.
+    pub reachable: bool,
+    /// The dial sets the key in the lower row.
+    pub lower: bool,
     pub own: bool,
     pub incoming: bool,
     pub level: f32,
@@ -185,6 +191,8 @@ pub fn strip_image(look: &StripLook) -> DynamicImage {
         fill(&mut canvas, area, if seg.listening { LISTEN } else { BG });
         if seg.incoming {
             frame(&mut canvas, area, CALL, 4);
+        } else if seg.lower {
+            frame(&mut canvas, area, LOWER, 4);
         } else if seg.own {
             frame(&mut canvas, area, WHITE, 2);
         }
@@ -210,8 +218,17 @@ pub fn strip_image(look: &StripLook) -> DynamicImage {
         fill(
             &mut canvas,
             Rectangle::new(Point::new(x + 20, 64), Size::new(filled, 12)),
-            WHITE,
+            if seg.reachable { REACHABLE } else { WHITE },
         );
+        if seg.lower {
+            text(
+                &mut canvas,
+                "untere Reihe",
+                Point::new(x + 100, 86),
+                &FONT_6X13,
+                LOWER,
+            );
+        }
         fill(
             &mut canvas,
             Rectangle::new(Point::new(x + 99, 61), Size::new(2, 18)),
@@ -299,7 +316,10 @@ mod preview {
         save("k3", key("Regie", "GERASTET", LIVE, WHITE));
         save("k4", key("Bildtechnik", "SPRICHT", LIVE, WHITE));
         let seg = |name: &str, state: &str, listening, own, incoming, level| {
+            let lower = name == "Grafik";
             Some(SegmentLook {
+                reachable: lower,
+                lower,
                 name: name.into(),
                 state: state.into(),
                 listening,
@@ -315,10 +335,10 @@ mod preview {
                     seg("BiMi", "eigener Kanal", true, true, false, 1.0),
                     seg("Regie", "hören", true, false, false, 0.7),
                     seg("Ton", "> Client 3", true, false, true, 1.3),
-                    seg("Grafik", "aus", false, false, false, 1.0),
+                    seg("Grafik", "", false, false, false, 1.0),
                 ],
                 page: "1/3".into(),
-                banner: Some("> AL ruft auf Deinem eigenen Kanal".into()),
+                banner: None,
             }),
         );
     }

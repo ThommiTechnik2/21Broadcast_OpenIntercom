@@ -4,9 +4,10 @@
 //! - 8 keys = talk keys in the admin tile order: hold to talk, double-tap to
 //!   latch, tap a latched key to close it. A call on the own channel lights
 //!   the caller's key yellow (blinking while they speak); holding it replies.
-//! - 4 encoders = listen level per channel, press = listen on/off.
-//! - touch strip = names and levels for the encoders; swipe for the next
-//!   four channels, tap a segment = listen on/off.
+//! - 4 encoders = listen level of the upper key row; a push moves one to the
+//!   key below until it is pushed again or left alone for ten seconds.
+//! - touch strip = names and levels for the encoders, tap a segment = listen
+//!   on/off; swipe for the channels without a talk key.
 
 mod api;
 mod logic;
@@ -27,7 +28,7 @@ use serde_json::Value;
 use tracing_subscriber::EnvFilter;
 
 use api::{config_body, ClientState, LocalApi};
-use logic::{Action, KeyGesture, KeySlot};
+use logic::{Action, Dials, Gain, KeyGesture, KeySlot};
 use render::{KeyLook, SegmentLook, StripLook};
 
 #[derive(Debug, Parser)]
@@ -146,8 +147,10 @@ fn run_deck(args: &Args, shared: &Mutex<Shared>, commands: &Sender<Command>) -> 
         };
         let now = Instant::now();
         if let Some((state, raw)) = &snapshot {
-            let view = ui.view(state, now);
+            ui.dials.expire(state, now);
             for update in updates {
+                // Fresh for every event, so that no step of a fast turn is lost.
+                let view = ui.view(state, now);
                 ui.handle(update, &view, raw, now, commands);
             }
         }
@@ -164,10 +167,10 @@ struct Ui {
     released: HashMap<u16, Instant>,
     latched: HashMap<u16, (bool, Instant)>,
     listen: Option<(Vec<u16>, Instant)>,
-    vol: HashMap<u16, (f32, Instant)>,
+    gains: HashMap<Gain, (f32, Instant)>,
     pressed_slots: HashMap<u8, KeySlot>,
     key_page: usize,
-    encoder_page: usize,
+    dials: Dials,
     pending_config: Option<(Value, Instant)>,
     last_keys: Vec<Option<KeyLook>>,
     last_strip: Option<StripLook>,
@@ -191,9 +194,12 @@ impl Ui {
                 view.listen = listen.clone();
             }
         }
-        for (channel, (gain, at)) in &self.vol {
+        for (target, (gain, at)) in &self.gains {
             if fresh(at) {
-                view.vol.insert(*channel, *gain);
+                match *target {
+                    Gain::Talker(user) => view.talker_vol.insert(user, *gain),
+                    Gain::Channel(channel) => view.vol.insert(channel, *gain),
+                };
             }
         }
         view
@@ -232,7 +238,10 @@ impl Ui {
                         self.apply(channel, &actions, false, now, commands);
                         self.pressed_slots.insert(key, KeySlot::Channel(channel));
                     }
-                    KeySlot::NextPage { page, pages } => self.key_page = (page + 1) % pages,
+                    KeySlot::NextPage { page, pages } => {
+                        self.key_page = (page + 1) % pages;
+                        self.dials.reset();
+                    }
                     _ => {}
                 }
             }
@@ -244,29 +253,26 @@ impl Ui {
                 }
             }
             DeviceStateUpdate::EncoderTwist(encoder, detents) => {
+                self.dials.touch(encoder as usize, now);
                 if let Some(channel) = self.encoder_channel(view, encoder) {
                     let gain = logic::step_volume(logic::volume(view, channel), detents);
-                    self.vol.insert(channel, (gain, now));
+                    for target in logic::gains(view, channel) {
+                        self.gains.insert(target, (gain, now));
+                    }
                     self.queue_config(view, raw, now);
                 }
             }
             DeviceStateUpdate::EncoderDown(encoder) => {
-                if let Some(channel) = self.encoder_channel(view, encoder) {
-                    self.toggle_listen(view, raw, channel, now);
-                }
+                self.dials.push(view, self.key_page, encoder as usize, now);
             }
             DeviceStateUpdate::TouchScreenPress(x, _) => {
+                self.dials.touch((x / 200) as usize, now);
                 if let Some(channel) = self.encoder_channel(view, (x / 200) as u8) {
                     self.toggle_listen(view, raw, channel, now);
                 }
             }
             DeviceStateUpdate::TouchScreenSwipe((from, _), (to, _)) => {
-                let pages = logic::encoder_pages(&logic::listen_channels(view));
-                self.encoder_page = if to < from {
-                    (self.encoder_page + 1) % pages
-                } else {
-                    (self.encoder_page + pages - 1) % pages
-                };
+                self.dials.swipe(view, to < from, now);
             }
             _ => {}
         }
@@ -302,10 +308,7 @@ impl Ui {
     }
 
     fn encoder_channel(&self, view: &ClientState, encoder: u8) -> Option<u16> {
-        logic::encoder_slots(&logic::listen_channels(view), self.encoder_page)
-            .get(encoder as usize)
-            .copied()
-            .flatten()
+        self.dials.channel(view, self.key_page, encoder as usize)
     }
 
     fn toggle_listen(&mut self, view: &ClientState, raw: &Value, channel: u16, now: Instant) {
@@ -327,7 +330,10 @@ impl Ui {
     fn queue_config(&mut self, view: &ClientState, raw: &Value, now: Instant) {
         let view = self.view(view, now);
         let at = self.pending_config.as_ref().map_or(now, |(_, at)| *at);
-        self.pending_config = Some((config_body(raw, &view.listen, &view.vol), at));
+        self.pending_config = Some((
+            config_body(raw, &view.listen, &view.vol, &view.talker_vol),
+            at,
+        ));
     }
 
     fn flush_config(&mut self, now: Instant, commands: &Sender<Command>) {
@@ -463,38 +469,43 @@ impl Ui {
                 )),
             };
         };
-        let channels = logic::listen_channels(view);
-        let pages = logic::encoder_pages(&channels);
+        let pages = Dials::pages(view);
         let calls = logic::call_routing(view);
-        let segments = logic::encoder_slots(&channels, self.encoder_page)
-            .into_iter()
-            .map(|slot| {
-                slot.map(|channel| {
-                    let own = view.own_channel == Some(channel);
-                    let listening = own || view.listen.contains(&channel);
-                    let incoming = if own {
-                        calls.unmapped.clone()
-                    } else {
-                        logic::talkers(view, channel)
-                    };
-                    let state = if let Some(first) = incoming.first() {
-                        format!("> {}", logic::member_name(first))
-                    } else if own {
-                        "eigener Kanal".into()
-                    } else if listening {
-                        "hören".into()
-                    } else {
-                        "aus".into()
-                    };
-                    SegmentLook {
-                        name: logic::channel_name(view, channel),
-                        state,
-                        listening,
-                        own,
-                        incoming: !incoming.is_empty(),
-                        level: logic::volume(view, channel),
-                    }
-                })
+        let segments = (0..logic::ENCODERS)
+            .map(|dial| {
+                self.dials
+                    .channel(view, self.key_page, dial)
+                    .map(|channel| {
+                        let own = view.own_channel == Some(channel);
+                        let listening = own || view.listen.contains(&channel);
+                        let reachable = !listening && logic::calls_reach_me(view, channel);
+                        let incoming = if own {
+                            calls.unmapped.clone()
+                        } else {
+                            logic::talkers(view, channel)
+                        };
+                        let state = if let Some(first) = incoming.first() {
+                            format!("> {}", logic::member_name(first))
+                        } else if own {
+                            "eigener Kanal".into()
+                        } else if listening {
+                            "hören".into()
+                        } else if reachable {
+                            String::new()
+                        } else {
+                            "aus".into()
+                        };
+                        SegmentLook {
+                            name: logic::channel_name(view, channel),
+                            state,
+                            listening,
+                            reachable,
+                            lower: self.dials.is_lower(dial),
+                            own,
+                            incoming: !incoming.is_empty(),
+                            level: logic::volume(view, channel),
+                        }
+                    })
             })
             .collect();
         let banner = (!calls.unmapped.is_empty()).then(|| {
@@ -504,7 +515,7 @@ impl Ui {
         StripLook {
             segments,
             page: if pages > 1 {
-                format!("{}/{}", self.encoder_page % pages + 1, pages)
+                format!("{}/{}", self.dials.page() + 1, pages)
             } else {
                 String::new()
             },

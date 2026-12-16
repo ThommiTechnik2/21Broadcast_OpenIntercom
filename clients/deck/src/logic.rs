@@ -9,6 +9,8 @@ pub const SHORT_TAP: Duration = Duration::from_millis(250);
 pub const DOUBLE_TAP: Duration = Duration::from_millis(400);
 pub const KEYS: usize = 8;
 pub const ENCODERS: usize = 4;
+/// A dial left alone this long goes back to the key right above it.
+pub const DIAL_RETURN: Duration = Duration::from_secs(10);
 pub const VOLUME_STEP: f32 = 0.05;
 pub const VOLUME_MAX: f32 = 2.0;
 
@@ -81,6 +83,24 @@ pub fn incoming(state: &ClientState, channel: u16) -> Vec<Member> {
         .unwrap_or_default()
 }
 
+/// Stations whose own channel this is, i.e. who the talk key reaches.
+fn owners(state: &ClientState, channel: u16) -> impl Iterator<Item = &Member> {
+    state
+        .channel_rosters
+        .iter()
+        .filter(move |roster| roster.channel_id == channel)
+        .flat_map(|roster| &roster.members)
+        .filter(move |m| m.own_channel == Some(channel) && m.user_id != state.user_id)
+}
+
+/// Whether the station of this channel is heard when it calls, even without
+/// listening to its channel.
+pub fn calls_reach_me(state: &ClientState, channel: u16) -> bool {
+    owners(state, channel)
+        .flat_map(|m| &m.talks_to)
+        .any(|ch| Some(*ch) == state.own_channel || state.listen.contains(ch))
+}
+
 /// Who lights the dial of a channel. A call to another station is not our
 /// business, so its dial only shows the station itself, e.g. a 4-wire talking
 /// on its line. On conferences everyone counts. Program sound runs all the
@@ -89,14 +109,7 @@ pub fn talkers(state: &ClientState, channel: u16) -> Vec<Member> {
     if state.ifb.enabled && state.ifb.program.contains(&channel) {
         return Vec::new();
     }
-    let owners: HashSet<u16> = state
-        .channel_rosters
-        .iter()
-        .filter(|roster| roster.channel_id == channel)
-        .flat_map(|roster| &roster.members)
-        .filter(|m| m.own_channel == Some(channel) && m.user_id != state.user_id)
-        .map(|m| m.user_id)
-        .collect();
+    let owners: HashSet<u16> = owners(state, channel).map(|m| m.user_id).collect();
     let mut talkers = incoming(state, channel);
     talkers.retain(|m| owners.is_empty() || owners.contains(&m.user_id));
     talkers
@@ -245,24 +258,131 @@ pub fn key_slots(channels: &[u16], page: usize) -> Vec<KeySlot> {
     slots
 }
 
-pub fn encoder_pages(channels: &[u16]) -> usize {
-    channels.len().div_ceil(ENCODERS).max(1)
+/// Channels without a talk key: listen only and the own channel.
+pub fn keyless_channels(state: &ClientState) -> Vec<u16> {
+    let talk = talk_channels(state);
+    let mut channels = listen_channels(state);
+    channels.retain(|ch| !talk.contains(ch));
+    channels
 }
 
-pub fn encoder_slots(channels: &[u16], page: usize) -> Vec<Option<u16>> {
-    let page = page % encoder_pages(channels);
-    let mut slots: Vec<Option<u16>> = channels
-        .iter()
-        .skip(page * ENCODERS)
-        .take(ENCODERS)
-        .map(|ch| Some(*ch))
-        .collect();
-    slots.resize(ENCODERS, None);
-    slots
+/// Which channel each dial sets. Normally the upper key row above the dials;
+/// a push moves one dial to the key below, a swipe all of them to the channels
+/// without a key. Left alone they return to the upper row.
+#[derive(Debug, Default)]
+pub struct Dials {
+    /// Last use of every dial that is on the lower row.
+    lower: [Option<Instant>; ENCODERS],
+    /// 0 = the keys, from 1 on the channels without a key.
+    page: usize,
+    page_used: Option<Instant>,
 }
 
+impl Dials {
+    pub fn pages(state: &ClientState) -> usize {
+        1 + keyless_channels(state).len().div_ceil(ENCODERS)
+    }
+
+    pub fn page(&self) -> usize {
+        self.page
+    }
+
+    pub fn is_lower(&self, dial: usize) -> bool {
+        self.page == 0 && self.lower.get(dial).is_some_and(Option::is_some)
+    }
+
+    pub fn channel(&self, state: &ClientState, key_page: usize, dial: usize) -> Option<u16> {
+        if dial >= ENCODERS {
+            return None;
+        }
+        if self.page > 0 {
+            return keyless_channels(state)
+                .get((self.page - 1) * ENCODERS + dial)
+                .copied();
+        }
+        let row = if self.is_lower(dial) { ENCODERS } else { 0 };
+        key_channel(state, key_page, dial + row)
+    }
+
+    /// Back to the upper row when nobody used a dial for a while.
+    pub fn expire(&mut self, state: &ClientState, now: Instant) {
+        let idle = |at: Instant| now.saturating_duration_since(at) >= DIAL_RETURN;
+        for used in &mut self.lower {
+            if used.is_some_and(idle) {
+                *used = None;
+            }
+        }
+        if self.page >= Self::pages(state) || self.page_used.is_some_and(idle) {
+            self.reset();
+        }
+    }
+
+    /// The dial or its part of the strip was used, so the time starts again.
+    pub fn touch(&mut self, dial: usize, now: Instant) {
+        if self.page > 0 {
+            self.page_used = Some(now);
+        } else if let Some(Some(used)) = self.lower.get_mut(dial) {
+            *used = now;
+        }
+    }
+
+    pub fn push(&mut self, state: &ClientState, key_page: usize, dial: usize, now: Instant) {
+        if self.page > 0 || dial >= ENCODERS {
+            return;
+        }
+        let below = key_channel(state, key_page, dial + ENCODERS);
+        self.lower[dial] = match self.lower[dial] {
+            None if below.is_some() => Some(now),
+            _ => None,
+        };
+    }
+
+    pub fn swipe(&mut self, state: &ClientState, forward: bool, now: Instant) {
+        let pages = Self::pages(state);
+        let step = if forward { 1 } else { pages - 1 };
+        let page = (self.page + step) % pages;
+        self.reset();
+        if page > 0 {
+            self.page = page;
+            self.page_used = Some(now);
+        }
+    }
+
+    pub fn reset(&mut self) {
+        *self = Self::default();
+    }
+}
+
+fn key_channel(state: &ClientState, key_page: usize, key: usize) -> Option<u16> {
+    match key_slots(&talk_channels(state), key_page).get(key) {
+        Some(KeySlot::Channel(channel)) => Some(*channel),
+        _ => None,
+    }
+}
+
+/// What one dial sets. The calls of a station arrive on our own channel, so
+/// its dial has to set the station as well as its channel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Gain {
+    Talker(u16),
+    Channel(u16),
+}
+
+pub fn gains(state: &ClientState, channel: u16) -> Vec<Gain> {
+    owners(state, channel)
+        .map(|m| Gain::Talker(m.user_id))
+        .chain([Gain::Channel(channel)])
+        .collect()
+}
+
+/// The level shown for a channel, the same one as in the client UI.
 pub fn volume(state: &ClientState, channel: u16) -> f32 {
-    state.vol.get(&channel).copied().unwrap_or(1.0)
+    match gains(state, channel)[0] {
+        Gain::Talker(user) => state.talker_vol.get(&user),
+        Gain::Channel(channel) => state.vol.get(&channel),
+    }
+    .copied()
+    .unwrap_or(1.0)
 }
 
 pub fn step_volume(current: f32, detents: i8) -> f32 {
@@ -284,6 +404,7 @@ mod tests {
             transmitting: true,
             keyed: true,
             own_channel: own,
+            talks_to: Vec::new(),
         }
     }
 
@@ -410,7 +531,7 @@ mod tests {
     }
 
     #[test]
-    fn pages_keys_and_encoders() {
+    fn pages_keys() {
         let few = [1, 2, 3];
         assert_eq!(key_slots(&few, 0)[2], KeySlot::Channel(3));
         assert_eq!(key_slots(&few, 0)[7], KeySlot::Empty);
@@ -419,8 +540,93 @@ mod tests {
         assert_eq!(first[6], KeySlot::Channel(7));
         assert_eq!(first[7], KeySlot::NextPage { page: 0, pages: 2 });
         assert_eq!(key_slots(&many, 1)[0], KeySlot::Channel(8));
-        assert_eq!(encoder_pages(&many), 3);
-        assert_eq!(encoder_slots(&many, 2), vec![Some(9), Some(10), None, None]);
+    }
+
+    /// Ten talk keys (two key pages), own channel 40 and listen only 16, 17.
+    fn busy() -> ClientState {
+        ClientState {
+            user_id: 40,
+            own_channel: Some(40),
+            tx: (1..=10).collect(),
+            listen: vec![16, 17, 40],
+            ..Default::default()
+        }
+    }
+
+    fn all(dials: &Dials, state: &ClientState, key_page: usize) -> Vec<Option<u16>> {
+        (0..ENCODERS)
+            .map(|dial| dials.channel(state, key_page, dial))
+            .collect()
+    }
+
+    #[test]
+    fn push_moves_a_dial_to_the_lower_row_and_back() {
+        let s = busy();
+        let t0 = Instant::now();
+        let at = |secs| t0 + Duration::from_secs(secs);
+        let mut d = Dials::default();
+        assert_eq!(all(&d, &s, 0), [Some(1), Some(2), Some(3), Some(4)]);
+        d.push(&s, 0, 0, t0);
+        assert_eq!(all(&d, &s, 0), [Some(5), Some(2), Some(3), Some(4)]);
+        // Turning starts the ten seconds again.
+        d.touch(0, at(8));
+        d.expire(&s, at(17));
+        assert_eq!(d.channel(&s, 0, 0), Some(5));
+        d.expire(&s, at(18));
+        assert_eq!(d.channel(&s, 0, 0), Some(1));
+        // A second push goes back at once.
+        d.push(&s, 0, 1, at(20));
+        assert!(d.is_lower(1));
+        d.push(&s, 0, 1, at(21));
+        assert_eq!(d.channel(&s, 0, 1), Some(2));
+        // Below dial 4 is the page key, there is nothing to set.
+        d.push(&s, 0, 3, at(22));
+        assert_eq!(d.channel(&s, 0, 3), Some(4));
+        // The dials follow the keys to their second page.
+        assert_eq!(all(&d, &s, 1), [Some(8), Some(9), Some(10), None]);
+    }
+
+    #[test]
+    fn swipe_reaches_channels_without_a_key() {
+        let s = busy();
+        let t0 = Instant::now();
+        let mut d = Dials::default();
+        d.push(&s, 0, 0, t0);
+        d.swipe(&s, true, t0);
+        assert_eq!(all(&d, &s, 0), [Some(40), Some(16), Some(17), None]);
+        d.push(&s, 0, 0, t0);
+        assert!(!d.is_lower(0));
+        d.expire(&s, t0 + DIAL_RETURN);
+        assert_eq!(all(&d, &s, 0), [Some(1), Some(2), Some(3), Some(4)]);
+        d.swipe(&s, false, t0);
+        assert_eq!(d.page(), 1);
+        d.swipe(&s, false, t0);
+        assert_eq!(d.page(), 0);
+        // Nothing to swipe to when every channel has a key.
+        let mut plain = busy();
+        plain.listen.clear();
+        plain.own_channel = None;
+        d.swipe(&plain, true, t0);
+        assert_eq!(d.page(), 0);
+    }
+
+    #[test]
+    fn dial_sets_the_station_and_its_channel() {
+        let mut s = busy();
+        let mut caller = member(20, Some(2));
+        caller.talks_to = vec![40];
+        s.channel_rosters = vec![Roster {
+            channel_id: 2,
+            name: None,
+            members: vec![caller, member(5, Some(5))],
+        }];
+        assert_eq!(gains(&s, 2), vec![Gain::Talker(20), Gain::Channel(2)]);
+        assert_eq!(gains(&s, 3), vec![Gain::Channel(3)]);
+        s.talker_vol.insert(20, 0.5);
+        s.vol.insert(3, 0.7);
+        assert_eq!((volume(&s, 2), volume(&s, 3)), (0.5, 0.7));
+        assert!(calls_reach_me(&s, 2));
+        assert!(!calls_reach_me(&s, 3));
     }
 
     #[test]

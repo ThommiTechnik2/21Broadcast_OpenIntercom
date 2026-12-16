@@ -16,8 +16,8 @@ entspricht den Kacheln der App, siehe [Bedienung](../../docs/operation.md#deutsc
 | 8 Tasten | Talk-Tasten in der Kachel-Reihenfolge aus dem Admin. **Halten** = sprechen, **doppeltippen** = rastend, rastende Taste antippen = schließen. |
 | Tastenfarben | Grau = bereit, **rot** = spricht („SPRICHT“/„GERASTET“), **gelb** = Ruf auf dem eigenen Kanal, die Taste des Rufers leuchtet; **gelb blinkend** = der Rufer spricht. Halten = antworten. |
 | Mehr als 8 Kanäle | Die letzte Taste wird zu „more“ und blättert weiter. |
-| 4 Drehregler | Hörlautstärke des Kanals darüber (0–200 %, gelbe Marke = 100 %). **Drücken** = Listen an/aus. |
-| Touch-Leiste | Kanalname, Zustand und Pegel pro Regler; blau = wird gehört, gelber Rahmen = dort spricht jemand. **Wischen** = nächste vier Kanäle, **Antippen** = Listen an/aus. Ein gelbes Band unten meldet Rufe, die keiner Taste zugeordnet werden können. |
+| 4 Drehregler | Hörlautstärke der Taste darüber in der **oberen** Reihe (0–200 %, gelbe Marke = 100 %). **Drücken** = dieser Regler stellt die Taste in der **unteren** Reihe. Noch einmal drücken oder 10 Sekunden nichts tun = zurück. Gehört die Taste einer Sprechstelle, stellt der Regler auch, wie laut ihre Rufe an Dich sind. |
+| Touch-Leiste | Kanalname, Zustand und Pegel pro Regler; blau = wird gehört, grüner Pegel = nur Rufe an Dich, gelber Rahmen = dort spricht jemand, violetter Rahmen = untere Reihe. **Antippen** = Mithören an/aus. **Wischen** = Kanäle ohne Taste (nur Hören, eigener Kanal), nach 10 Sekunden zurück. Ein gelbes Band unten meldet Rufe, die keiner Taste zugeordnet werden können. |
 
 Der eigene Kanal wird immer gehört und lässt sich nicht abschalten.
 
@@ -82,8 +82,8 @@ local API (`http://127.0.0.1:41001`). Operation matches the app's tiles, see
 | 8 keys | Talk keys in the admin tile order. **Hold** to talk, **double-tap** to latch, tap a latched key to close it. |
 | Key colors | Gray = ready, **red** = talking ("SPRICHT"/"GERASTET"), **yellow** = a call on the own channel lights the caller's key; **blinking yellow** = the caller is speaking. Hold to reply. |
 | More than 8 channels | The last key becomes "mehr" (more) and pages on. |
-| 4 encoders | Listen level of the channel above (0–200 %, yellow tick = 100 %). **Press** = listen on/off. |
-| Touch strip | Channel name, state and level per encoder; blue = listening, yellow frame = someone is talking there. **Swipe** = next four channels, **tap** = listen on/off. A yellow band at the bottom reports calls no key can show. |
+| 4 encoders | Listen level of the key above in the **upper** row (0–200 %, yellow tick = 100 %). **Press** = this encoder sets the key in the **lower** row. Press again or leave it alone for 10 seconds = back. If a station owns the key, the encoder also sets how loud its calls to you are. |
+| Touch strip | Channel name, state and level per encoder; blue = listening, green level = only its calls to you, yellow frame = someone is talking there, violet frame = lower row. **Tap** = listen on/off. **Swipe** = channels without a key (listen only, own channel), back after 10 seconds. A yellow band at the bottom reports calls no key can show. |
 
 The own channel is always listened and cannot be switched off.
 
