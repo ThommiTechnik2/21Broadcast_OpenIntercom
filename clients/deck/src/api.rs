@@ -133,6 +133,14 @@ pub struct ClientState {
     pub own_channel: Option<u16>,
     pub channel_order: Vec<u16>,
     pub channel_rosters: Vec<Roster>,
+    pub ifb: Ifb,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct Ifb {
+    pub enabled: bool,
+    pub program: Vec<u16>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]

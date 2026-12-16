@@ -1020,10 +1020,16 @@ function incomingTalkers(id) {
     .filter(member => (member.keyed || member.transmitting) && Number(member.user_id) !== self);
 }
 
+function isProgramChannel(id) {
+  return !!state?.ifb?.enabled && (state.ifb.program || []).map(Number).includes(Number(id));
+}
+
 // Who lights the key of a channel besides the calls to me. A call to another
 // station is not my business, so its key only shows the station itself, e.g. a
 // 4-wire talking on its line. On conferences everyone counts.
+// Program sound runs all the time and is nobody calling, so it stays dark.
 function talkersOnKey(id) {
+  if (isProgramChannel(id)) return [];
   const owners = channelOwners(id);
   return incomingTalkers(id)
     .filter(member => !owners.length || owners.includes(Number(member.user_id)));

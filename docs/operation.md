@@ -50,7 +50,9 @@ Admin öffnen: `http://<server>:40002/admin/`
      den Haken *IFB eingeschaltet*. *Programm* ist der Kanal, der leiser wird,
      *Unterbrechung* der eigene Kanal, auf dem gerufen wird. Gedimmt wird,
      solange jemand dort die Sprechtaste hält. Beispiel Moderator (14) mit
-     n-1 (60): Programm 60, Unterbrechung 14, 24 dB.
+     n-1 (60): Programm 60, Unterbrechung 14, 24 dB. Die Leitung gehört auf
+     PCM 48, sonst läuft der Programmton durch Noise Gate und Kompressor. Die
+     Programm-Taste leuchtet nicht gelb, ihr Regler stellt die Lautstärke.
 3. **Geräte-ID ändern:** beim Bearbeiten der Sprechstelle die *ID* ändern und
    speichern. Das verbundene Gerät übernimmt die neue ID.
 4. **Offline vorbereiten und Gerät zuweisen:** Sprechstellen lassen sich fertig
@@ -208,7 +210,9 @@ Open the admin at `http://<server>:40002/admin/`.
      channel that gets quieter, *Unterbrechung* (interrupt) the station's own
      channel on which it is called. It stays dimmed while someone holds the talk
      key there. Example presenter (14) with n-1 (60): program 60, interrupt 14,
-     24 dB.
+     24 dB. Set the line to PCM 48, otherwise program sound passes the noise gate
+     and compressor. The program key does not light yellow; its knob sets the
+     volume.
 3. **Change a device's ID:** edit *ID* in the client editor and save;
    the connected device takes over the new ID.
 4. **Prepare offline, then assign a device:** stations can be set up completely

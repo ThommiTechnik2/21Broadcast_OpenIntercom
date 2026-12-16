@@ -83,8 +83,12 @@ pub fn incoming(state: &ClientState, channel: u16) -> Vec<Member> {
 
 /// Who lights the dial of a channel. A call to another station is not our
 /// business, so its dial only shows the station itself, e.g. a 4-wire talking
-/// on its line. On conferences everyone counts.
+/// on its line. On conferences everyone counts. Program sound runs all the
+/// time and is nobody calling, so it stays dark.
 pub fn talkers(state: &ClientState, channel: u16) -> Vec<Member> {
+    if state.ifb.enabled && state.ifb.program.contains(&channel) {
+        return Vec::new();
+    }
     let owners: HashSet<u16> = state
         .channel_rosters
         .iter()
@@ -350,6 +354,20 @@ mod tests {
         assert!(ids(1).is_empty());
         assert_eq!(ids(15), vec![15]);
         assert_eq!(ids(50), vec![31]);
+    }
+
+    #[test]
+    fn program_sound_is_not_a_call() {
+        let mut s = state();
+        s.channel_rosters = vec![Roster {
+            channel_id: 64,
+            name: None,
+            members: vec![member(64, Some(64))],
+        }];
+        s.ifb.program = vec![64];
+        assert_eq!(talkers(&s, 64).len(), 1);
+        s.ifb.enabled = true;
+        assert!(talkers(&s, 64).is_empty());
     }
 
     #[test]
