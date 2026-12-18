@@ -14,7 +14,7 @@ Der Server verwaltet das gesamte Routing und Mischen. Die Clients (Desktop,
 Mobil, Raspberry Pi, ESP32-Beltpack, Audio-Bridges) senden und empfangen Audio
 per UDP und werden zentral über eine Admin-Weboberfläche konfiguriert.
 
-Stand: frühe Entwicklung, gedacht für vertrauenswürdige lokale Netzwerke.
+Stand: fortgeschrittene Entwicklung gedacht für vertrauenswürdige lokale Netzwerke.
 Siehe [SECURITY.md](SECURITY.md#deutsch).
 
 ### Komponenten
